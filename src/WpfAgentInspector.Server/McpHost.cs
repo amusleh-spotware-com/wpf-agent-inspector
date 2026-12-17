@@ -24,23 +24,9 @@ internal static class McpHost
         var builder = Host.CreateApplicationBuilder();
         var sessions = new SessionRegistry(AgentFiles.Default());
 
-        builder.Logging.ClearProviders();
-        builder.Logging.AddConsole(static options => options.LogToStandardErrorThreshold = LogLevel.Trace);
-        builder.Logging.SetMinimumLevel(LogLevel.Warning);
-        builder.Services.AddSingleton(sessions);
-        builder.Services.AddSingleton(new AgentGateway(sessions));
-        builder.Services
-            .AddMcpServer(options =>
-            {
-                options.ServerInfo = new Implementation { Name = ClientRegistrar.ServerName, Version = UpdateSettings.Version };
-                options.ServerInstructions = Instructions;
-            })
-            .WithStdioServerTransport()
-            .WithToolsFromAssembly();
+        Configure(builder.Services, builder.Logging, sessions).WithStdioServerTransport().WithToolsFromAssembly();
 
         using var host = builder.Build();
-
-        _ = Task.Run(() => MaintainAsync(cancellationToken), cancellationToken);
 
         try
         {
@@ -66,5 +52,26 @@ internal static class McpHost
         {
             await Console.Error.WriteLineAsync(("wpf-agent-inspector maintenance failed: " + exception.Message).AsMemory(), CancellationToken.None).ConfigureAwait(false);
         }
+    }
+
+    public static IMcpServerBuilder Configure(IServiceCollection services, ILoggingBuilder logging, SessionRegistry sessions)
+    {
+        logging.ClearProviders();
+        logging.AddConsole(static options => options.LogToStandardErrorThreshold = LogLevel.Trace);
+        logging.SetMinimumLevel(LogLevel.Warning);
+        services.AddSingleton(sessions);
+        services.AddSingleton(new AgentGateway(sessions));
+        services.AddHostedService<Maintenance>();
+
+        return services.AddMcpServer(static options =>
+        {
+            options.ServerInfo = new Implementation { Name = ClientRegistrar.ServerName, Version = UpdateSettings.Version };
+            options.ServerInstructions = Instructions;
+        });
+    }
+
+    private sealed class Maintenance : BackgroundService
+    {
+        protected override Task ExecuteAsync(CancellationToken stoppingToken) => MaintainAsync(stoppingToken);
     }
 }

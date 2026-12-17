@@ -190,4 +190,23 @@ public sealed class AttachE2ETests(AppsFixture apps)
 
         Assert.StartsWith("ERROR LaunchFailed: path is empty", answer, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Launch_AnAppThatRelaunchesItself_FollowsTheNewProcessAndAttachesToIt()
+    {
+        var answer = await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11")), ("args", new[] { "--relaunch" })));
+        var processId = AppsFixture.Pid(answer);
+
+        try
+        {
+            Assert.StartsWith("launched ", answer, StringComparison.Ordinal);
+            Assert.Equal(2, answer.Split("relaunched itself: pid ").Length);
+            Assert.Contains(" exited with exit code 1", answer.Split('\n')[0], StringComparison.Ordinal);
+            Assert.Contains("MainWindow #Root", answer, StringComparison.Ordinal);
+        }
+        finally
+        {
+            AppsFixture.KillQuietly(processId);
+        }
+    }
 }

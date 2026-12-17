@@ -7,6 +7,28 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+### Added
+
+- **Drive an app in a VM from the host.** `serve --http <url>` serves MCP over HTTP behind a bearer token (`--token`
+  or `--token-file`; every request without it answers 401). `guest`, run once inside the VM, registers a logon task
+  that starts it in the console session (`/IT`, `--run-level highest` by default so apps started elevated can be
+  inspected), opens the firewall port, creates the token and prints the host's command.
+  `install --remote <url> --token <t> --name <server>` registers it next to the local server (Claude Code, VS Code,
+  Cursor and Windsurf entry shapes); `uninstall --name` removes one entry.
+- `call --url --token` calls a remote server from the shell; `call --save <png>` writes a returned screenshot.
+- `install --token-file` keeps the token out of shell history; `--name` defaults to `wpf-agent-inspector-remote` with
+  `--remote`, so the local entry is never replaced. The guest firewall rule accepts the local subnet only.
+
+### Fixed
+
+- `launch` of an app that relaunches itself (the first process exits after starting a second) follows the new
+  process and attaches to it, instead of answering a broken pipe.
+- Waiting for a launched app to exit no longer hangs on output streams a child process inherited.
+- An app WpfAgentInspector cannot read (it runs at a higher integrity level) answers `AttachFailed` with the
+  elevation remedy instead of `NotWpf`.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
@@ -67,6 +89,7 @@ All notable changes to this project are documented here. The format follows
   `UPDATE wpf-agent-inspector X -> Y is available - run: dotnet tool update -g WpfAgentInspector`. Covered by
   `Serve_WithANewerRelease_AppendsTheUpdateNoticeToAToolAnswer`.
 
-[Unreleased]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/releases/tag/v0.1.0

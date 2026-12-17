@@ -7,9 +7,9 @@ namespace WpfAgentInspector.Server.Install;
 
 internal static class ToolCall
 {
-    public static async Task<int> RunAsync(string tool, string? json, TextWriter output, CancellationToken cancellationToken)
+    public static async Task<int> RunAsync(ToolRequest request, TextWriter output, CancellationToken cancellationToken)
     {
-        var arguments = Arguments(json);
+        var arguments = Arguments(request.Json);
 
         if (arguments.Problem is { } problem)
         {
@@ -18,7 +18,9 @@ internal static class ToolCall
             return InvalidArguments;
         }
 
-        return await ServeOnceAsync(tool, arguments.Values, output, cancellationToken).ConfigureAwait(false);
+        return request.Url is { Length: > 0 }
+            ? await RemoteOnceAsync(request, arguments.Values, output, cancellationToken).ConfigureAwait(false)
+            : await ServeOnceAsync(request, arguments.Values, output, cancellationToken).ConfigureAwait(false);
     }
 
     private static ProcessStartInfo ServeStart()
@@ -59,14 +61,18 @@ internal static class ToolCall
         _ => "[" + block.Type + "]",
     };
 
-    private static async Task CallAsync(Process process, string tool, Dictionary<string, object?> arguments, TextWriter output, CancellationToken cancellationToken)
+    private static async Task CallAsync(IClientTransport transport, ToolRequest request, Dictionary<string, object?> arguments, TextWriter output, CancellationToken cancellationToken)
     {
-        var transport = new StreamClientTransport(process.StandardInput.BaseStream, process.StandardOutput.BaseStream);
         await using var client = await McpClient.CreateAsync(transport, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var result = await client.CallToolAsync(tool, arguments, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var result = await client.CallToolAsync(request.Tool, arguments, cancellationToken: cancellationToken).ConfigureAwait(false);
 
         foreach (var block in result.Content)
+        {
             await output.WriteLineAsync(Render(block).AsMemory(), cancellationToken).ConfigureAwait(false);
+
+            if (block is ImageContentBlock image && request.Save is { Length: > 0 } save)
+                await SaveAsync(save, image, output, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private static async Task StopServerAsync(Process process, Task<string> errors)
@@ -100,7 +106,7 @@ internal static class ToolCall
 
     private sealed record ParsedArguments(Dictionary<string, object?> Values, string? Problem);
 
-    private static async Task<int> ServeOnceAsync(string tool, Dictionary<string, object?> arguments, TextWriter output, CancellationToken cancellationToken)
+    private static async Task<int> ServeOnceAsync(ToolRequest request, Dictionary<string, object?> arguments, TextWriter output, CancellationToken cancellationToken)
     {
         Native.StdHandles.StopInheritance();
 
@@ -110,7 +116,7 @@ internal static class ToolCall
 
         try
         {
-            await CallAsync(process, tool, arguments, output, cancellationToken).ConfigureAwait(false);
+            await CallAsync(new StreamClientTransport(process.StandardInput.BaseStream, process.StandardOutput.BaseStream), request, arguments, output, cancellationToken).ConfigureAwait(false);
 
             return 0;
         }
@@ -118,5 +124,42 @@ internal static class ToolCall
         {
             await StopServerAsync(process, errors).ConfigureAwait(false);
         }
+    }
+
+    private static async Task<int> RemoteOnceAsync(ToolRequest request, Dictionary<string, object?> arguments, TextWriter output, CancellationToken cancellationToken)
+    {
+        if (!Uri.TryCreate(request.Url, UriKind.Absolute, out var endpoint))
+        {
+            await output.WriteLineAsync(("ERROR RemoteUnavailable: '" + request.Url + "' is not an absolute URL\nremedy: pass --url http://<vm>:5590/mcp").AsMemory(), cancellationToken).ConfigureAwait(false);
+
+            return RemoteFailed;
+        }
+
+        var options = new HttpClientTransportOptions { Endpoint = endpoint, AdditionalHeaders = request.Token is { Length: > 0 } token ? new Dictionary<string, string>(StringComparer.Ordinal) { ["Authorization"] = Remote.RemoteToken.Header(token) } : null };
+
+        try
+        {
+            await CallAsync(new HttpClientTransport(options), request, arguments, output, cancellationToken).ConfigureAwait(false);
+
+            return 0;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ModelContextProtocol.McpException)
+        {
+            await output.WriteLineAsync(("ERROR RemoteUnavailable: " + endpoint + " answered " + ((exception as HttpRequestException)?.StatusCode?.ToString() ?? exception.Message) + "\nremedy: check the guest server runs (wpf-agent-inspector guest in the VM) and pass its --token").AsMemory(), cancellationToken).ConfigureAwait(false);
+
+            return RemoteFailed;
+        }
+    }
+
+    private const int RemoteFailed = 3;
+
+    internal sealed record ToolRequest(string Tool, string? Json, string? Url, string? Token, string? Save = null);
+
+    private static async Task SaveAsync(string path, ImageContentBlock image, TextWriter output, CancellationToken cancellationToken)
+    {
+        var full = Path.GetFullPath(path);
+
+        await File.WriteAllBytesAsync(full, image.DecodedData.ToArray(), cancellationToken).ConfigureAwait(false);
+        await output.WriteLineAsync(("saved " + full).AsMemory(), cancellationToken).ConfigureAwait(false);
     }
 }

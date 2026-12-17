@@ -100,4 +100,25 @@ public sealed class SessionTests
         Assert.True(WpfAgentInspector.Boot.BootCodes.IsFailure(WpfAgentInspector.Boot.BootCodes.NoHostFxr));
         Assert.False(WpfAgentInspector.Boot.BootCodes.IsFailure(0));
     }
+
+    [Fact]
+    public void Refusal_OfAProcessWhoseModulesCannotBeRead_BlamesTheIntegrityLevelNotWpf()
+    {
+        var unreadable = new TargetProcess(4242, "cTrader", string.Empty, RuntimeKind.Unknown, string.Empty, TargetArchitecture.X64, []);
+
+        var refusal = SessionRegistry.Refusal(unreadable, alive: true);
+
+        Assert.Equal("AttachFailed", refusal.Code);
+        Assert.Contains("higher integrity", refusal.Render(), StringComparison.Ordinal);
+        Assert.Contains("--run-level highest", refusal.Render(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Refusal_OfAReadableProcessWithoutWpf_IsNotWpf()
+    {
+        var console = new TargetProcess(4243, "tool", string.Empty, RuntimeKind.Core, "11.0.0", TargetArchitecture.X64, [new WpfAgentInspector.Server.Native.ModuleInfo(@"C:\Windows\System32\ntdll.dll", 1)]);
+
+        Assert.Equal("NotWpf", SessionRegistry.Refusal(console, alive: true).Code);
+        Assert.Contains("exited while", SessionRegistry.Refusal(console with { Modules = [] }, alive: false).Render(), StringComparison.Ordinal);
+    }
 }

@@ -27,14 +27,14 @@ public sealed class ClientRegistrarTests : IDisposable
     [Fact]
     public async Task Register_WritesTheStdioServerEntry_AndUnregisterRemovesIt()
     {
-        var registered = await ClientRegistrar.RegisterAsync("claude-code", TestContext.Current.CancellationToken);
+        var registered = await ClientRegistrar.RegisterAsync("claude-code", Local, TestContext.Current.CancellationToken);
         var config = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(home, ".claude", ".claude.json"), TestContext.Current.CancellationToken))!;
 
         Assert.StartsWith("registered claude-code", registered, StringComparison.Ordinal);
         Assert.Equal("wpf-agent-inspector", config["mcpServers"]!["wpf-agent-inspector"]!["command"]!.GetValue<string>());
         Assert.Equal("serve", config["mcpServers"]!["wpf-agent-inspector"]!["args"]![0]!.GetValue<string>());
 
-        await ClientRegistrar.UnregisterAsync("claude-code", TestContext.Current.CancellationToken);
+        await ClientRegistrar.UnregisterAsync("claude-code", ClientRegistrar.ServerName, TestContext.Current.CancellationToken);
 
         var removed = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(home, ".claude", ".claude.json"), TestContext.Current.CancellationToken))!;
 
@@ -89,7 +89,7 @@ public sealed class ClientRegistrarTests : IDisposable
     [Fact]
     public async Task Register_VsCode_WritesTheUserMcpFileUnderServers()
     {
-        await ClientRegistrar.RegisterAsync("vscode", TestContext.Current.CancellationToken);
+        await ClientRegistrar.RegisterAsync("vscode", Local, TestContext.Current.CancellationToken);
 
         var config = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(home, "AppData", "Roaming", "Code", "User", "mcp.json"), TestContext.Current.CancellationToken))!;
 
@@ -104,12 +104,50 @@ public sealed class ClientRegistrarTests : IDisposable
 
         await File.WriteAllTextAsync(settings, """{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"terse guard"}]}]}}""", TestContext.Current.CancellationToken);
         await ClientRegistrar.InstallGuardAsync(TestContext.Current.CancellationToken);
-        await ClientRegistrar.UnregisterAsync("claude-code", TestContext.Current.CancellationToken);
+        await ClientRegistrar.UnregisterAsync("claude-code", ClientRegistrar.ServerName, TestContext.Current.CancellationToken);
 
         var text = await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken);
 
         Assert.Contains("terse guard", text, StringComparison.Ordinal);
         Assert.DoesNotContain("wpf-agent-inspector guard", text, StringComparison.Ordinal);
+    }
+
+    private static readonly RegistrationTarget Local = new(ClientRegistrar.ServerName, null, null);
+
+    [Fact]
+    public async Task RegisterRemote_WritesAnHttpEntryWithTheBearerHeader_BesideTheLocalOne()
+    {
+        await ClientRegistrar.RegisterAsync("claude-code", Local, TestContext.Current.CancellationToken);
+        await ClientRegistrar.RegisterAsync("claude-code", new RegistrationTarget("wpf-agent-inspector-vm", "http://172.31.252.65:5590/mcp", "secret"), TestContext.Current.CancellationToken);
+
+        var servers = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(home, ".claude", ".claude.json"), TestContext.Current.CancellationToken))!["mcpServers"]!;
+
+        Assert.Equal("stdio", servers["wpf-agent-inspector"]!["type"]!.GetValue<string>());
+        Assert.Equal("http", servers["wpf-agent-inspector-vm"]!["type"]!.GetValue<string>());
+        Assert.Equal("http://172.31.252.65:5590/mcp", servers["wpf-agent-inspector-vm"]!["url"]!.GetValue<string>());
+        Assert.Equal("Bearer secret", servers["wpf-agent-inspector-vm"]!["headers"]!["Authorization"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task RegisterRemote_Cursor_UsesItsUrlShape_AndUnregisterByNameRemovesOnlyThatEntry()
+    {
+        await ClientRegistrar.RegisterAsync("cursor", Local, TestContext.Current.CancellationToken);
+        await ClientRegistrar.RegisterAsync("cursor", new RegistrationTarget("wpf-agent-inspector-vm", "http://10.0.0.5:5590/mcp", "secret"), TestContext.Current.CancellationToken);
+        await ClientRegistrar.UnregisterAsync("cursor", "wpf-agent-inspector-vm", TestContext.Current.CancellationToken);
+
+        var servers = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(home, ".cursor", "mcp.json"), TestContext.Current.CancellationToken))!["mcpServers"]!;
+
+        Assert.NotNull(servers["wpf-agent-inspector"]);
+        Assert.Null(servers["wpf-agent-inspector-vm"]);
+    }
+
+    [Fact]
+    public async Task RegisterRemote_WithoutAToken_IsRefusedAndWritesNothing()
+    {
+        var answer = await ClientRegistrar.RegisterAsync("claude-code", new RegistrationTarget("wpf-agent-inspector-vm", "http://10.0.0.5:5590/mcp", null), TestContext.Current.CancellationToken);
+
+        Assert.StartsWith("--remote needs --token", answer, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(home, ".claude", ".claude.json")));
     }
 }
 

@@ -2,22 +2,24 @@ using System.Diagnostics;
 
 namespace WpfAgentInspector.Server.Sessions;
 
-internal sealed record LaunchedApp(Process Process, string Mode, LaunchOutput Output)
+internal sealed record LaunchedApp(Process Process, string Mode, LaunchOutput Output, string? ImagePath, DateTime StartedAt)
 {
-    private static readonly TimeSpan ExitGrace = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ExitGrace = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan ExitPoll = TimeSpan.FromMilliseconds(100);
 
     public async Task<bool> HasExitedAsync()
     {
-        try
-        {
-            await Process.WaitForExitAsync().WaitAsync(ExitGrace).ConfigureAwait(false);
+        var deadline = DateTime.UtcNow + ExitGrace;
 
-            return true;
-        }
-        catch (TimeoutException)
+        while (!Process.HasExited)
         {
-            return false;
+            if (DateTime.UtcNow >= deadline)
+                return false;
+
+            await Task.Delay(ExitPoll).ConfigureAwait(false);
         }
+
+        return true;
     }
 }
 

@@ -32,6 +32,10 @@ workspaces and points the agent at the WpfAgentInspector call instead; `--skill`
 | Code | `list_methods` · `invoke_method` |
 | Visuals | `screenshot` · `highlight` · `get_layout` · `get_xaml` · `audit_ui` |
 | View model and theme | `get_datacontext` · `set_resource` |
+
+**Drive an app in a VM from your machine:** run `wpf-agent-inspector guest` once inside the VM (it serves MCP over
+HTTP from the console session with a bearer token), then `wpf-agent-inspector install --remote http://<vm>:5590/mcp
+--token <token> --name wpf-agent-inspector-vm` on the host. The local and the VM server work side by side.
 | Input | `interact` · `send_input` · `set_focus` · `wait_for` |
 | Diagnostics | `trace_events` · `trace_log` |
 

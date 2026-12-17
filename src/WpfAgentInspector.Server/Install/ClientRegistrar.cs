@@ -32,24 +32,27 @@ internal static class ClientRegistrar
         new("windsurf", Path.Combine(UpdateSettings.Home(), ".codeium", "windsurf", "mcp_config.json")),
     ];
 
-    public static async Task<string> RegisterAsync(string? client, CancellationToken cancellationToken)
+    public static async Task<string> RegisterAsync(string? client, RegistrationTarget registration, CancellationToken cancellationToken)
     {
+        if (registration is { Url: not null, Token: null or "" })
+            return "--remote needs --token: the remote server answers 401 to every request without it";
+
         var lines = new List<string>();
 
         foreach (var target in Select(client))
-            lines.Add(await ApplyAsync(target, cancellationToken).ConfigureAwait(false));
+            lines.Add(await ApplyAsync(target, registration, cancellationToken).ConfigureAwait(false));
 
         return lines.Count is 0 ? "no MCP clients matched" : string.Join('\n', lines);
     }
 
-    public static async Task<string> UnregisterAsync(string? client, CancellationToken cancellationToken)
+    public static async Task<string> UnregisterAsync(string? client, string name, CancellationToken cancellationToken)
     {
         var lines = new List<string>();
 
         foreach (var target in Select(client))
-            lines.Add(await RemoveAsync(target, cancellationToken).ConfigureAwait(false));
+            lines.Add(await RemoveAsync(target, name, cancellationToken).ConfigureAwait(false));
 
-        if (await RemoveGuardAsync(cancellationToken).ConfigureAwait(false) is { } guard)
+        if (name == ServerName && await RemoveGuardAsync(cancellationToken).ConfigureAwait(false) is { } guard)
             lines.Add(guard);
 
         return lines.Count is 0 ? "no MCP clients matched" : string.Join('\n', lines);
@@ -138,7 +141,7 @@ internal static class ClientRegistrar
             ? Known().Where(target => target.Name.Equals(client, StringComparison.OrdinalIgnoreCase))
             : Known().Where(static target => File.Exists(target.ConfigPath) || Directory.Exists(Path.GetDirectoryName(target.ConfigPath)));
 
-    private static async Task<string> ApplyAsync(ClientTarget target, CancellationToken cancellationToken)
+    private static async Task<string> ApplyAsync(ClientTarget target, RegistrationTarget registration, CancellationToken cancellationToken)
     {
         var root = File.Exists(target.ConfigPath) ? await LoadAsync(target.ConfigPath, cancellationToken).ConfigureAwait(false) : [];
 
@@ -148,20 +151,22 @@ internal static class ClientRegistrar
         if (root[target.ServersKey] is not JsonObject servers)
             root[target.ServersKey] = servers = [];
 
-        servers[ServerName] = new JsonObject { ["type"] = "stdio", ["command"] = "wpf-agent-inspector", ["args"] = new JsonArray("serve") };
+        servers[registration.Name] = registration.Url is { } url ? ServerEntries.Remote(target.Name, url, registration.Token!) : ServerEntries.Local();
         await SaveAsync(target.ConfigPath, root, cancellationToken).ConfigureAwait(false);
 
-        return "registered " + target.Name + " -> " + target.ConfigPath;
+        return registration.Url is null
+            ? "registered " + target.Name + " -> " + target.ConfigPath
+            : "registered " + registration.Name + " (" + registration.Url + ") with " + target.Name + " -> " + target.ConfigPath;
     }
 
-    private static async Task<string> RemoveAsync(ClientTarget target, CancellationToken cancellationToken)
+    private static async Task<string> RemoveAsync(ClientTarget target, string name, CancellationToken cancellationToken)
     {
-        if (await LoadAsync(target.ConfigPath, cancellationToken).ConfigureAwait(false) is not { } root || root[target.ServersKey] is not JsonObject servers || !servers.Remove(ServerName))
+        if (await LoadAsync(target.ConfigPath, cancellationToken).ConfigureAwait(false) is not { } root || root[target.ServersKey] is not JsonObject servers || !servers.Remove(name))
             return "skipped " + target.Name + " (not registered)";
 
         await SaveAsync(target.ConfigPath, root, cancellationToken).ConfigureAwait(false);
 
-        return "removed from " + target.Name;
+        return "removed " + name + " from " + target.Name;
     }
 
     private static async Task<string?> RemoveGuardAsync(CancellationToken cancellationToken)

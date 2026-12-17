@@ -151,7 +151,29 @@ the bootstrap, so the C++ build tools of Visual Studio must be installed), then
 
 ---
 
+## 🖥️ Drive an app in a VM from your machine
+
+Let the agent drive the app inside a Hyper-V (or any) VM while you keep working: WpfAgentInspector runs in the
+VM's **console session** and serves MCP over HTTP; your agent on the host reaches it as a second server next to
+the local one. Injection, windows and screenshots all happen inside the VM, so nothing takes your mouse.
+
+```bash
+# once, inside the VM (it prints the host command, token included)
+wpf-agent-inspector guest
+# once, on your machine
+wpf-agent-inspector install --remote http://<vm>.mshome.net:5590/mcp --token <token> --name wpf-agent-inspector-vm
+```
+
+`guest` registers a logon task that starts `serve --http` in the console session (`/IT`, run level `highest`
+so apps started elevated are reachable too), opens the firewall port and creates a bearer token; every request
+without it gets `401`. The firewall rule accepts the local subnet only (the host on a Hyper-V Default Switch); the
+traffic is plain HTTP, so do not run `guest` on a VM bridged to a network you do not trust. `install --token-file
+<file>` keeps the token out of your shell history. Paths you pass (`launch path=`) are paths **in the VM**; `screenshot` returns the PNG to
+you, and `call --url ... --save shot.png` writes it on your machine. Both servers work side by side: the local
+`wpf-agent-inspector` drives apps on your desktop, `wpf-agent-inspector-vm` the ones in the VM.
+
 ## 🧰 All 30 tools
+
 
 | Group | Tools |
 |---|---|

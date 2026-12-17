@@ -15,12 +15,13 @@ internal static class Launcher
         var path = ExistingPath(request.Path);
         var version = await CoreVersionAsync(path, cancellationToken).ConfigureAwait(false);
         var start = await StartInfoAsync(path, request, version, files, cancellationToken).ConfigureAwait(false);
+        var startedAt = DateTime.Now;
         var process = Process.Start(start) ?? throw ServerErrors.Launch("the process did not start", "check the path and that the app runs on its own");
         var output = new LaunchOutput();
 
         Drain(process, output);
 
-        return new(process, version is null ? "inject after first window" : "startup hook (.NET " + version + ")", output);
+        return new(process, version is null ? "inject after first window" : "startup hook (.NET " + version + ")", output, path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? null : path, startedAt);
     }
 
     public static async Task WaitForAgentAsync(int processId, bool hooked, TimeSpan timeout, CancellationToken cancellationToken)
@@ -120,5 +121,38 @@ internal static class Launcher
         var path = System.IO.Path.GetFullPath(requested);
 
         return File.Exists(path) ? path : throw ServerErrors.Launch(path + " does not exist", "pass the built .exe (or framework-dependent .dll) of the WPF app");
+    }
+
+    public static LaunchedApp? Relaunched(LaunchedApp launched)
+    {
+        if (launched.ImagePath is not { } image)
+            return null;
+
+        var candidates = Process.GetProcessesByName(System.IO.Path.GetFileNameWithoutExtension(image));
+        var successor = candidates
+            .Select(candidate => (Process: candidate, Started: SuccessorStart(candidate, launched, image)))
+            .Where(static match => match.Started is not null)
+            .OrderBy(static match => match.Started)
+            .Select(static match => match.Process)
+            .FirstOrDefault();
+
+        foreach (var candidate in candidates.Where(candidate => !ReferenceEquals(candidate, successor)))
+            candidate.Dispose();
+
+        return successor is null ? null : launched with { Process = successor, Output = new LaunchOutput() };
+    }
+
+    private static DateTime? SuccessorStart(Process candidate, LaunchedApp launched, string image)
+    {
+        try
+        {
+            var started = candidate.StartTime;
+
+            return candidate.Id != launched.Process.Id && started >= launched.StartedAt && string.Equals(candidate.MainModule?.FileName, image, StringComparison.OrdinalIgnoreCase) ? started : null;
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+        {
+            return null;
+        }
     }
 }

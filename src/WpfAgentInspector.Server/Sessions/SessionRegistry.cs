@@ -151,7 +151,7 @@ public sealed class SessionRegistry : IAsyncDisposable
         var target = TargetProcess.Inspect(processId, name, string.Empty);
 
         if (!target.IsWpf)
-            throw ServerErrors.NotWpf(target);
+            throw Refusal(target, ProcessCatalog.IsAlive(processId));
 
         var code = await Injector.InjectAsync(target, Files, cancellationToken).ConfigureAwait(false);
 
@@ -174,4 +174,11 @@ public sealed class SessionRegistry : IAsyncDisposable
             return "the agent did not answer the stop request";
         }
     }
+
+    internal static ServerException Refusal(TargetProcess target, bool alive) => target switch
+    {
+        { Modules.Count: 0 } when !alive => ServerErrors.AttachFailed("pid " + target.ProcessId.ToString(CultureInfo.InvariantCulture) + " (" + target.Name + ") exited while WpfAgentInspector inspected it", "call list_apps for the running WPF apps"),
+        { Modules.Count: 0 } => ServerErrors.AttachFailed("cannot read the modules of pid " + target.ProcessId.ToString(CultureInfo.InvariantCulture) + " (" + target.Name + "): access denied - the app runs at a higher integrity level (elevated) than this WpfAgentInspector, or it is still starting", "retry once its window shows; for an elevated app run WpfAgentInspector at the same level: in a VM, wpf-agent-inspector guest --run-level highest; on a desktop, start the app without elevation"),
+        _ => ServerErrors.NotWpf(target),
+    };
 }

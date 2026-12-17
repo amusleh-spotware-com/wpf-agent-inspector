@@ -59,10 +59,16 @@ public static class AppTools
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            if (await launched.HasExitedAsync().ConfigureAwait(false))
+            if (!await launched.HasExitedAsync().ConfigureAwait(false))
+                throw;
+
+            if (Launcher.Relaunched(launched) is not { } successor)
                 throw ServerErrors.AppExited(launched.Process.Id, launched.Process.ExitCode, launched.Output.Tail());
 
-            throw;
+            var answer = await ConnectAsync(sessions, successor, request.Timeout, cancellationToken).ConfigureAwait(false);
+            var firstLine = answer.IndexOf('\n', StringComparison.Ordinal);
+
+            return answer.Insert(firstLine < 0 ? answer.Length : firstLine, string.Create(CultureInfo.InvariantCulture, $" - the app relaunched itself: pid {launched.Process.Id} exited with exit code {launched.Process.ExitCode}"));
         }
     }
 

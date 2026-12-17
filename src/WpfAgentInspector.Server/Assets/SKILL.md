@@ -75,6 +75,14 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | close the app before rebuilding it | `detach close=true` (graceful), `kill=true` (forced) - a running app locks its exe |
 | call a view-model method or command | `list_methods path=DataContext`, `invoke_method path=DataContext method=Save` |
 
+## An app in a VM
+
+A second server, usually `wpf-agent-inspector-vm`, drives apps inside a VM (`wpf-agent-inspector guest` set it up
+there). Use it whenever the app runs in the VM - the developer keeps their own mouse and screen. Its `launch
+path=` is a path inside the VM, `screenshot` returns the image to you (a `path=` would save inside the VM), and an
+AppExited or AttachFailed answer describes the VM's process, not the host's. Say in your report which server
+answered.
+
 ## Working rules
 
 1. **Facts before pixels.** `get_tree`, `find_elements` and `get_properties` cost a fraction of a
