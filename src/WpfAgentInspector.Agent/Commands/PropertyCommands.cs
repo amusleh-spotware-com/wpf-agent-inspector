@@ -94,6 +94,10 @@ internal static class PropertyCommands
         var target = await ElementSelector.ResolveOrMainAsync(arguments.Text("element"), cancellationToken).ConfigureAwait(false);
         var name = arguments.Required("name");
         var clear = arguments.Flag("clear");
+
+        if (arguments.Flag("revert"))
+            return CommandResult.Of(await Ui.OnAsync(target, () => Revert(target, name), cancellationToken).ConfigureAwait(false));
+
         var value = clear ? null : arguments.Text("value") ?? throw AgentErrors.Missing("value");
 
         return CommandResult.Of(await Ui.OnAsync(target, () => Assign(target, name, value), cancellationToken).ConfigureAwait(false));
@@ -104,9 +108,14 @@ internal static class PropertyCommands
         var path = MemberPath.Read(target, name);
 
         if (path is { Property: { } property, Owner: DependencyObject owner })
+        {
+            OriginalValues.Remember(owner, property);
             AssignDependency(owner, property, value);
+        }
         else
+        {
             AssignClr(path, value);
+        }
 
         var fresh = MemberPath.Read(target, name);
         var row = fresh is { Property: { } freshProperty, Owner: DependencyObject freshOwner }
@@ -209,4 +218,14 @@ internal static class PropertyCommands
         System.Windows.Controls.Validation.GetHasError(node)
             ? "  validation: " + string.Join("; ", System.Windows.Controls.Validation.GetErrors(node).Select(static error => ValueText.Format(error.ErrorContent)))
             : string.Empty;
+
+    private static string Revert(object target, string name)
+    {
+        var path = MemberPath.Read(target, name);
+
+        if (path is not { Property: { } property, Owner: DependencyObject owner } || !OriginalValues.TryRestore(owner, property))
+            throw AgentErrors.Failed("nothing to revert: ." + name + " of " + Describe.Short(target) + " was not changed with set_property since the agent started", "revert only undoes set_property edits; set the value you want instead");
+
+        return "reverted " + Describe.Short(target) + " " + PropertyRows.Row(owner, path.Name, property, null).Render();
+    }
 }

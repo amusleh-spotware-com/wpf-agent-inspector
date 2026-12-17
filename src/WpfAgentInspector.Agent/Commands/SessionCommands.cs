@@ -22,8 +22,12 @@ internal static class SessionCommands
         return CommandResult.Of("ready roots=" + roots.Count.ToString(CultureInfo.InvariantCulture));
     }
 
-    private static Task<CommandResult> HelloAsync(CommandArguments arguments, CancellationToken cancellationToken) =>
-        CommandResult.Done(Texts.Invariant($"agent={AgentRuntime.Version} protocol={ProtocolInfo.Version} pid={AgentRuntime.ProcessId} process={RuntimeFacts.ProcessName} runtime={RuntimeFacts.Runtime} mode={AgentRuntime.Mode}"));
+    private static async Task<CommandResult> HelloAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    {
+        await FaultHooks.SlowHelloAsync(AgentRuntime.StartedUtc, cancellationToken).ConfigureAwait(false);
+
+        return CommandResult.Of(Texts.Invariant($"agent={AgentRuntime.Version} protocol={ProtocolInfo.Version} pid={AgentRuntime.ProcessId} process={RuntimeFacts.ProcessName} runtime={RuntimeFacts.Runtime} mode={AgentRuntime.Mode}"));
+    }
 
     private static Task<CommandResult> ShutdownAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {

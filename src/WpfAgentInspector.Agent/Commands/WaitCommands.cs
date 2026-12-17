@@ -13,7 +13,7 @@ internal static class WaitCommands
     private static async Task<CommandResult> WaitAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
         var selector = arguments.Required("element");
-        var condition = new WaitCondition(arguments.Text("property"), arguments.Text("equals"), arguments.Flag("gone"));
+        var condition = new ElementCondition(arguments.Text("property"), arguments.Text("equals"), arguments.Flag("gone"));
         var timeout = TimeSpan.FromMilliseconds(arguments.Integer("timeoutMs", 5000, 0, 60000));
         var clock = Stopwatch.StartNew();
 
@@ -29,7 +29,7 @@ internal static class WaitCommands
         }
     }
 
-    private static async Task<string?> ProbeAsync(string selector, WaitCondition condition, CancellationToken cancellationToken)
+    private static async Task<string?> ProbeAsync(string selector, ElementCondition condition, CancellationToken cancellationToken)
     {
         var element = await FindAsync(selector, cancellationToken).ConfigureAwait(false);
 
@@ -42,7 +42,7 @@ internal static class WaitCommands
         return await Ui.OnAsync(element, () => condition.Check(element), cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<object?> FindAsync(string selector, CancellationToken cancellationToken)
+    internal static async Task<object?> FindAsync(string selector, CancellationToken cancellationToken)
     {
         try
         {
@@ -54,30 +54,10 @@ internal static class WaitCommands
         }
     }
 
-    private static async Task<string> LastStateAsync(string selector, WaitCondition condition, CancellationToken cancellationToken)
+    private static async Task<string> LastStateAsync(string selector, ElementCondition condition, CancellationToken cancellationToken)
     {
         var element = await FindAsync(selector, cancellationToken).ConfigureAwait(false);
 
         return element is null ? "not found" : await Ui.OnAsync(element, () => condition.Current(element), cancellationToken).ConfigureAwait(false);
-    }
-
-    private sealed record WaitCondition(string? Property, string? Expected, bool Gone)
-    {
-        public string Describe(string selector) =>
-            Gone ? selector + " to disappear" : Property is null ? selector + " to exist" : selector + "." + Property + (Expected is null ? " to be non-null" : " == " + Expected);
-
-        public string? Check(object element)
-        {
-            if (Property is null)
-                return Inspection.Describe.Node(element);
-
-            var value = MemberPath.Read(element, Property).Value;
-            var met = Expected is null ? value is not null : Values.Same(value, Expected);
-
-            return met ? Inspection.Describe.Short(element) + " ." + Property + " = " + ValueText.Format(value) : null;
-        }
-
-        public string Current(object element) =>
-            Property is null ? Inspection.Describe.Node(element) : Inspection.Describe.Short(element) + " ." + Property + " = " + ValueText.Format(MemberPath.Read(element, Property).Value);
     }
 }

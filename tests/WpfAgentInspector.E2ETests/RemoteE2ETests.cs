@@ -75,6 +75,33 @@ public sealed class RemoteE2ETests(AppsFixture apps) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Doctor_WithRemote_ChecksTheServerAndListsItsApps()
+    {
+        var (exit, output) = await CliAsync(["doctor", "--remote", Endpoint, TokenOption, Token], ServerProcess.IsolatedEnvironment());
+
+        Assert.Equal(0, exit);
+        Assert.Contains("remote " + Endpoint + ":", output, StringComparison.Ordinal);
+        Assert.Contains(apps.Net11.ToString(CultureInfo.InvariantCulture) + " WpfAgentInspector.Sample.Net11", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Bundle_WritesAToolWithItsOwnRuntimeThatRunsWithoutAnInstalledDotnet()
+    {
+        var folder = Repository.IsolatedDirectory("bundle");
+        var (exit, output) = await CliAsync(["bundle", "--out", folder], []);
+        var version = Process.Start(new ProcessStartInfo(Path.Combine(folder, "dotnet", "dotnet.exe"), [Path.Combine(folder, "tool", "wpf-agent-inspector.dll"), "--version"]) { RedirectStandardOutput = true, UseShellExecute = false, Environment = { ["DOTNET_ROOT"] = null, ["PATH"] = Environment.GetFolderPath(Environment.SpecialFolder.System) } })!;
+        var printed = await version.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+
+        await version.WaitForExitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("with its own .NET ", output, StringComparison.Ordinal);
+        Assert.Equal(0, version.ExitCode);
+        Assert.Matches(@"^\d+\.\d+\.\d+", printed);
+        Assert.True(File.Exists(Path.Combine(folder, "guest.cmd")));
+    }
+
+    [Fact]
     public async Task Call_ScreenshotWithSave_WritesTheRemotePngOnThisMachine()
     {
         var file = Path.Combine(Repository.IsolatedDirectory("shot"), "remote.png");

@@ -18,13 +18,17 @@ developer pack for the sample apps, and the Visual Studio C++ build tools (Nativ
 
 ## Rules
 
-1. **A tool without an E2E test is not done.** `CensusE2ETests` fails when an advertised tool has no
-   E2E test, or when the README, the NuGet README or the skill does not name it.
+1. **Nothing lands without tests.** `CensusE2ETests` fails when an advertised tool has no E2E test or is not named
+   in the README, the NuGet README and the skill; `CensusIntegrationTests` when an agent command has no integration
+   test; `CensusUnitTests` when a server type has no unit test (the `tests/untested-server-types.txt` ratchet only
+   shrinks); and CI refuses a pull request that changes `src/` without changing `tests/`.
 2. **Assert values, never survival.** A test that cannot fail on the sample apps is not coverage.
 3. **Docs ship with the change**: `README.md`, `NUGET_README.md`, `src/WpfAgentInspector.Server/Assets/SKILL.md`
    and `CHANGELOG.md` under `[Unreleased]`.
 4. **The agent runs inside other people's apps.** It must not throw into the app, block its UI thread
    or load extra assemblies: no package dependencies, every UI call through `Ui.RunAsync` with a deadline.
 5. **The agent targets net462.** No `ValueTuple`, no span-only APIs outside `#if NET`.
+6. **Measure hot paths.** Run `benchmarks/WpfAgentInspector.Benchmarks` before and after a change to the protocol,
+   value formatting, tree diff, argument checks or the guard, and keep `AllocationBudgetTests` green.
 
 See [CLAUDE.md](CLAUDE.md) for the full working rules and [IMPROVEMENTS.md](IMPROVEMENTS.md) for the backlog.

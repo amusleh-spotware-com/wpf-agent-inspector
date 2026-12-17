@@ -45,6 +45,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="WpfAgentInspector.UnitTests" />
     <InternalsVisibleTo Include="WpfAgentInspector.E2ETests" />
+    <InternalsVisibleTo Include="WpfAgentInspector.Benchmarks" />
   </ItemGroup>
 
   <Target Name="WpfAgentInspectorPublishBootstrap" Inputs="@(WpfAgentInspectorBootSource)" Outputs="@(WpfAgentInspectorBootRid->'$(WpfAgentInspectorBootOutput)%(Identity)/WpfAgentInspector.Boot.dll')">

@@ -45,7 +45,7 @@ internal static class VisualCommands
         var template = arguments.Flag("template");
         var limit = arguments.Integer("maxChars", 8000, 200, 200000);
 
-        return CommandResult.Of(await Ui.OnAsync(target, () => Serialized(target, template, limit), cancellationToken).ConfigureAwait(false));
+        return CommandResult.Of(await Ui.OnAsync(target, () => WithSource(Serialized(target, template, limit), XamlSource.Line(target)), cancellationToken).ConfigureAwait(false));
     }
 
     private static string Serialized(object target, bool template, int limit)
@@ -71,5 +71,14 @@ internal static class VisualCommands
         {
             throw AgentErrors.Failed("XamlWriter could not serialize " + subject.GetType().Name + ": " + exception.Message, "serialize a smaller element, or read it with get_properties");
         }
+    }
+
+    private static string WithSource(string serialized, string source)
+    {
+        var firstLine = serialized.IndexOf('\n');
+
+        return serialized.StartsWith("ERROR", StringComparison.Ordinal) ? serialized
+            : firstLine < 0 ? serialized + "\n" + source
+            : serialized.Insert(firstLine + 1, source + "\n");
     }
 }

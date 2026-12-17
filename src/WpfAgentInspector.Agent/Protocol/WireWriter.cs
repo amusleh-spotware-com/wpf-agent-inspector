@@ -63,9 +63,11 @@ internal sealed class WireWriter(int capacity)
         length += count;
     }
 
-    public ArraySegment<byte> Frame()
+    public ArraySegment<byte> Frame() => Frame(0);
+
+    public ArraySegment<byte> Frame(int trailing)
     {
-        Store(buffer, 0, (uint)(length - HeaderLength));
+        Store(buffer, 0, (uint)(length - HeaderLength + trailing));
 
         return new ArraySegment<byte>(buffer, 0, length);
     }

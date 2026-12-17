@@ -25,6 +25,7 @@ internal static class CommandLine
             Guard(),
             Call(),
             RemoteCommands.Guest(),
+            RemoteCommands.Bundle(),
         };
         var invocation = arguments is [] || (arguments[0].StartsWith('-') && !RootOptions.Contains(arguments[0], StringComparer.Ordinal)) ? ["serve", .. arguments] : arguments;
 
@@ -96,9 +97,21 @@ internal static class CommandLine
 
     private static Command Doctor()
     {
-        var doctor = new Command("doctor", "Check the payload, client registrations, skill, hooks and the WPF apps WpfAgentInspector can see.");
+        var url = RemoteCommands.RemoteOption();
+        var token = RemoteCommands.TokenOption();
+        var doctor = new Command("doctor", "Check the payload, client registrations, skill, hooks and the WPF apps WpfAgentInspector can see; with --remote and --token, also check that a VM's server answers and list the apps it sees.") { url, token };
 
-        doctor.SetAction(async (_, cancellationToken) => Console.WriteLine(await WpfAgentInspector.Server.Install.Doctor.RunAsync(cancellationToken).ConfigureAwait(false)));
+        doctor.SetAction(async (result, cancellationToken) =>
+        {
+            Console.WriteLine(await WpfAgentInspector.Server.Install.Doctor.RunAsync(cancellationToken).ConfigureAwait(false));
+
+            if (result.GetValue(url) is not { Length: > 0 } remote)
+                return 0;
+
+            Console.WriteLine("remote " + remote + ":");
+
+            return await ToolCall.RunAsync(new ToolCall.ToolRequest("list_apps", null, remote, result.GetValue(token)), Console.Out, cancellationToken).ConfigureAwait(false);
+        });
 
         return doctor;
     }

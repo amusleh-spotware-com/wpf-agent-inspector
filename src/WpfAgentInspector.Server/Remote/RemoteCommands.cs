@@ -26,4 +26,14 @@ internal static class RemoteCommands
     public static Option<string?> TokenOption() => new("--token") { Description = "The bearer token the remote server requires." };
 
     public static Option<string?> NameOption() => new("--name") { Description = "Server name in the MCP client; default wpf-agent-inspector, or wpf-agent-inspector-remote with --remote so the local entry is never replaced." };
+
+    public static Command Bundle()
+    {
+        var output = new Option<string>("--out") { Description = "Folder to write the bundle to.", Required = true };
+        var bundle = new Command("bundle", "Write a folder holding this tool and its own .NET runtime, plus guest.cmd: copy it into a VM and run guest.cmd there - the VM needs no .NET SDK or runtime.") { output };
+
+        bundle.SetAction(async (result, cancellationToken) => Console.WriteLine(await GuestBundle.CreateAsync(result.GetValue(output)!, cancellationToken).ConfigureAwait(false)));
+
+        return bundle;
+    }
 }

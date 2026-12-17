@@ -11,6 +11,7 @@ public partial class App : Application
         ["--relaunch"] = RelaunchAtOnce,
         ["--relaunch-linger"] = RelaunchAndLinger,
         ["--relaunch-late"] = RelaunchThroughAHelperAfterExiting,
+        ["--relaunch-late-logged"] = LogThenRelaunchThroughAHelper,
     };
 
     protected override void OnStartup(StartupEventArgs e)
@@ -37,7 +38,16 @@ public partial class App : Application
 
     private static void RelaunchAndLinger() => RelaunchAsANewProcess(System.TimeSpan.FromSeconds(40));
 
-    private static void RelaunchThroughAHelperAfterExiting()
+    private static void LogThenRelaunchThroughAHelper()
+    {
+        System.Console.Out.WriteLine("restarting to apply the update");
+        System.Console.Out.Flush();
+        RelaunchThroughAHelper(exitCode: 0);
+    }
+
+    private static void RelaunchThroughAHelperAfterExiting() => RelaunchThroughAHelper(exitCode: 1);
+
+    private static void RelaunchThroughAHelper(int exitCode)
     {
 #if NET
         var self = System.Environment.ProcessPath!;
@@ -45,7 +55,7 @@ public partial class App : Application
         var self = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
 #endif
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd", "/d /c ping -n 3 127.0.0.1 >nul & start \"\" \"" + self + "\"") { UseShellExecute = false, CreateNoWindow = true });
-        System.Environment.Exit(1);
+        System.Environment.Exit(exitCode);
     }
 
     private static void RelaunchAsANewProcess(System.TimeSpan linger)

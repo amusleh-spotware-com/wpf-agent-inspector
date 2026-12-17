@@ -10,6 +10,9 @@
     <Project Path="samples/WpfAgentInspector.Sample.Net48/WpfAgentInspector.Sample.Net48.csproj" />
     <Project Path="samples/WpfAgentInspector.Sample.Net48X86/WpfAgentInspector.Sample.Net48X86.csproj" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/WpfAgentInspector.Benchmarks/WpfAgentInspector.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WpfAgentInspector.UnitTests/WpfAgentInspector.UnitTests.csproj" />
     <Project Path="tests/WpfAgentInspector.IntegrationTests/WpfAgentInspector.IntegrationTests.csproj" />

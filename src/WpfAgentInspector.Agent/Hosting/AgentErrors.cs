@@ -24,8 +24,13 @@ internal static class AgentErrors
     public static AgentException ElementGone(string selector) =>
         new("ElementGone", "element " + selector + " no longer exists - it was garbage collected or the window closed", "call get_tree or find_elements again for a fresh id");
 
-    public static AgentException Ambiguous(string selector, IEnumerable<string> candidates, int total) =>
-        new("AmbiguousElement", "'" + selector + "' matches " + total.ToString(CultureInfo.InvariantCulture) + " elements:\n" + string.Join("\n", candidates), "pass one of the eN ids, or narrow with Type#Name, @AutomationId or Type[n]");
+    public static AgentException Ambiguous(string selector, IEnumerable<string> candidates, int total)
+    {
+        var shown = candidates.ToList();
+        var hidden = total - shown.Count;
+
+        return new("AmbiguousElement", "'" + selector + "' matches " + total.ToString(CultureInfo.InvariantCulture) + " elements:\n" + string.Join("\n", shown) + (hidden > 0 ? "\n+" + hidden.ToString(CultureInfo.InvariantCulture) + " more not shown" : string.Empty), "pass one of the eN ids, or narrow with Type#Name, @AutomationId or Type[n]");
+    }
 
     public static AgentException NoWindow() =>
         new("NoWindow", "the app shows no WPF window yet", "wait for its main window - wait_for element=Window - then retry");

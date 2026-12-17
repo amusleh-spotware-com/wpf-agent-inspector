@@ -74,16 +74,33 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | binding/resource warnings, Trace output and exceptions | `trace_log` (`unique=true`; `filter=Exception` for unhandled and dispatcher exceptions, with their first frame) |
 | close the app before rebuilding it | `detach close=true` (graceful), `kill=true` (forced) - a running app locks its exe |
 | call a view-model method or command | `list_methods path=DataContext`, `invoke_method path=DataContext method=Save` |
+| prove a value, with evidence | `assert element= property= equals=` - PASS or FAIL with expected, actual and a screenshot on FAIL |
+| what changed across several actions | `snapshot action=take`, act, `snapshot action=diff` |
+| a MessageBox or file dialog is open (`interact` says so) | `dialogs`, then `dialogs action=click button=No` (`input=` types a file name first) |
+| undo a live edit | `set_property name= revert=true` - restores the exact original, binding included |
+| which XAML line made this element | `get_xaml element=` - its `source:` line names file, line and column when the app was started with `launch` |
 
 ## Arguments
 
 An argument the tool does not take answers `ERROR InvalidArgument` with the names it does take - rename it and
 call again. `wait_for` compares with `equals=`, not `value=`.
 
+## Traps agents hit
+
+- **`app=` is not optional for `detach close=true` / `kill=true`** when more than one app is around: it is refused,
+  never guessed. Check a variable holding a pid is not empty before you call - an empty `app` means "pick one".
+- **A cold first start can be slow** (a freshly built app, a VM with little memory): `launch` keeps retrying the
+  handshake for `timeoutSeconds`; raise it to 240 instead of calling `launch` twice.
+- **Some apps relaunch themselves** (an updater, a single-instance check): `launch` follows the new process and
+  says so on its first line - use that pid, not the one you started.
+- **Elevated apps** (started through an admin helper) can only be inspected by a server at the same level - in a VM
+  run `guest` with the default `--run-level highest`.
+- **`audit_ui` findings are leads, not verdicts**: confirm a clipped label with `screenshot` before editing XAML.
+
 ## An app in a VM
 
-A second server, usually `wpf-agent-inspector-vm`, drives apps inside a VM (`wpf-agent-inspector guest` set it up
-there). Use it whenever the app runs in the VM - the developer keeps their own mouse and screen. Its `launch
+A second server, usually `wpf-agent-inspector-vm`, drives apps inside a VM (`wpf-agent-inspector bundle` on the host,
+then `guest.cmd` in the VM set it up; `doctor --remote <url> --token <t>` checks it). Use it whenever the app runs in the VM - the developer keeps their own mouse and screen. Its `launch
 path=` is a path inside the VM, `screenshot` returns the image to you (a `path=` would save inside the VM), and an
 AppExited or AttachFailed answer describes the VM's process, not the host's. Say in your report which server
 answered.

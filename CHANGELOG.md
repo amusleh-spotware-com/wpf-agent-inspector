@@ -7,6 +7,38 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
+### Added
+
+- `dialogs` lists the MessageBox and common file dialogs an app shows - which block its UI thread, so no other tool
+  can answer - with their texts and buttons, and `action=click button=<text>` (with `input=` for a file name)
+  answers one. `interact` now says at once when a click opened a modal dialog instead of waiting out its deadline.
+- `assert` answers PASS or FAIL with the expected and actual value, and a screenshot of the element on FAIL.
+- `snapshot` remembers the tree under an element (`action=take`) and lists what changed since (`action=diff`).
+- `set_property revert=true` restores the exact original value, binding or resource reference - for a TwoWay
+  binding the view model's value too.
+- `get_xaml` names the element's XAML file, line and column (`source:`) in apps started with `launch`.
+- `bundle --out <folder>` writes the tool with its own .NET runtime and a `guest.cmd`, so a VM needs nothing
+  installed; `doctor --remote <url> --token <t>` checks a VM's server end to end.
+- A BenchmarkDotNet suite (`benchmarks/`) and allocation budgets in the unit tests.
+
+### Changed
+
+- `detach close=true` or `kill=true` without `app=` is refused unless exactly one app is attached, instead of
+  ending whichever app it guessed.
+- Faster and leaner per-call paths: `diff=true` on a 3000-node window 3.7x faster with 5.6x less memory; a
+  screenshot reply no longer copies the PNG into a second large buffer; the unknown-argument check allocates
+  almost nothing.
+
+### Fixed
+
+- `launch` retries the agent handshake within `timeoutSeconds` when a cold first start misses its 10 s deadline.
+- The wait for a late successor is short only after a non-zero exit with output, so a relauncher that logs and
+  exits 0 is followed.
+- `AmbiguousElement` says how many matches it did not list.
+- `get_xaml` keeps an error answer intact instead of inserting a line into it.
+
 ## [0.4.0] - 2026-12-17
 
 ### Changed
@@ -113,7 +145,8 @@ All notable changes to this project are documented here. The format follows
   `UPDATE wpf-agent-inspector X -> Y is available - run: dotnet tool update -g WpfAgentInspector`. Covered by
   `Serve_WithANewerRelease_AppendsTheUpdateNoticeToAToolAnswer`.
 
-[Unreleased]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.1.0...v0.2.0

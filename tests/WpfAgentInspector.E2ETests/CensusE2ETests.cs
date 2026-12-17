@@ -15,6 +15,7 @@ public sealed class CensusE2ETests(AppsFixture apps)
         "trace_events", "trace_log", "screenshot", "highlight", "get_layout", "get_xaml",
         "interact", "send_input", "set_focus", "wait_for",
         "audit_ui", "get_datacontext", "set_resource",
+        "dialogs", "assert", "snapshot",
     ];
 
     private static readonly HashSet<string> Required =
@@ -22,7 +23,7 @@ public sealed class CensusE2ETests(AppsFixture apps)
         with(StringComparer.Ordinal),
         "launch.path", "get_property.name", "set_property.name", "invoke_method.method",
         "highlight.element", "interact.element", "set_focus.element", "wait_for.element",
-        "set_resource.key", "set_resource.value",
+        "set_resource.key", "set_resource.value", "assert.element",
     ];
 
     [Fact]
@@ -32,6 +33,15 @@ public sealed class CensusE2ETests(AppsFixture apps)
 
         Assert.Empty(advertised.Except(Exercised));
         Assert.Empty(Exercised.Except(advertised));
+    }
+
+    [Fact]
+    public void EveryExercisedTool_IsActuallyCalledByAnE2ETest()
+    {
+        var sources = string.Join('\n', Directory.EnumerateFiles(Path.Combine(Repository.Root, "tests", "WpfAgentInspector.E2ETests"), "*.cs").Where(static file => !file.EndsWith("CensusE2ETests.cs", StringComparison.Ordinal)).Select(File.ReadAllText));
+        var uncalled = Exercised.Where(tool => !sources.Contains("Async(\"" + tool + "\"", StringComparison.Ordinal) && !sources.Contains("\"call\", \"" + tool + "\"", StringComparison.Ordinal)).ToList();
+
+        Assert.True(uncalled.Count is 0, "tools no E2E test calls: " + string.Join(", ", uncalled));
     }
 
     [Fact]

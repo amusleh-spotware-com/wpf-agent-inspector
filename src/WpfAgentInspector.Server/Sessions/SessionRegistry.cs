@@ -77,6 +77,8 @@ public sealed class SessionRegistry : IAsyncDisposable
     private AppSession? Live(int processId) =>
         sessions.TryGetValue(processId, out var session) && session.Client.IsConnected ? session : null;
 
+    internal int ProcessIdOf(string? app) => Choose(app);
+
     private int Choose(string? app)
     {
         if (app is { Length: > 0 })

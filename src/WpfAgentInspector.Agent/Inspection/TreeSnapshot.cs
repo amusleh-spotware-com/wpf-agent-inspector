@@ -38,7 +38,11 @@ internal static class TreeSnapshot
 
     private static List<string> Missing(List<string> source, List<string> other)
     {
-        var remaining = other.GroupBy(static line => line, StringComparer.Ordinal).ToDictionary(static group => group.Key, static group => group.Count(), StringComparer.Ordinal);
+        var remaining = new Dictionary<string, int>(other.Count, StringComparer.Ordinal);
+
+        foreach (var line in other)
+            remaining[line] = remaining.TryGetValue(line, out var seen) ? seen + 1 : 1;
+
         var missing = new List<string>();
 
         foreach (var line in source)

@@ -1,7 +1,7 @@
 <h1 align="center">WpfAgentInspector</h1>
 
 <p align="center">
-  <b>Live eyes and hands inside a running WPF app - 30 tools over MCP.</b><br/>
+  <b>Live eyes and hands inside a running WPF app - 33 tools over MCP.</b><br/>
   Your coding agent sees what the user sees, from the objects WPF renders, not from pixels.
 </p>
 
@@ -11,7 +11,7 @@
   <a href="https://github.com/amusleh-spotware-com/wpf-agent-inspector/actions/workflows/ci.yml"><img src="https://github.com/amusleh-spotware-com/wpf-agent-inspector/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT"/></a>
   <img src="https://img.shields.io/badge/.NET-11-512BD4.svg?logo=dotnet&logoColor=white" alt=".NET 11"/>
-  <img src="https://img.shields.io/badge/tools-30-26C281.svg" alt="30 tools"/>
+  <img src="https://img.shields.io/badge/tools-33-26C281.svg" alt="33 tools"/>
   <img src="https://img.shields.io/badge/WPF-.NET_Framework_4.6.2%2B_%7C_.NET_8%2B-0078D4.svg" alt="WPF on .NET Framework 4.6.2+ and .NET 8+"/>
 </p>
 
@@ -96,6 +96,13 @@ Every `eN` is an id the next call takes: `get_styles element=e10`.
 - **`diff=true`** on `interact` and `send_input` answers what the action changed in the window's tree.
 - **`wait_for`** waits for a state instead of sleeping; **`trace_events`** shows which routed events
   fired and who handled them.
+- **`assert`** answers PASS or FAIL with the expected and actual value, and a screenshot of the element on
+  FAIL; **`snapshot`** remembers a tree, and `action=diff` lists what changed across several actions.
+- **`dialogs`** lists and answers a MessageBox or file dialog - which blocks the app's UI thread, so every
+  other tool would wait - and `interact` says at once when a click opened one.
+- **`set_property revert=true`** undoes a live edit exactly, binding or resource reference included, and
+  **`get_xaml`** names the element's XAML file, line and column (apps started with `launch`), so the fix
+  goes into the right line.
 
 ---
 
@@ -158,11 +165,16 @@ VM's **console session** and serves MCP over HTTP; your agent on the host reache
 the local one. Injection, windows and screenshots all happen inside the VM, so nothing takes your mouse.
 
 ```bash
-# once, inside the VM (it prints the host command, token included)
-wpf-agent-inspector guest
+# once, on your machine: the tool with its own .NET runtime - the VM needs nothing installed
+wpf-agent-inspector bundle --out C:\wai-bundle
+# copy C:\wai-bundle into the VM, then inside the VM (it prints the host command, token included)
+C:\wai-bundle\guest.cmd
 # once, on your machine
 wpf-agent-inspector install --remote http://<vm>.mshome.net:5590/mcp --token <token> --name wpf-agent-inspector-vm
+wpf-agent-inspector doctor --remote http://<vm>.mshome.net:5590/mcp --token <token>
 ```
+
+If the VM already has the tool installed, `wpf-agent-inspector guest` there does the same as `guest.cmd`.
 
 `guest` registers a logon task that starts `serve --http` in the console session (`/IT`, run level `highest`
 so apps started elevated are reachable too), opens the firewall port and creates a bearer token; every request
@@ -172,7 +184,7 @@ traffic is plain HTTP, so do not run `guest` on a VM bridged to a network you do
 you, and `call --url ... --save shot.png` writes it on your machine. Both servers work side by side: the local
 `wpf-agent-inspector` drives apps on your desktop, `wpf-agent-inspector-vm` the ones in the VM.
 
-## 🧰 All 30 tools
+## 🧰 All 33 tools
 
 
 | Group | Tools |
@@ -185,6 +197,8 @@ you, and `call --url ... --save shot.png` writes it on your machine. Both server
 | **Visuals** | `screenshot` · `highlight` · `get_layout` · `get_xaml` · `audit_ui` |
 | **View model and theme** | `get_datacontext` · `set_resource` |
 | **Input** - replaces UI-automation scripts | `interact` · `send_input` · `set_focus` · `wait_for` |
+| **Checks** - prove a change | `assert` · `snapshot` |
+| **Dialogs** - MessageBox, file dialogs | `dialogs` |
 | **Diagnostics** | `trace_events` · `trace_log` |
 
 Each tool's parameters are in its own description, and the shipped agent skill teaches when to use which. An

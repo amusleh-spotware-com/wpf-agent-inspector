@@ -174,6 +174,136 @@ public sealed class AttachE2ETests(AppsFixture apps)
     }
 
     [Fact]
+    public async Task Interact_ThatOpensAMessageBox_AnswersAtOnce_AndDialogsListsAndAnswersIt()
+    {
+        var answer = await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11"))));
+        var app = AppsFixture.Pid(answer).ToString(CultureInfo.InvariantCulture);
+
+        try
+        {
+            var clock = Stopwatch.StartNew();
+            var clicked = await apps.CallAsync("interact", Args.Of(("app", app), ("element", "#DiscardButton")));
+            var listed = await apps.CallAsync("dialogs", Args.Of(("app", app)));
+            var answered = await apps.CallAsync("dialogs", Args.Of(("app", app), ("action", "click"), ("button", "No")));
+            var result = await apps.CallAsync("wait_for", Args.Of(("app", app), ("element", "#DiscardButton"), ("property", "Content"), ("equals", "Answered No")));
+
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(8), "interact waited for the modal dialog instead of reporting it");
+            Assert.Contains("opened a modal dialog", clicked, StringComparison.Ordinal);
+            Assert.Contains("\"Confirm\"", listed, StringComparison.Ordinal);
+            Assert.Contains("text: Discard the changes?", listed, StringComparison.Ordinal);
+            Assert.Contains("buttons: Yes, No", listed, StringComparison.Ordinal);
+            Assert.StartsWith("clicked No in \"Confirm\"", answered, StringComparison.Ordinal);
+            Assert.StartsWith("satisfied", result, StringComparison.Ordinal);
+        }
+        finally
+        {
+            AppsFixture.KillQuietly(int.Parse(app, CultureInfo.InvariantCulture));
+        }
+    }
+
+    [Fact]
+    public async Task Launch_WhoseAgentAnswersHelloAfterTheHandshakeDeadline_StillLaunchesWithinTimeoutSeconds()
+    {
+        var environment = new Dictionary<string, string>(ServerProcess.IsolatedEnvironment(), StringComparer.Ordinal) { ["WPF_AGENT_INSPECTOR_FAULT_SLOW_HELLO_MS"] = "13000" };
+        await using var server = await ServerProcess.StartAsync(environment, TestContext.Current.CancellationToken);
+        var answer = await server.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11")), ("timeoutSeconds", 60)), TestContext.Current.CancellationToken);
+
+        try
+        {
+            Assert.StartsWith("launched ", answer, StringComparison.Ordinal);
+        }
+        finally
+        {
+            AppsFixture.KillQuietly(AppsFixture.Pid(answer));
+        }
+    }
+
+    [Fact]
+    public async Task Launch_AnAppThatLogsAndExitsZeroThenRelaunchesLate_FollowsIt()
+    {
+        var existing = SampleProcessIds();
+        var answer = await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11")), ("args", new[] { "--relaunch-late-logged" }), ("timeoutSeconds", 60)));
+
+        try
+        {
+            Assert.StartsWith("launched ", answer, StringComparison.Ordinal);
+            Assert.Contains(" exited with exit code 0", answer.Split('\n')[0], StringComparison.Ordinal);
+        }
+        finally
+        {
+            foreach (var started in SampleProcessIds().Except(existing))
+                AppsFixture.KillQuietly(started);
+        }
+    }
+
+    [Fact]
+    public async Task Dialogs_OnASaveFileDialog_TypesTheFileNameAndPressesSave()
+    {
+        var answer = await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11"))));
+        var app = AppsFixture.Pid(answer).ToString(CultureInfo.InvariantCulture);
+        var file = Path.Combine(Repository.IsolatedDirectory("save"), "chosen.txt");
+
+        try
+        {
+            await apps.CallAsync("interact", Args.Of(("app", app), ("element", "#SaveAsButton")));
+            var listed = await WaitForDialogAsync(app, "Save");
+            var clicked = await apps.CallAsync("dialogs", Args.Of(("app", app), ("title", "Save"), ("action", "click"), ("button", "Save"), ("input", file)));
+            var result = await apps.CallAsync("wait_for", Args.Of(("app", app), ("element", "#SaveAsButton"), ("property", "Content"), ("equals", "Saved " + file), ("timeoutMs", 10000)));
+
+            Assert.Contains("input: \"", listed, StringComparison.Ordinal);
+            Assert.StartsWith("clicked Save in ", clicked, StringComparison.Ordinal);
+            Assert.StartsWith("satisfied", result, StringComparison.Ordinal);
+        }
+        finally
+        {
+            AppsFixture.KillQuietly(int.Parse(app, CultureInfo.InvariantCulture));
+        }
+    }
+
+    private async Task<string> WaitForDialogAsync(string app, string title)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+        var listed = string.Empty;
+
+        while (DateTime.UtcNow < deadline && !listed.Contains(title, StringComparison.Ordinal))
+        {
+            listed = await apps.CallAsync("dialogs", Args.Of(("app", app), ("title", title)));
+            await Task.Delay(200, TestContext.Current.CancellationToken);
+        }
+
+        return listed;
+    }
+
+    [Fact]
+    public async Task Detach_CloseOrKillWithoutApp_IsRefusedAndEndsNothing()
+    {
+        var refused = await apps.CallAsync("detach", Args.Of(("kill", true)));
+
+        Assert.StartsWith("ERROR InvalidArgument: detach close=true or kill=true needs app=", refused, StringComparison.Ordinal);
+        Assert.True(Process.TryGetProcessById(apps.Net11, out var running) && !running.HasExited);
+    }
+
+    [Fact]
+    public async Task GetXaml_OfAnElementInALaunchedApp_NamesItsXamlFileLineAndColumn()
+    {
+        var xaml = File.ReadAllLines(Path.Combine(Repository.Root, "samples", "Shared", "MainWindow.xaml"));
+        var line = Array.FindIndex(xaml, static text => text.Contains("x:Name=\"SaveButton\"", StringComparison.Ordinal)) + 1;
+        var answer = await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11"))));
+        var processId = AppsFixture.Pid(answer);
+
+        try
+        {
+            var element = await apps.CallAsync("get_xaml", Args.Of(("app", processId.ToString(CultureInfo.InvariantCulture)), ("element", "#SaveButton")));
+
+            Assert.Matches(@"(?i)\nsource: mainwindow\.xaml:" + line.ToString(CultureInfo.InvariantCulture) + @":\d+ in WpfAgentInspector\.Sample\.Net11\n", element);
+        }
+        finally
+        {
+            AppsFixture.KillQuietly(processId);
+        }
+    }
+
+    [Fact]
     public async Task Launch_AnAppThatExitsDuringStartup_ReportsItsExitCodeAndLastOutput()
     {
         var clock = Stopwatch.StartNew();

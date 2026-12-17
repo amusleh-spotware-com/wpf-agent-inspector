@@ -44,7 +44,8 @@ Four projects. **The agent holds all WPF logic, the server holds only MCP plumbi
 | `src/WpfAgentInspector.Agent` | net462, net8.0-windows, net11.0-windows | runs **inside the target app**: `PipeHost` serves `\\.\pipe\wpf-agent-inspector-<pid>`, `CommandRouter` dispatches one command per tool, `Ui.RunAsync` marshals onto the element's dispatcher with a 10 s deadline. Zero package dependencies. |
 | `src/WpfAgentInspector.Boot` | net11.0 NativeAOT shared library | the injected native bootstrap, export `WpfAgentInspectorBoot`: joins CoreCLR through `hostfxr_initialize_for_runtime_config` + `load_assembly_and_get_function_pointer`, or the .NET Framework CLR through `ICLRMetaHost` / `ICLRRuntimeHost::ExecuteInDefaultAppDomain`. |
 | `src/WpfAgentInspector.Server` | net11.0 (Windows-only; `PackAsTool` refuses a `-windows` TFM) | `wpf-agent-inspector`: MCP host and tools (`Tools/`), sessions and injection (`Sessions/`, `Native/`), guard hooks (`Guard/`), installer and doctor (`Install/`), update check (`Updates/`). Links `src/WpfAgentInspector.Agent/Protocol/*.cs` and the boot request types. |
-| `samples/WpfAgentInspector.Sample.*` | net11.0-windows, net10.0-windows, net48 | one shared XAML app built three times; the E2E targets. |
+| `samples/WpfAgentInspector.Sample.*` | net11.0-windows, net10.0-windows, net48 | one shared XAML app built three times; the E2E targets. Startup flags (`--relaunch*`, `--fail-startup`, `--second`) reproduce real apps' startup behaviour. |
+| `benchmarks/WpfAgentInspector.Benchmarks` | net11.0-windows | BenchmarkDotNet suite of the per-call hot paths; `dotnet run -c Release -- --filter "*"` (in-process by default). |
 
 **Attach flow:** `ProcessCatalog` finds WPF apps by their `HwndWrapper[` windows → `TargetProcess.Inspect`
 reads the runtime (`coreclr.dll` path or `clr.dll`) and architecture → `AgentFiles` stages the agent and
@@ -100,6 +101,32 @@ commit. `CensusE2ETests.EveryAdvertisedTool_IsTaughtByTheSkillAndBothReadmes` en
 Removing or renaming a tool, making a parameter required, changing a response format or bumping
 `ProtocolInfo.Version` is a **MAJOR** change (see `RELEASING.md`).
 
+## 🚫 HARD GATE - nothing lands without tests at every tier it can reach
+
+This repository is changed by several agents at once; the census tests, not reviewers, keep it honest. They run
+in `dotnet test` and in CI, and they fail the build:
+
+| Tier | What it must cover | Enforced by |
+|---|---|---|
+| Unit | every server type (`src/WpfAgentInspector.Server`, `Tools/` excepted) is referenced by a unit test | `CensusUnitTests` + `tests/untested-server-types.txt`, a ratchet that may only **shrink** |
+| Integration | every agent command in `CommandRouter` is called by an integration test | `CensusIntegrationTests` |
+| E2E | every advertised MCP tool is called by an E2E test and named in README, NuGet README and SKILL | `CensusE2ETests` |
+| Any | a pull request that changes `src/**.cs`/`.xaml` changes `tests/**.cs` | `.github/scripts/require-tests.ps1` in CI |
+
+An agent feature needs all three tiers; a server-only feature (a CLI command, Win32 dialogs, remote mode) needs unit
+and E2E, and says so in its tests. Write the test first and watch it fail on the old code - a test that has never
+been red proves nothing. Never edit the ratchet file to make a new type pass: write its unit test.
+
+## 🚫 HARD GATE - measure before and after a hot-path change
+
+`benchmarks/WpfAgentInspector.Benchmarks` (BenchmarkDotNet, in-process) covers the paths every call crosses: the pipe
+protocol, value formatting, tree diff, argument checks and the guard. Before changing one of them - or adding a
+new per-call path - run the matching benchmark, change, run it again, and put both numbers in the commit message;
+a change that is slower or allocates more is not merged without a reason written there. The deterministic half is
+`AllocationBudgetTests` (unit tier): every budget there is a hard limit, and a new hot path adds its own. CI runs
+the suite with `--job Dry` so it always compiles and runs. See `benchmarks/README.md`.
+
+
 ## 🚫 HARD GATE - continuous improvement: every task ends with a tool-usage review
 
 Before declaring a task done, review the tool calls the task made - round trips, payload, fallbacks,
@@ -146,11 +173,21 @@ newest tag. Use `/release`.
   RID into `artifacts/boot/<rid>`). Locally only the RIDs whose MSVC libraries exist can link; CI passes
   `WpfAgentInspectorBootRids=win-x64+win-x86+win-arm64` - `+`, because an escaped `%3B` stays one literal item (it broke the first CI run) and the MSBuild command line splits on commas.
 
+- **An empty `app=` picks an app.** A shell variable holding a pid that came back empty made `detach kill=true` end
+  a cTrader nobody attached; `detach close/kill` now refuses without `app=`, but check the variable anyway.
+- **The cold first start of a freshly built app is slow**, and an agent's `hello` can miss its 10 s deadline;
+  `launch` retries within `timeoutSeconds`. `WPF_AGENT_INSPECTOR_FAULT_SLOW_HELLO_MS` reproduces it in tests.
+- **UIA Invoke on a WPF button raises Click asynchronously**, so a click that opens a MessageBox returns at once;
+  `interact` checks for a `#32770` dialog afterwards. A handler that blocks synchronously is caught by `Ui.WatchAsync`.
+- **BenchmarkDotNet's out-of-process toolchain races on the agent's obj folder** (two references build it at once):
+  the suite runs `--inProcess`; BenchmarkDotNet 0.15 does not know the .NET 11 runtime, 0.16 does.
+
 ## Definition of done
 
 - [ ] `build` clean, read before any test result; `run_tests` green over unit, integration and E2E.
 - [ ] `gate` clean and `cleanup verify=true fix=ci` clean.
-- [ ] New behaviour has an integration test and an E2E test asserting values, observed failing first.
+- [ ] New behaviour has tests at every tier it reaches (the census tests pass), asserting values, observed failing first.
+- [ ] A hot-path change carries before/after benchmark numbers in its commit, and `AllocationBudgetTests` pass.
 - [ ] Docs gate: README, NUGET_README, SKILL.md, CHANGELOG.
 - [ ] Tool-usage review written; findings in `IMPROVEMENTS.md`.
 - [ ] `code-review-gate` run; every CRITICAL and WARNING fixed or justified in writing.

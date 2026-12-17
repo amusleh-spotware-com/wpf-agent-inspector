@@ -8,6 +8,8 @@ internal sealed record LaunchRequest(string Path, IReadOnlyList<string> Argument
 internal static class Launcher
 {
     private const string StartupHooks = "DOTNET_STARTUP_HOOKS";
+    private const string XamlSourceVariable = "ENABLE_XAML_DIAGNOSTICS_SOURCE_INFO";
+
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(100);
 
     public static async Task<LaunchedApp> StartAsync(LaunchRequest request, AgentFiles files, CancellationToken cancellationToken)
@@ -51,6 +53,8 @@ internal static class Launcher
             RedirectStandardError = true,
             WorkingDirectory = request.WorkingDirectory ?? System.IO.Path.GetDirectoryName(path)!,
         };
+
+        start.Environment[XamlSourceVariable] = "1";
 
         if (isDll)
             start.ArgumentList.Add(path);

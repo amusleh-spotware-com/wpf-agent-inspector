@@ -116,7 +116,7 @@ describes.
 Every spawn prompt carries, in this order:
 
 1. The verbatim terse-sharp preamble from the user-scoped `CLAUDE.md` (mandate + ban list + tool
-   table + `Workspace: TerseSharp`).
+   table + `Workspace: WpfAgentInspector`).
 2. **The row, pasted verbatim** — finding, tool, proposed change, expected saving, rejected
    approaches. Never a summary of it.
 3. The file list P1a derived, and the instruction to open only those.
@@ -274,7 +274,7 @@ allowed to be open at P7, and P7 checks against that list.
    response field; **PATCH** — a fix that changes no contract. Take the **highest** class any entry
    qualifies for, based on the newest tag. Never re-use a tag.
 2. Rename `## [Unreleased]` to `## [X.Y.Z] - <today, ISO>`; open a fresh empty `## [Unreleased]`.
-3. Add `[X.Y.Z]: https://github.com/amusleh-spotware-com/terse-sharp/releases/tag/vX.Y.Z`.
+3. Add `[X.Y.Z]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v<previous>...vX.Y.Z`.
 4. Repoint `[Unreleased]` to `…/compare/vX.Y.Z...HEAD`.
 5. Verify every `## [` heading has a link definition and every definition names a tag that exists or
    is about to.
@@ -286,7 +286,7 @@ allowed to be open at P7, and P7 checks against that list.
    re-enter here. Re-check after every P8 fix round.
 1. `code-review-gate` over the full change set, R0→R8.
 2. **Spawn the R2a fresh-context reviewer** (`general-purpose`, read-only), its prompt carrying the
-   verbatim terse-sharp preamble, `Workspace: TerseSharp`, the `changed_files` output and the
+   verbatim terse-sharp preamble, `Workspace: WpfAgentInspector`, the `changed_files` output and the
    `diff_symbols` ids **inline** as its scope, a call ceiling, the git-history-only carve-out, and
    the requirement that its report ends with the terse-sharp tools it called.
 3. Fix every CRITICAL and WARNING, or justify it in writing. Re-run P2→P4, re-review the fixes only.
@@ -319,13 +319,14 @@ allowed to be open at P7, and P7 checks against that list.
 ## P10 — Wait until the version is live on NuGet
 
 1. Poll the flat container — authoritative, updates first:
-   `curl -s https://api.nuget.org/v3-flatcontainer/tersesharp/index.json`
-   (PowerShell fallback: `powershell -NoProfile -Command "Invoke-RestMethod https://api.nuget.org/v3-flatcontainer/tersesharp/index.json | ConvertTo-Json -Compress"`).
+   `curl -s https://api.nuget.org/v3-flatcontainer/wpfagentinspector/index.json`
+   (PowerShell fallback: `powershell -NoProfile -Command "Invoke-RestMethod https://api.nuget.org/v3-flatcontainer/wpfagentinspector/index.json | ConvertTo-Json -Compress"`).
 2. Every 30 s, capped at 30 minutes, stopping when `X.Y.Z` appears. Each poll re-checks that the
    release run is still `completed/success` — a wait that watches only for the artifact cannot tell a
    slow publish from a dead one.
 3. The registration endpoint lags the flat container by ~a minute, so
-   `dotnet tool install -g TerseSharp --version X.Y.Z` can 404 briefly. Say so plainly.
+   `dotnet tool install -g WpfAgentInspector --version X.Y.Z` can 404 briefly; NuGet's validation has held a
+   new version back for hours before (0.2.0), so report the push and the wait, not a failure.
 4. `gh release view vX.Y.Z --json tagName,isDraft,assets`.
 5. Do **not** claim the connected `terse` MCP server is now this version — it is whatever
    `dotnet tool install/update` last put on PATH, it holds locks on `terse.dll` while running, and it

@@ -25,7 +25,7 @@ public static class PropertyTools
         CancellationToken cancellationToken = default) =>
         gateway.TextAsync(app, "get_property", new ToolArguments().Add("element", element).Add("name", name), cancellationToken);
 
-    [McpServerTool(Name = "set_property"), Description("Change a property in the live app and answer its new value and source. value= is converted the way XAML converts it (Red, #FF0078D4, 4,2,4,2, Collapsed, True, 12.5), or {Binding Path}, {DynamicResource Key}, {StaticResource Key}, null, or an eN element id. clear=true removes the local value so styles and inheritance apply again.")]
+    [McpServerTool(Name = "set_property"), Description("Change a property in the live app and answer its new value and source. value= is converted the way XAML converts it (Red, #FF0078D4, 4,2,4,2, Collapsed, True, 12.5), or {Binding Path}, {DynamicResource Key}, {StaticResource Key}, null, or an eN element id. clear=true removes the local value so styles and inheritance apply again; revert=true undoes this tool's edits of that property, restoring the exact original value, binding or resource reference.")]
     public static Task<string> SetProperty(
         AgentGateway gateway,
         [Description("Property name or path.")] string name,
@@ -33,8 +33,9 @@ public static class PropertyTools
         [Description(Text.Element)] string? element = null,
         [Description("New value as XAML would write it.")] string? value = null,
         [Description("Clear the local value instead of setting one.")] bool clear = false,
+        [Description("Restore the value the property had before the first set_property on it.")] bool revert = false,
         CancellationToken cancellationToken = default) =>
-        gateway.TextAsync(app, "set_property", new ToolArguments().Add("element", element).Add("name", name).Add("value", value).Add("clear", clear), cancellationToken);
+        gateway.TextAsync(app, "set_property", new ToolArguments().Add("element", element).Add("name", name).Add("value", value).Add("clear", clear).Add("revert", revert), cancellationToken);
 
     [McpServerTool(Name = "binding_errors", ReadOnly = true), Description("Broken bindings: every binding in the live tree whose status is PathError or UpdateSourceError or that has validation errors, plus each distinct System.Windows.Data error traced since the agent started. Use instead of reading the debugger output window.")]
     public static Task<string> BindingErrors(AgentGateway gateway, [Description(Text.App)] string? app = null, CancellationToken cancellationToken = default) =>

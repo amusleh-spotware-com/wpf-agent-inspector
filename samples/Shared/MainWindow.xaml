@@ -45,6 +45,8 @@
         <StackPanel x:Name="NameRow" Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
             <TextBlock Text="Name:" Margin="0,0,8,0" VerticalAlignment="Center" />
             <TextBox x:Name="NameBox" AutomationProperties.AutomationId="NameInput" Width="200" Text="{Binding CustomerName, UpdateSourceTrigger=PropertyChanged}" />
+            <Button x:Name="DiscardButton" Content="Discard..." Margin="8,0,0,0" Click="OnDiscardClicked" />
+            <Button x:Name="SaveAsButton" Content="Save as..." Margin="8,0,0,0" Click="OnSaveAsClicked" />
         </StackPanel>
         <TextBlock x:Name="Greeting" Grid.Row="1" Text="{Binding Greeting}" Margin="0,0,0,8" />
         <StackPanel x:Name="ButtonRow" Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">

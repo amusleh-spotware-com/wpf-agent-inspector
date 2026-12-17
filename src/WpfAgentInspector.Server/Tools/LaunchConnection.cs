@@ -15,7 +15,7 @@ internal static class LaunchConnection
 
         await Launcher.WaitForAgentAsync(processId, launched.Mode.StartsWith("startup", StringComparison.Ordinal), timeout, cancellationToken).ConfigureAwait(false);
 
-        var session = await sessions.AttachAsync(processId, cancellationToken).ConfigureAwait(false);
+        var session = await AttachWithinAsync(sessions, processId, timeout, cancellationToken).ConfigureAwait(false);
 
         await ReadyAsync(session, launched, timeout, cancellationToken).ConfigureAwait(false);
 
@@ -62,11 +62,28 @@ internal static class LaunchConnection
     private static TimeSpan SuccessorWindow(LaunchedApp launched, TimeSpan timeout) => launched switch
     {
         { ImagePath: null } => TimeSpan.Zero,
-        _ when launched.Output.Tail().Length > 0 => ExplainedExit,
+        _ when launched.Process.ExitCode != 0 && launched.Output.Tail().Length > 0 => ExplainedExit,
         _ => LateSuccessor < timeout ? LateSuccessor : timeout,
     };
 
     private static string RelaunchNote(Process first) => first.HasExited
         ? string.Create(CultureInfo.InvariantCulture, $" - the app relaunched itself: pid {first.Id} exited with exit code {first.ExitCode}")
         : string.Create(CultureInfo.InvariantCulture, $" - the app relaunched itself: pid {first.Id} handed over to this process and is still exiting");
+
+    private static async Task<AppSession> AttachWithinAsync(SessionRegistry sessions, int processId, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        var clock = Stopwatch.StartNew();
+
+        while (true)
+        {
+            try
+            {
+                return await sessions.AttachAsync(processId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (TimeoutException) when (clock.Elapsed < timeout && ProcessCatalog.IsAlive(processId))
+            {
+                await Task.Delay(ReadyPoll, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
 }

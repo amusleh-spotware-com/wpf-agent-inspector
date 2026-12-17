@@ -43,6 +43,9 @@ public static class AppTools
         CancellationToken cancellationToken = default) =>
         ToolBoundary.RunAsync(async () =>
     {
+        if ((kill || close) && WouldGuess(gateway, app))
+            throw new ServerException("InvalidArgument", "detach close=true or kill=true needs app= - without it the call would end whichever app it guessed", "call list_apps and pass app=<pid>");
+
         var session = await gateway.Sessions.ResolveAsync(app, cancellationToken).ConfigureAwait(false);
 
         return await gateway.Sessions.DetachAsync(session, new DetachRequest(stopAgent, kill, close), cancellationToken).ConfigureAwait(false);
@@ -77,4 +80,6 @@ public static class AppTools
 
     private static string State(SessionRegistry sessions, WpfApp app) =>
         sessions.IsAttached(app.ProcessId) ? "  attached" : app.AgentRunning ? "  agent running" : string.Empty;
+
+    private static bool WouldGuess(AgentGateway gateway, string? app) => string.IsNullOrEmpty(app) && gateway.Sessions.All.Count != 1;
 }

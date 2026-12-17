@@ -20,19 +20,24 @@ internal static class InputCommands
         router.Add("set_focus", FocusAsync);
     }
 
+    private const string ModalNote = " sent - the app opened a modal dialog and waits for it to close\nnext: call dialogs to read and answer it";
+
     private static async Task<CommandResult> InteractAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
-        var target = await ElementSelector.ResolveAsync(arguments.Required("element"), cancellationToken).ConfigureAwait(false);
+        var selector = arguments.Required("element");
+        var target = await ElementSelector.ResolveAsync(selector, cancellationToken).ConfigureAwait(false);
         var action = (arguments.Text("action") ?? "click").ToLowerInvariant();
         var value = arguments.Text("value");
         var before = await TreeSnapshot.BeforeAsync(arguments.Flag("diff"), target, cancellationToken).ConfigureAwait(false);
-        var done = await Ui.OnAsync(target, () => Patterns.Apply(target, action, value), cancellationToken).ConfigureAwait(false);
+
+        if (await Ui.WatchAsync(target, () => Patterns.Apply(target, action, value), ModalDialogs.AnyOpen, cancellationToken).ConfigureAwait(false) is not { } done)
+            return CommandResult.Of(action + " " + selector + ModalNote);
 
         await Ui.SettleAsync(DispatcherOf(target), cancellationToken).ConfigureAwait(false);
 
         var state = await Ui.OnAsync(target, () => Describe.Node(target) + Patterns.State(target), cancellationToken).ConfigureAwait(false);
 
-        return CommandResult.Of(done + "\nnow: " + state + await TreeSnapshot.ChangesAsync(before, cancellationToken).ConfigureAwait(false));
+        return CommandResult.Of(done + "\nnow: " + state + await TreeSnapshot.ChangesAsync(before, cancellationToken).ConfigureAwait(false) + (ModalDialogs.AnyOpen() ? "\nthe app opened a modal dialog - call dialogs to read and answer it" : string.Empty));
     }
 
     private static async Task<CommandResult> SendAsync(CommandArguments arguments, CancellationToken cancellationToken)

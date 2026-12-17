@@ -36,8 +36,16 @@ jobs:
       - name: Build
         run: dotnet build WpfAgentInspector.slnx --no-restore -c Release -p:WpfAgentInspectorBootRids=win-x64+win-x86+win-arm64
 
+      - name: Production changes come with test changes
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: ./.github/scripts/require-tests.ps1 -Base origin/${{ github.base_ref }}
+
       - name: Test
         run: dotnet test WpfAgentInspector.slnx --no-build -c Release --logger "trx;LogFileName=results.trx" --results-directory artifacts/test-results
+
+      - name: Benchmarks run (dry)
+        run: dotnet run --project benchmarks/WpfAgentInspector.Benchmarks/WpfAgentInspector.Benchmarks.csproj --no-build -c Release -- --filter "*" --job Dry --artifacts artifacts/benchmarks
 
       - name: Verify formatting and analyzers
         run: |

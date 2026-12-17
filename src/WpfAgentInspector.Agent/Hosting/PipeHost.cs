@@ -123,13 +123,13 @@ internal sealed class PipeHost : IDisposable
     private async Task RespondAsync(NamedPipeServerStream pipe, SemaphoreSlim writeGate, AgentRequest request)
     {
         var reply = await router.DispatchAsync(request, stopping.Token).ConfigureAwait(false);
-        var frame = reply.Encode(new WireWriter(ReplyCapacity + reply.Text.Length * 3 + (reply.Binary?.Length ?? 0)));
+        var head = reply.EncodeHead(new WireWriter(ReplyCapacity + Encoding.UTF8.GetByteCount(reply.Text)));
 
         await writeGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
 
         try
         {
-            await WriteAsync(pipe, frame).ConfigureAwait(false);
+            await WriteAsync(pipe, head, reply.Binary).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or ObjectDisposedException)
         {
@@ -140,12 +140,18 @@ internal sealed class PipeHost : IDisposable
         }
     }
 
-    private static async Task WriteAsync(Stream pipe, ArraySegment<byte> frame)
+    private static async Task WriteAsync(Stream pipe, ArraySegment<byte> head, byte[]? binary)
     {
 #if NET
-        await pipe.WriteAsync(frame.AsMemory(), CancellationToken.None).ConfigureAwait(false);
+        await pipe.WriteAsync(head.AsMemory(), CancellationToken.None).ConfigureAwait(false);
+
+        if (binary is { Length: > 0 })
+            await pipe.WriteAsync(binary.AsMemory(), CancellationToken.None).ConfigureAwait(false);
 #else
-        await pipe.WriteAsync(frame.Array!, frame.Offset, frame.Count, CancellationToken.None).ConfigureAwait(false);
+        await pipe.WriteAsync(head.Array!, head.Offset, head.Count, CancellationToken.None).ConfigureAwait(false);
+
+        if (binary is { Length: > 0 })
+            await pipe.WriteAsync(binary, 0, binary.Length, CancellationToken.None).ConfigureAwait(false);
 #endif
         await pipe.FlushAsync(CancellationToken.None).ConfigureAwait(false);
     }

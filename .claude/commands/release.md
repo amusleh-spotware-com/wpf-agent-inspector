@@ -43,7 +43,8 @@ WARNING, re-run R2, re-review the fixes only.
 Version = `$ARGUMENTS`, else the highest class from R1 applied to the newest tag (`history tags=true`):
 MAJOR / MINOR / PATCH (below 1.0.0 a contract change bumps MINOR). The tag must not exist. Rename
 `## [Unreleased]` to `## [X.Y.Z] - <today>`, open a fresh `## [Unreleased]`, add
-`[X.Y.Z]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/releases/tag/vX.Y.Z` and repoint
+`[X.Y.Z]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v<previous>...vX.Y.Z` (the form every
+entry after 0.1.0 uses) and repoint
 `[Unreleased]` to `https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/vX.Y.Z...HEAD`.
 
 ## R5 - Commit and push

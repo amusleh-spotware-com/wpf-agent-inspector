@@ -133,7 +133,7 @@ most three searches. Their answers feed M6's invention pass.
    **quote the sentence**. A claim attributed to a vendor document that is not in that document is
    `UNVERIFIED`, however plausible — that is exactly how the "30–50 tools" figure entered this file.
 4. **Then try to refute**, against what M2–M6 measured here. Where they disagree, **the corpus wins**.
-5. Discard anything already true of TerseSharp, and anything in the M7.1 table. The output of this
+5. Discard anything already true of WpfAgentInspector, and anything in the M7.1 table. The output of this
    phase is only the delta.
 6. If the run is killed, recover from `<session>/subagents/workflows/<runId>/agent-*.jsonl` — the
    `StructuredOutput` tool input on each agent's last turn is the full result — rather than re-running
@@ -156,7 +156,7 @@ hit. This sweep runs **every time**, as one of M7.3's subagents, briefed with th
 2. **Read the primary source.** For each project: its README and its design docs, never a summary.
    Record every mechanism it uses and every measured number, with the sentence quoted. A number with
    no benchmark named is `UNVERIFIED`.
-3. **Diff against TerseSharp.** Classify each mechanism: *already true here* (name the tool or gate),
+3. **Diff against WpfAgentInspector.** Classify each mechanism: *already true here* (name the tool or gate),
    *already logged* (name the open or archived row; a refuted approach in a `Rejected` cell stays
    refuted), or *delta*. Probe the claim against this repo before calling it a delta — the guard
    gap in `I815` was confirmed with `workspace_status guard=` on the real command, not inferred from
@@ -189,11 +189,8 @@ State the expected accuracy or productivity gain, **the instrument that verified
 next run would *observe* it — a row whose success can only be felt is not accepted. A method that is
 real but has no lever in this repo goes in the report's research section, not in the backlog.
 
-**A `[metric]` finding is implemented, not only logged.** A metric computable from one file's syntax,
-with a published threshold, that no `TERSE1nn` rule already measures, becomes a policy rule in the same
-run: a `PolicyRule` member and a `PolicyRules.All` row with the next `TERSE1nn` id and `warn` as its
-default action, the measurement in `TerseSharp.Core` beside `CodeHealth` and `CognitiveComplexity`, a
-unit test per threshold edge, an E2E against `fixtures/PolicySolution`, and the docs gate. A metric that
-needs cross-file state — cohesion across types, duplication across files, change coupling from history —
-is logged as an open row naming that dependency, and a biomarker that refines an existing score (a new
-`CodeHealth` smell) is added to that score rather than shipped as a rule of its own.
+**A `[metric]` finding is implemented, not only logged.** A UI-quality metric an agent keeps checking by hand
+(contrast, tab order, a clipped label, a hard-coded colour) becomes an `audit_ui` check in the same run: the
+check in `src/WpfAgentInspector.Agent/Inspection/UiAudit.cs`, an integration test per threshold edge against
+`SampleWindow`, an E2E against the sample apps, and the docs gate. A metric that needs state the live tree
+does not hold (the app's source, its history) is logged as an open row naming that dependency.
