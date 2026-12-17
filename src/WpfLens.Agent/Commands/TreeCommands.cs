@@ -210,7 +210,6 @@ internal static class TreeCommands
 
     private static HitTestFilterBehavior SkipInvisibleToTheMouse(DependencyObject candidate) => candidate switch
     {
-        System.Windows.Documents.AdornerLayer => HitTestFilterBehavior.ContinueSkipSelfAndChildren,
         UIElement { IsHitTestVisible: false } or UIElement { IsVisible: false } => HitTestFilterBehavior.ContinueSkipSelfAndChildren,
         _ => HitTestFilterBehavior.Continue,
     };

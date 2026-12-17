@@ -126,6 +126,23 @@ public sealed class TreeCommandTests(WpfHost host)
     }
 
     [Fact]
+    public async Task ElementAt_OverAHitTestableAdorner_AnswersTheAdornerLikeARealClick()
+    {
+        var adorner = await host.RunAsync(() => ClickableAdorner.Attach((UIElement)Find(host.Window, "AgreeBox")));
+
+        try
+        {
+            var hit = await host.TextAsync("element_at", ("element", "#AgreeBox"), ("x", "3"), ("y", "3"));
+
+            Assert.Contains("ClickableAdorner", hit.Split('\n')[0], StringComparison.Ordinal);
+        }
+        finally
+        {
+            await host.RunAsync(adorner.Detach);
+        }
+    }
+
+    [Fact]
     public async Task ElementAt_RelativeToAnElement_ResolvesItsCoordinates()
     {
         var hit = await host.TextAsync("element_at", ("element", "#SaveButton"), ("x", "5"), ("y", "5"));

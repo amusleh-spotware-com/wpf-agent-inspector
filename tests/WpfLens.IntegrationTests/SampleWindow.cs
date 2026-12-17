@@ -63,6 +63,34 @@ public static class SampleWindow
     }
 }
 
+public sealed class ClickableAdorner : System.Windows.Documents.Adorner
+{
+    private ClickableAdorner(UIElement adorned)
+        : base(adorned)
+    {
+    }
+
+    public static ClickableAdorner Attach(UIElement adorned)
+    {
+        var adorner = new ClickableAdorner(adorned);
+
+        System.Windows.Documents.AdornerLayer.GetAdornerLayer(adorned)!.Add(adorner);
+        adorned.UpdateLayout();
+
+        return adorner;
+    }
+
+    public bool Detach()
+    {
+        System.Windows.Documents.AdornerLayer.GetAdornerLayer(AdornedElement)!.Remove(this);
+
+        return true;
+    }
+
+    protected override void OnRender(DrawingContext drawingContext) =>
+        drawingContext.DrawRectangle(Brushes.Transparent, null, new Rect(AdornedElement.RenderSize));
+}
+
 public sealed class SampleModel : INotifyPropertyChanged
 {
     public SampleModel() => SaveCommand = new SaveCommandImplementation(this);
