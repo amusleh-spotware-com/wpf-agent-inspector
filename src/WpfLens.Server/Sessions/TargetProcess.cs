@@ -47,7 +47,7 @@ internal sealed record TargetProcess(int ProcessId, string Name, string Title, R
         var modules = ProcessModules.Read(process);
         var (runtime, version) = RuntimeOf(modules);
 
-        return new TargetProcess(processId, name, title, runtime, version, ArchitectureOf(process), modules);
+        return new TargetProcess(processId, name, title, runtime, version, ProcessMachine.Of(process), modules);
     }
 
     public ModuleInfo? Module(string fileName) => Modules.FirstOrDefault(module => module.Named(fileName));
@@ -55,22 +55,10 @@ internal sealed record TargetProcess(int ProcessId, string Name, string Title, R
     private static (RuntimeKind Runtime, string Version) RuntimeOf(List<ModuleInfo> modules)
     {
         if (modules.FirstOrDefault(static module => module.Named("coreclr.dll")) is { } core)
-            return (RuntimeKind.Core, Path.GetFileName(Path.GetDirectoryName(core.Path)) ?? string.Empty);
+            return (RuntimeKind.Core, CoreRuntime.Version(core.Path));
 
         return modules.Any(static module => module.Named("clr.dll")) ? (RuntimeKind.Framework, "4") : (RuntimeKind.Unknown, string.Empty);
     }
 
-    private static TargetArchitecture ArchitectureOf(SafeProcessHandle process)
-    {
-        if (!Win32.IsWow64Process2(process, out var processMachine, out var nativeMachine))
-            return TargetArchitecture.Unknown;
-
-        return (processMachine is Win32.MachineUnknown ? nativeMachine : processMachine) switch
-        {
-            Win32.MachineX64 => TargetArchitecture.X64,
-            Win32.MachineX86 => TargetArchitecture.X86,
-            Win32.MachineArm64 => TargetArchitecture.Arm64,
-            _ => TargetArchitecture.Unknown,
-        };
-    }
+    public bool IsWpf => Modules.Any(static module => Path.GetFileName(module.Path.AsSpan()).StartsWith("PresentationCore", StringComparison.OrdinalIgnoreCase));
 }

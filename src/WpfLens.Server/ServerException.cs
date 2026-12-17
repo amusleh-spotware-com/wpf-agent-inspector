@@ -22,6 +22,9 @@ internal static class ServerErrors
 
     public static ServerException AttachFailed(string message, string remedy) => new("AttachFailed", message, remedy);
 
+    public static ServerException NotWpf(Sessions.TargetProcess target) =>
+        new("NotWpf", "pid " + target.Summary + " (" + target.RuntimeText + ") has not loaded WPF, so there is nothing to inspect", "attach to a WPF app - list_apps lists them - or launch the app with launch path=<exe>");
+
     public static ServerException AgentLost(int processId) =>
         new("AgentLost", "the connection to pid " + processId.ToString(CultureInfo.InvariantCulture) + " closed - the app exited or its agent stopped", "call list_apps, then attach again");
 

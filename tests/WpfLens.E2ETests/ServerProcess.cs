@@ -19,6 +19,8 @@ public sealed class ServerProcess : IAsyncDisposable
 
     public McpClient Client { get; }
 
+    public int ProcessId => process.Id;
+
     public static async Task<ServerProcess> StartAsync(IReadOnlyDictionary<string, string> environment, CancellationToken cancellationToken)
     {
         var process = Process.Start(StartInfo(environment)) ?? throw new InvalidOperationException("the server did not start");

@@ -73,6 +73,31 @@ public sealed class ClientRegistrarTests : IDisposable
     }
 
     [Fact]
+    public async Task InstallGuard_LeavesAnInvalidSettingsFileUntouched()
+    {
+        var settings = Path.Combine(home, ".claude", "settings.json");
+        const string Broken = "{ \"permissions\": { // a comment\n \"allow\": [] } ";
+
+        await File.WriteAllTextAsync(settings, Broken, TestContext.Current.CancellationToken);
+
+        var answer = await ClientRegistrar.InstallGuardAsync(TestContext.Current.CancellationToken);
+
+        Assert.StartsWith("skipped guard hooks (not valid JSON", answer, StringComparison.Ordinal);
+        Assert.Equal(Broken, await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Register_VsCode_WritesTheUserMcpFileUnderServers()
+    {
+        await ClientRegistrar.RegisterAsync("vscode", TestContext.Current.CancellationToken);
+
+        var config = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(home, "AppData", "Roaming", "Code", "User", "mcp.json"), TestContext.Current.CancellationToken))!;
+
+        Assert.Equal("wpflens", config["servers"]!["wpf-lens"]!["command"]!.GetValue<string>());
+        Assert.Null(config["mcpServers"]);
+    }
+
+    [Fact]
     public async Task Unregister_RemovesOnlyTheWpfLensHooks()
     {
         var settings = Path.Combine(home, ".claude", "settings.json");

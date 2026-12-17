@@ -24,7 +24,7 @@ internal static class TreeCommands
         var options = new TreeOptions(
             TreeChildren.Parse(arguments.Text("tree")),
             arguments.Integer("depth", 12, 0, 200),
-            arguments.Integer("max", 400, 1, 20000),
+            arguments.Integer("max", 400, 1, 5000),
             arguments.Flag("parts"));
         var writer = new TreeWriter(options);
 

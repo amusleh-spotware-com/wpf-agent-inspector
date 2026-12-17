@@ -42,6 +42,20 @@ internal static unsafe partial class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsWow64Process2(SafeProcessHandle process, out ushort processMachine, out ushort nativeMachine);
 
+    public const int ProcessMachineTypeInfo = 9;
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetProcessInformation(SafeProcessHandle process, int informationClass, out ProcessMachineInformation information, uint size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ProcessMachineInformation
+    {
+        public ushort ProcessMachine;
+        public ushort Reserved;
+        public uint Attributes;
+    }
+
     [LibraryImport("kernel32.dll", EntryPoint = "WaitNamedPipeW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool WaitNamedPipe(string name, uint timeout);

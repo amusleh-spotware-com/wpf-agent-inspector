@@ -119,26 +119,46 @@ public sealed class SessionRegistry : IAsyncDisposable
         var name = ProcessCatalog.NameOf(processId) ?? throw ServerErrors.AttachFailed("pid " + processId.ToString(CultureInfo.InvariantCulture) + " is not running", "call list_apps for the running WPF apps");
         var mode = AgentPipe.Exists(processId) ? "agent already running" : await InjectAsync(processId, name, cancellationToken).ConfigureAwait(false);
         var client = await AgentClient.ConnectAsync(processId, ConnectDeadline, cancellationToken).ConfigureAwait(false);
-        var hello = await client.SendAsync("hello", [], HelloDeadline, cancellationToken).ConfigureAwait(false);
+        var hello = await HelloAsync(processId, client, cancellationToken).ConfigureAwait(false);
+        var session = new AppSession(processId, name, client, hello, mode);
 
-        if (!hello.Text.Contains("protocol=" + ProtocolInfo.Version.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
-        {
-            await client.DisposeAsync().ConfigureAwait(false);
-
-            throw ServerErrors.AttachFailed("pid " + processId.ToString(CultureInfo.InvariantCulture) + " runs an agent of another protocol: " + hello.Text, "restart the app so the current agent loads");
-        }
-
-        var session = new AppSession(processId, name, client, hello.Text, mode);
+        if (sessions.TryGetValue(processId, out var stale))
+            await stale.Client.DisposeAsync().ConfigureAwait(false);
 
         sessions[processId] = session;
 
         return session;
     }
 
+    private static async Task<string> HelloAsync(int processId, AgentClient client, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var hello = await client.SendAsync("hello", [], HelloDeadline, cancellationToken).ConfigureAwait(false);
+
+            return hello.Text.Contains("protocol=" + ProtocolInfo.Version.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+                ? hello.Text
+                : throw ServerErrors.AttachFailed("pid " + processId.ToString(CultureInfo.InvariantCulture) + " runs an agent of another protocol: " + hello.Text, "restart the app so the current agent loads");
+        }
+        catch
+        {
+            await client.DisposeAsync().ConfigureAwait(false);
+
+            throw;
+        }
+    }
+
     private async Task<string> InjectAsync(int processId, string name, CancellationToken cancellationToken)
     {
         var target = TargetProcess.Inspect(processId, name, string.Empty);
+
+        if (!target.IsWpf)
+            throw ServerErrors.NotWpf(target);
+
         var code = await Injector.InjectAsync(target, Files, cancellationToken).ConfigureAwait(false);
+
+        if (code is ProtocolInfo.StartFailed)
+            throw ServerErrors.AttachFailed("the agent loaded into pid " + processId.ToString(CultureInfo.InvariantCulture) + " but could not start; the app keeps running", "retry once the app has finished starting, or start it with launch");
 
         return BootCodes.IsFailure(code)
             ? throw ServerErrors.AttachFailed(BootCodes.Describe(code) + " (pid " + processId.ToString(CultureInfo.InvariantCulture) + ", " + target.RuntimeText + ", " + target.Rid + ")", "details are in " + Files.LogPath() + "; apps WpfLens cannot inject can still be started with launch")

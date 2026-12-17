@@ -18,15 +18,16 @@ internal static class PeExports
         if (header < 0 || ExportDirectory(image, header) is not { } directory)
             return null;
 
-        var names = Offset(image, header, Read32(image, directory + 32));
-        var ordinals = Offset(image, header, Read32(image, directory + 36));
-        var functions = Offset(image, header, Read32(image, directory + 28));
-        var count = (int)Read32(image, directory + 24);
+        var start = directory.Offset;
+        var names = Offset(image, header, Read32(image, start + 32));
+        var ordinals = Offset(image, header, Read32(image, start + 36));
+        var functions = Offset(image, header, Read32(image, start + 28));
+        var count = (int)Read32(image, start + 24);
 
         for (var index = 0; index < count && names >= 0 && ordinals >= 0 && functions >= 0; index++)
         {
             if (NameMatches(image, Offset(image, header, Read32(image, names + index * 4)), name))
-                return Read32(image, functions + BinaryPrimitives.ReadUInt16LittleEndian(image[(ordinals + index * 2)..]) * 4);
+                return directory.Code(Read32(image, functions + BinaryPrimitives.ReadUInt16LittleEndian(image[(ordinals + index * 2)..]) * 4));
         }
 
         return null;
@@ -42,7 +43,12 @@ internal static class PeExports
         return header > 0 && header + 24 < image.Length && image.Slice(header, 4).SequenceEqual("PE\0\0"u8) ? header : -1;
     }
 
-    private static int? ExportDirectory(ReadOnlySpan<byte> image, int header)
+    private readonly record struct Directory(int Offset, uint Rva, uint Size)
+    {
+        public uint? Code(uint rva) => rva >= Rva && rva < Rva + Size ? null : rva;
+    }
+
+    private static Directory? ExportDirectory(ReadOnlySpan<byte> image, int header)
     {
         var optional = header + 24;
         var directories = BinaryPrimitives.ReadUInt16LittleEndian(image[optional..]) switch
@@ -55,9 +61,10 @@ internal static class PeExports
         if (directories < 0 || directories + 8 > image.Length)
             return null;
 
-        var offset = Offset(image, header, Read32(image, directories));
+        var rva = Read32(image, directories);
+        var offset = Offset(image, header, rva);
 
-        return offset >= 0 ? offset : null;
+        return offset >= 0 ? new Directory(offset, rva, Read32(image, directories + 4)) : null;
     }
 
     private static int Offset(ReadOnlySpan<byte> image, int header, uint rva)

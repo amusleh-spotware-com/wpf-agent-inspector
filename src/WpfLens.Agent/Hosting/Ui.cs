@@ -22,7 +22,16 @@ internal static class Ui
 
         var operation = dispatcher.InvokeAsync(work, priority, cancellationToken);
 
-        return await Deadlines.WithinAsync(operation.Task, Deadline, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await Deadlines.WithinAsync(operation.Task, Deadline, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is TimeoutException or OperationCanceledException)
+        {
+            operation.Abort();
+
+            throw;
+        }
     }
 
     public static Task<bool> SettleAsync(Dispatcher? dispatcher, CancellationToken cancellationToken) =>

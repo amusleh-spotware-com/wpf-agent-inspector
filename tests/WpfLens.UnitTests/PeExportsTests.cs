@@ -45,6 +45,14 @@ public sealed class PeExportsTests
     }
 
     [Fact]
+    public async Task Find_AForwardedExport_AnswersNullInsteadOfTheForwarderString()
+    {
+        var image = await File.ReadAllBytesAsync(Path.Combine(System32, "kernel32.dll"), TestContext.Current.CancellationToken);
+
+        Assert.Null(PeExports.Find(image, "EnterCriticalSection"));
+    }
+
+    [Fact]
     public void Find_NotAPortableExecutable_AnswersNull()
     {
         Assert.Null(PeExports.Find("not a PE file at all, just text that is long enough to read a header"u8, "LoadLibraryW"));

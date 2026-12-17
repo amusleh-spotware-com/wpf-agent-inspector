@@ -15,15 +15,9 @@ internal static class UiRoots
 {
     public static async Task<IReadOnlyList<UiRoot>> AllAsync(bool includeHidden, CancellationToken cancellationToken)
     {
-        var roots = new List<UiRoot>();
+        var snapshots = await Task.WhenAll(Sources().Select(source => RootOfAsync(source, cancellationToken))).ConfigureAwait(false);
 
-        foreach (var source in Sources())
-        {
-            if (await RootOfAsync(source, cancellationToken).ConfigureAwait(false) is { } root && (includeHidden || root.Visible))
-                roots.Add(root);
-        }
-
-        return roots;
+        return [.. snapshots.OfType<UiRoot>().Where(root => includeHidden || root.Visible)];
     }
 
     public static async Task<UiRoot> MainAsync(CancellationToken cancellationToken)
@@ -52,7 +46,7 @@ internal static class UiRoots
         {
             return await Ui.RunAsync(source.Dispatcher, () => Snapshot(source), cancellationToken).ConfigureAwait(false);
         }
-        catch (AgentException)
+        catch (Exception exception) when (exception is AgentException or TimeoutException)
         {
             return null;
         }

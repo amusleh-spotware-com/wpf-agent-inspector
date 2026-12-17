@@ -106,7 +106,7 @@ public sealed class AttachE2ETests(AppsFixture apps)
             var attached = await apps.CallAsync("attach", Args.Of(("app", app)));
 
             Assert.Contains("agent stopped listening", stopped, StringComparison.Ordinal);
-            Assert.DoesNotContain(app + " WpfLens.Sample.Net11 \"", listed.Split('\n').Where(line => line.Contains("agent running", StringComparison.Ordinal)), StringComparer.Ordinal);
+            Assert.DoesNotContain(listed.Split('\n'), line => line.StartsWith(app + " ", StringComparison.Ordinal) && line.EndsWith("agent running", StringComparison.Ordinal));
             Assert.Contains("(injected the agent into .NET 11.", attached, StringComparison.Ordinal);
             Assert.Contains("MainWindow #Root", attached, StringComparison.Ordinal);
         }
@@ -136,6 +136,19 @@ public sealed class AttachE2ETests(AppsFixture apps)
         {
             AppsFixture.KillQuietly(process.Id);
         }
+    }
+
+    [Fact]
+    public async Task Attach_ANonWpfDotNetProcessByPid_IsRefusedAndTheProcessSurvives()
+    {
+        await using var console = await ServerProcess.StartAsync(ServerProcess.IsolatedEnvironment(), TestContext.Current.CancellationToken);
+        var target = console.ProcessId.ToString(CultureInfo.InvariantCulture);
+        var answer = await apps.CallAsync("attach", Args.Of(("app", target)));
+        var stillAnswering = await console.CallAsync("list_apps", Args.Of(), TestContext.Current.CancellationToken);
+
+        Assert.StartsWith("ERROR NotWpf", answer, StringComparison.Ordinal);
+        Assert.Contains("remedy:", answer, StringComparison.Ordinal);
+        Assert.Contains("WPF apps", stillAnswering, StringComparison.Ordinal);
     }
 
     [Fact]

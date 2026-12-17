@@ -34,15 +34,16 @@ internal sealed class PipeHost : IDisposable
     {
         while (!stopping.IsCancellationRequested)
         {
-            var pipe = Create();
+            NamedPipeServerStream? pipe = null;
 
             try
             {
+                pipe = Create();
                 await pipe.WaitForConnectionAsync(stopping.Token).ConfigureAwait(false);
             }
-            catch (Exception exception) when (exception is OperationCanceledException or IOException or ObjectDisposedException)
+            catch (Exception exception) when (exception is OperationCanceledException or IOException or ObjectDisposedException or UnauthorizedAccessException)
             {
-                pipe.Dispose();
+                pipe?.Dispose();
 
                 if (stopping.IsCancellationRequested)
                     return;
@@ -57,11 +58,14 @@ internal sealed class PipeHost : IDisposable
     private NamedPipeServerStream Create()
     {
 #if NET
-        const PipeOptions options = PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly;
+        return new NamedPipeServerStream(pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 #else
-        const PipeOptions options = PipeOptions.Asynchronous;
+        var security = new PipeSecurity();
+
+        security.AddAccessRule(new PipeAccessRule(System.Security.Principal.WindowsIdentity.GetCurrent().User, PipeAccessRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
+
+        return new NamedPipeServerStream(pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
 #endif
-        return new NamedPipeServerStream(pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, options);
     }
 
     private async Task ServeAsync(NamedPipeServerStream pipe)

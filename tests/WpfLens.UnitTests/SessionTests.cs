@@ -57,6 +57,19 @@ public sealed class SessionTests
         Assert.True(File.Exists(first));
     }
 
+    [Theory]
+    [InlineData((ushort)0x014C, (ushort)0x8664, (ushort)0, "X86")]
+    [InlineData((ushort)0, (ushort)0x8664, (ushort)0, "X64")]
+    [InlineData((ushort)0, (ushort)0xAA64, (ushort)0, "Arm64")]
+    [InlineData((ushort)0, (ushort)0xAA64, (ushort)0x8664, "X64")]
+    [InlineData((ushort)0x014C, (ushort)0xAA64, (ushort)0x014C, "X86")]
+    public void ProcessMachine_PrefersTheReportedMachineOverTheNativeOne(ushort processMachine, ushort nativeMachine, ushort reported, string expected) =>
+        Assert.Equal(expected, ProcessMachine.Map(processMachine, nativeMachine, reported).ToString());
+
+    [Fact]
+    public void CoreVersion_ReadsTheSharedFrameworkFolder() =>
+        Assert.Equal("10.0.11", CoreRuntime.Version(@"C:\Program Files\dotnet\shared\Microsoft.NETCore.App\10.0.11\coreclr.dll"));
+
     [Fact]
     public void ImagePath_ForA32BitTarget_ReadsTheSysWow64CopyOfASystem32Module()
     {

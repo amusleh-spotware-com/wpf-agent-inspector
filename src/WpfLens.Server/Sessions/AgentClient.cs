@@ -15,9 +15,12 @@ internal sealed class AgentClient : IAsyncDisposable
     private readonly Task reading;
     private int nextId;
 
-    private AgentClient(NamedPipeClientStream pipe)
+    private readonly int processId;
+
+    private AgentClient(NamedPipeClientStream pipe, int processId)
     {
         this.pipe = pipe;
+        this.processId = processId;
         reading = Task.Run(ReadLoopAsync);
     }
 
@@ -31,7 +34,7 @@ internal sealed class AgentClient : IAsyncDisposable
         {
             await pipe.ConnectAsync(timeout, cancellationToken).ConfigureAwait(false);
 
-            return new AgentClient(pipe);
+            return new AgentClient(pipe, processId);
         }
         catch
         {
@@ -103,7 +106,7 @@ internal sealed class AgentClient : IAsyncDisposable
         finally
         {
             foreach (var waiting in pending.Values)
-                waiting.TrySetException(new IOException("the agent pipe closed"));
+                waiting.TrySetException(ServerErrors.AgentLost(processId));
         }
     }
 

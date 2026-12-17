@@ -4,7 +4,7 @@ using WpfLens.Server.Updates;
 
 namespace WpfLens.Server.Install;
 
-internal sealed record ClientTarget(string Name, string ConfigPath);
+internal sealed record ClientTarget(string Name, string ConfigPath, string ServersKey = "mcpServers");
 
 internal enum ClientState
 {
@@ -28,7 +28,7 @@ internal static class ClientRegistrar
     [
         new(ClaudeCode, Path.Combine(ClaudeConfigDirectory() ?? UpdateSettings.Home(), ".claude.json")),
         new("cursor", Path.Combine(UpdateSettings.Home(), ".cursor", "mcp.json")),
-        new("vscode", Path.Combine(UpdateSettings.Home(), ".vscode", "mcp.json")),
+        new("vscode", Path.Combine(RoamingAppData(), "Code", "User", "mcp.json"), "servers"),
         new("windsurf", Path.Combine(UpdateSettings.Home(), ".codeium", "windsurf", "mcp_config.json")),
     ];
 
@@ -68,8 +68,12 @@ internal static class ClientRegistrar
     public static async Task<string> InstallGuardAsync(CancellationToken cancellationToken)
     {
         var target = SettingsPath();
+        var existing = await LoadAsync(target, cancellationToken).ConfigureAwait(false);
 
-        await SaveAsync(target, Guarded(await LoadAsync(target, cancellationToken).ConfigureAwait(false) ?? []), cancellationToken).ConfigureAwait(false);
+        if (existing is null && File.Exists(target))
+            return "skipped guard hooks (not valid JSON, left untouched: " + target + ")";
+
+        await SaveAsync(target, Guarded(existing ?? []), cancellationToken).ConfigureAwait(false);
 
         return "installed guard hooks -> " + target;
     }
@@ -82,7 +86,7 @@ internal static class ClientRegistrar
         return await LoadAsync(target.ConfigPath, cancellationToken).ConfigureAwait(false) switch
         {
             null => ClientState.Invalid,
-            var root when root["mcpServers"] is JsonObject servers && servers.ContainsKey(ServerName) => ClientState.Registered,
+            var root when root[target.ServersKey] is JsonObject servers && servers.ContainsKey(ServerName) => ClientState.Registered,
             _ => ClientState.NotRegistered,
         };
     }
@@ -141,8 +145,8 @@ internal static class ClientRegistrar
         if (root is null)
             return "skipped " + target.Name + " (not valid JSON: " + target.ConfigPath + ")";
 
-        if (root["mcpServers"] is not JsonObject servers)
-            root["mcpServers"] = servers = [];
+        if (root[target.ServersKey] is not JsonObject servers)
+            root[target.ServersKey] = servers = [];
 
         servers[ServerName] = new JsonObject { ["type"] = "stdio", ["command"] = "wpflens", ["args"] = new JsonArray("serve") };
         await SaveAsync(target.ConfigPath, root, cancellationToken).ConfigureAwait(false);
@@ -152,7 +156,7 @@ internal static class ClientRegistrar
 
     private static async Task<string> RemoveAsync(ClientTarget target, CancellationToken cancellationToken)
     {
-        if (await LoadAsync(target.ConfigPath, cancellationToken).ConfigureAwait(false) is not { } root || root["mcpServers"] is not JsonObject servers || !servers.Remove(ServerName))
+        if (await LoadAsync(target.ConfigPath, cancellationToken).ConfigureAwait(false) is not { } root || root[target.ServersKey] is not JsonObject servers || !servers.Remove(ServerName))
             return "skipped " + target.Name + " (not registered)";
 
         await SaveAsync(target.ConfigPath, root, cancellationToken).ConfigureAwait(false);
@@ -221,6 +225,11 @@ internal static class ClientRegistrar
         await File.WriteAllTextAsync(staging, root.ToJsonString(Indented), cancellationToken).ConfigureAwait(false);
         File.Move(staging, path, overwrite: true);
     }
+
+    private static string RoamingAppData() =>
+        Environment.GetEnvironmentVariable("WPFLENS_HOME") is { Length: > 0 } home
+            ? Path.Combine(home, "AppData", "Roaming")
+            : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 
     private static string ClaudeDirectory() => ClaudeConfigDirectory() ?? Path.Combine(UpdateSettings.Home(), ".claude");
 

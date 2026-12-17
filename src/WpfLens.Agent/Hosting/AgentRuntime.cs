@@ -43,12 +43,29 @@ internal static class AgentRuntime
             }
 
             ownership = claimed;
+
+            return Launch(argument);
+        }
+    }
+
+    private static int Launch(string argument)
+    {
+        try
+        {
             Mode = argument.Length is 0 ? "injected" : argument;
             StartedUtc = DateTime.UtcNow;
             TraceLog.Install();
             host = PipeHost.Start(ProtocolInfo.PipeName(ProcessId), CommandRouter.Create());
 
             return Started;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            host = null;
+            ownership?.Dispose();
+            ownership = null;
+
+            return ProtocolInfo.StartFailed;
         }
     }
 

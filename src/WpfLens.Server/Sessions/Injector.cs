@@ -25,7 +25,7 @@ internal static class Injector
         var export = PeExports.Find(await File.ReadAllBytesAsync(boot, cancellationToken).ConfigureAwait(false), "WpfLensBoot")
             ?? throw ServerErrors.AttachFailed("the bootstrap has no WpfLensBoot export", "reinstall the tool");
 
-        return await RunRemoteAsync(process, module + (nint)export, request.Render(), cancellationToken).ConfigureAwait(false);
+        return await RunRemoteAsync(process, module + (nint)export, request.Render()).ConfigureAwait(false);
     }
 
     private static async Task<BootRequest> RequestAsync(TargetProcess target, AgentFiles files, string agent, CancellationToken cancellationToken)
@@ -50,7 +50,7 @@ internal static class Injector
         var image = ImagePath(kernel32.Path, target.Architecture);
         var loadLibrary = PeExports.Find(await File.ReadAllBytesAsync(image, cancellationToken).ConfigureAwait(false), "LoadLibraryW")
             ?? throw ServerErrors.AttachFailed("LoadLibraryW was not found in " + image, "report this Windows build");
-        var code = await RunRemoteAsync(process, kernel32.Base + (nint)loadLibrary, boot, cancellationToken).ConfigureAwait(false);
+        var code = await RunRemoteAsync(process, kernel32.Base + (nint)loadLibrary, boot).ConfigureAwait(false);
 
         if (code is 0 or >= CrashStatus)
             throw ServerErrors.AttachFailed("the app could not load the bootstrap " + boot + " (remote status 0x" + code.ToString("X8", CultureInfo.InvariantCulture) + ")", "check that the bootstrap matches the app's architecture (" + target.Rid + ")");
@@ -59,7 +59,7 @@ internal static class Injector
             ?? throw ServerErrors.AttachFailed("the bootstrap loaded but its base address was not found", "retry the attach");
     }
 
-    private static async Task<uint> RunRemoteAsync(SafeProcessHandle process, nint start, string argument, CancellationToken cancellationToken)
+    private static async Task<uint> RunRemoteAsync(SafeProcessHandle process, nint start, string argument)
     {
         var bytes = Encoding.Unicode.GetBytes(argument + "\0");
         var memory = Win32.VirtualAllocEx(process, 0, (nuint)bytes.Length, Win32.CommitReserve, Win32.ReadWrite);
@@ -71,11 +71,17 @@ internal static class Injector
         {
             Write(process, memory, bytes);
 
-            return await StartThreadAsync(process, start, memory, cancellationToken).ConfigureAwait(false);
+            var outcome = await StartThreadAsync(process, start, memory).ConfigureAwait(false);
+
+            Win32.VirtualFreeEx(process, memory, 0, Win32.Release);
+
+            return outcome;
         }
-        finally
+        catch (ThreadNotStartedException exception)
         {
             Win32.VirtualFreeEx(process, memory, 0, Win32.Release);
+
+            throw ServerErrors.AttachFailed(exception.Message, "run WpfLens at the same integrity level as the app");
         }
     }
 
@@ -84,24 +90,26 @@ internal static class Injector
         fixed (byte* buffer = bytes)
         {
             if (!Win32.WriteProcessMemory(process, memory, buffer, (nuint)bytes.Length, out _))
-                throw ServerErrors.AttachFailed("WriteProcessMemory failed in the target", "retry, or check that no security product blocks it");
+                throw new ThreadNotStartedException("WriteProcessMemory failed in the target");
         }
     }
 
-    private static async Task<uint> StartThreadAsync(SafeProcessHandle process, nint start, nint parameter, CancellationToken cancellationToken)
+    private static async Task<uint> StartThreadAsync(SafeProcessHandle process, nint start, nint parameter)
     {
         using var thread = Win32.CreateRemoteThread(process, 0, 0, start, parameter, 0, out _);
 
         if (thread.IsInvalid)
-            throw ServerErrors.AttachFailed("CreateRemoteThread at 0x" + start.ToString("X", CultureInfo.InvariantCulture) + " failed (error " + System.Runtime.InteropServices.Marshal.GetLastPInvokeError().ToString(CultureInfo.InvariantCulture) + ")", "run WpfLens at the same integrity level as the app");
+            throw new ThreadNotStartedException("CreateRemoteThread at 0x" + start.ToString("X", CultureInfo.InvariantCulture) + " failed (error " + System.Runtime.InteropServices.Marshal.GetLastPInvokeError().ToString(CultureInfo.InvariantCulture) + ")");
 
-        if (!await ThreadWait.ExitedAsync(thread, ThreadDeadline, cancellationToken).ConfigureAwait(false))
+        if (!await ThreadWait.ExitedAsync(thread, ThreadDeadline, CancellationToken.None).ConfigureAwait(false))
             throw ServerErrors.AttachFailed("the remote thread did not finish within 30 s", "the app may be deadlocked during startup; retry once it responds");
 
         return Win32.GetExitCodeThread(thread, out var code) ? code : throw ServerErrors.AttachFailed("the remote thread's exit code was unreadable", "retry the attach");
     }
 
     private const uint CrashStatus = 0xC0000000;
+
+    private sealed class ThreadNotStartedException(string message) : Exception(message);
 
     public static string ImagePath(string reported, TargetArchitecture architecture)
     {

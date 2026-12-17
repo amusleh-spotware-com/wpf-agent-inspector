@@ -22,7 +22,7 @@ internal static class TraceLog
     public static void Install()
     {
         StartedUtc = DateTime.UtcNow;
-        PresentationTraceSources.Refresh();
+        RefreshKeepingListeners();
         Hook(PresentationTraceSources.DataBindingSource);
         Hook(PresentationTraceSources.ResourceDictionarySource);
         Hook(PresentationTraceSources.MarkupSource);
@@ -71,6 +71,30 @@ internal static class TraceLog
             .GroupBy(static entry => entry.Text, StringComparer.Ordinal)
             .Take(limit)
             .Select(static group => "trace: " + group.Key + (group.Count() > 1 ? "  x" + group.Count().ToString(CultureInfo.InvariantCulture) : string.Empty))];
+
+    private static void RefreshKeepingListeners()
+    {
+        var sources = new[] { PresentationTraceSources.DataBindingSource, PresentationTraceSources.ResourceDictionarySource, PresentationTraceSources.MarkupSource };
+        var global = Trace.Listeners.Cast<TraceListener>().ToArray();
+        var states = sources.Select(static source => new SourceState(source, source.Switch.Level, [.. source.Listeners.Cast<TraceListener>()])).ToArray();
+
+        PresentationTraceSources.Refresh();
+        Restore(Trace.Listeners, global);
+
+        foreach (var state in states)
+        {
+            state.Source.Switch.Level |= state.Level;
+            Restore(state.Source.Listeners, state.Listeners);
+        }
+    }
+
+    private static void Restore(TraceListenerCollection collection, TraceListener[] listeners)
+    {
+        foreach (var listener in listeners.Where(listener => !collection.Contains(listener)))
+            collection.Add(listener);
+    }
+
+    private sealed record SourceState(TraceSource Source, SourceLevels Level, TraceListener[] Listeners);
 
     private static void Hook(TraceSource source)
     {

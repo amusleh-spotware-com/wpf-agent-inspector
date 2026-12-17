@@ -28,7 +28,11 @@ jobs:
       - name: Resolve the tag being released
         id: target
         shell: pwsh
-        run: '"tag=${{ github.event.inputs.tag || github.ref_name }}" >> $env:GITHUB_OUTPUT'
+        env:
+          REQUESTED_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          if ($env:REQUESTED_TAG -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "not a release tag: $env:REQUESTED_TAG" }
+          "tag=$env:REQUESTED_TAG" >> $env:GITHUB_OUTPUT
 
       - uses: actions/checkout@v4
         with:
