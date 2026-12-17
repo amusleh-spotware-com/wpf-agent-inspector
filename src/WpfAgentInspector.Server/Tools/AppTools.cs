@@ -8,7 +8,6 @@ namespace WpfAgentInspector.Server.Tools;
 [McpServerToolType]
 public static class AppTools
 {
-    private static readonly TimeSpan ReadyPoll = TimeSpan.FromMilliseconds(100);
 
     [McpServerTool(Name = "list_apps", ReadOnly = true), Description("Every running WPF app in this Windows session: pid, process name, main window title and whether a WpfAgentInspector agent already serves it. Use instead of tasklist / Get-Process or a screenshot of the desktop.")]
     public static Task<string> ListApps(AgentGateway gateway) =>
@@ -55,20 +54,16 @@ public static class AppTools
 
         try
         {
-            return await ConnectAsync(sessions, launched, request.Timeout, cancellationToken).ConfigureAwait(false);
+            return await LaunchConnection.ConnectAsync(sessions, launched, request.Timeout, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            if (!await launched.HasExitedAsync().ConfigureAwait(false))
+            var followed = await LaunchConnection.FollowAsync(sessions, launched, request.Timeout, cancellationToken).ConfigureAwait(false);
+
+            if (followed is null)
                 throw;
 
-            if (Launcher.Relaunched(launched) is not { } successor)
-                throw ServerErrors.AppExited(launched.Process.Id, launched.Process.ExitCode, launched.Output.Tail());
-
-            var answer = await ConnectAsync(sessions, successor, request.Timeout, cancellationToken).ConfigureAwait(false);
-            var firstLine = answer.IndexOf('\n', StringComparison.Ordinal);
-
-            return answer.Insert(firstLine < 0 ? answer.Length : firstLine, string.Create(CultureInfo.InvariantCulture, $" - the app relaunched itself: pid {launched.Process.Id} exited with exit code {launched.Process.ExitCode}"));
+            return followed;
         }
     }
 
@@ -82,34 +77,4 @@ public static class AppTools
 
     private static string State(SessionRegistry sessions, WpfApp app) =>
         sessions.IsAttached(app.ProcessId) ? "  attached" : app.AgentRunning ? "  agent running" : string.Empty;
-
-    private static async Task ReadyAsync(AppSession session, TimeSpan timeout, CancellationToken cancellationToken)
-    {
-        var clock = Stopwatch.StartNew();
-
-        while (clock.Elapsed < timeout)
-        {
-            var reply = await session.Client.SendAsync("ready", [], TimeSpan.FromSeconds(15), cancellationToken).ConfigureAwait(false);
-
-            if (reply.Succeeded && !reply.Text.EndsWith("roots=0", StringComparison.Ordinal))
-                return;
-
-            await Task.Delay(ReadyPoll, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private static async Task<string> ConnectAsync(SessionRegistry sessions, LaunchedApp launched, TimeSpan timeout, CancellationToken cancellationToken)
-    {
-        var processId = launched.Process.Id;
-
-        await Launcher.WaitForAgentAsync(processId, launched.Mode.StartsWith("startup", StringComparison.Ordinal), timeout, cancellationToken).ConfigureAwait(false);
-
-        var session = await sessions.AttachAsync(processId, cancellationToken).ConfigureAwait(false);
-
-        await ReadyAsync(session, timeout, cancellationToken).ConfigureAwait(false);
-
-        var summary = await session.Client.SendAsync("app_info", [], TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false);
-
-        return "launched " + session.Label + " (" + launched.Mode + ")\n" + summary.Text;
-    }
 }

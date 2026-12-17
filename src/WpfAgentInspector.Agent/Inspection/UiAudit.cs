@@ -145,7 +145,7 @@ internal static class AuditChecks
     private static Size Measure(TextBlock block, string text, double wrapWidth)
     {
         var typeface = new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch);
-        var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, block.FlowDirection, typeface, block.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(block).PixelsPerDip);
+        var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, block.FlowDirection, typeface, block.FontSize, Brushes.Black, null, TextOptions.GetTextFormattingMode(block), VisualTreeHelper.GetDpi(block).PixelsPerDip);
 
         if (!double.IsNaN(wrapWidth))
             formatted.MaxTextWidth = Math.Max(1, wrapWidth);
@@ -224,8 +224,16 @@ internal static class ColorAudit
         return !source.IsExpression && source.BaseValueSource switch
         {
             BaseValueSource.Local or BaseValueSource.Style or BaseValueSource.StyleTrigger or BaseValueSource.ImplicitStyleReference => true,
-            BaseValueSource.ParentTemplate or BaseValueSource.ParentTemplateTrigger => element.TemplatedParent is Control owner && DependencyPropertyHelper.GetValueSource(owner, Control.TemplateProperty).BaseValueSource is not BaseValueSource.DefaultStyle,
+            BaseValueSource.ParentTemplate or BaseValueSource.ParentTemplateTrigger => IsAuthoredInTemplate(element, property),
             _ => false,
         };
     }
+
+    private static bool ShowsABrushOf(Control owner, object brush) =>
+            Array.Exists(BrushesOf(owner), property => ReferenceEquals(owner.GetValue(property), brush));
+
+    private static bool IsAuthoredInTemplate(FrameworkElement element, DependencyProperty property) =>
+            element.TemplatedParent is Control owner
+            && DependencyPropertyHelper.GetValueSource(owner, Control.TemplateProperty).BaseValueSource is not BaseValueSource.DefaultStyle
+            && !ShowsABrushOf(owner, element.GetValue(property));
 }

@@ -26,6 +26,14 @@ public sealed partial class ToolsE2ETests(AppsFixture apps)
     }
 
     [Fact]
+    public async Task WaitFor_AMisspeltConditionArgument_IsRefusedInsteadOfAnsweringSatisfied()
+    {
+        var answer = await apps.Net11Async("wait_for", Args.Of(("element", "#SaveButton"), ("property", "IsEnabled"), ("value", "False")));
+
+        Assert.StartsWith("ERROR InvalidArgument: wait_for takes no argument 'value'", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task FindElements_FindsByBaseType()
     {
         var found = await apps.Net11Async("find_elements", Args.Of(("type", "ButtonBase"), ("root", "#ButtonRow")));

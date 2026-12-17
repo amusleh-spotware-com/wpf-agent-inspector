@@ -176,11 +176,13 @@ public sealed class AttachE2ETests(AppsFixture apps)
     [Fact]
     public async Task Launch_AnAppThatExitsDuringStartup_ReportsItsExitCodeAndLastOutput()
     {
+        var clock = Stopwatch.StartNew();
         var answer = await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11")), ("args", new[] { "--fail-startup" })));
 
         Assert.StartsWith("ERROR AppExited:", answer, StringComparison.Ordinal);
         Assert.Contains("exit code 3", answer, StringComparison.Ordinal);
         Assert.Contains("simulated startup failure", answer, StringComparison.Ordinal);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), "a startup failure took " + clock.Elapsed.TotalSeconds.ToString("0", CultureInfo.InvariantCulture) + " s to report");
     }
 
     [Fact]
@@ -189,6 +191,57 @@ public sealed class AttachE2ETests(AppsFixture apps)
         var answer = await apps.CallAsync("launch", Args.Of(("path", string.Empty)));
 
         Assert.StartsWith("ERROR LaunchFailed: path is empty", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Launch_AnAppWhoseSuccessorStartsOnlyAfterTheFirstProcessExited_FollowsIt()
+    {
+        var existing = SampleProcessIds();
+        var answer = await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11").Replace('\\', '/')), ("args", new[] { "--relaunch-late" }), ("timeoutSeconds", 60)));
+
+        try
+        {
+            Assert.StartsWith("launched ", answer, StringComparison.Ordinal);
+            Assert.Contains(" exited with exit code 1", answer.Split('\n')[0], StringComparison.Ordinal);
+            Assert.Contains("MainWindow #Root", answer, StringComparison.Ordinal);
+        }
+        finally
+        {
+            foreach (var started in SampleProcessIds().Except(existing))
+                AppsFixture.KillQuietly(started);
+        }
+    }
+
+    [Fact]
+    public async Task Launch_AnAppWhoseFirstProcessLingersAfterRelaunching_FollowsTheNewProcess()
+    {
+        var existing = SampleProcessIds();
+        var clock = Stopwatch.StartNew();
+        var answer = await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11")), ("args", new[] { "--relaunch-linger" }), ("timeoutSeconds", 60)));
+
+        try
+        {
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(25), "launch waited " + clock.Elapsed.TotalSeconds.ToString("0", CultureInfo.InvariantCulture) + " s for the first process to exit instead of following its successor");
+            Assert.StartsWith("launched ", answer, StringComparison.Ordinal);
+            Assert.Contains("relaunched itself: pid ", answer.Split('\n')[0], StringComparison.Ordinal);
+            Assert.Contains("MainWindow #Root", answer, StringComparison.Ordinal);
+        }
+        finally
+        {
+            foreach (var started in SampleProcessIds().Except(existing))
+                AppsFixture.KillQuietly(started);
+        }
+    }
+
+    private static List<int> SampleProcessIds()
+    {
+        var processes = Process.GetProcessesByName("WpfAgentInspector.Sample.Net11");
+        var ids = processes.Select(static process => process.Id).ToList();
+
+        foreach (var process in processes)
+            process.Dispose();
+
+        return ids;
     }
 
     [Fact]

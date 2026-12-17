@@ -5,13 +5,18 @@ namespace WpfAgentInspector.Sample;
 
 public partial class App : Application
 {
+    private static readonly System.Collections.Generic.Dictionary<string, System.Action> StartupModes = new(System.StringComparer.Ordinal)
+    {
+        ["--fail-startup"] = FailStartupBeforeTheFirstWindow,
+        ["--relaunch"] = RelaunchAtOnce,
+        ["--relaunch-linger"] = RelaunchAndLinger,
+        ["--relaunch-late"] = RelaunchThroughAHelperAfterExiting,
+    };
+
     protected override void OnStartup(StartupEventArgs e)
     {
-        if (e.Args.Contains("--fail-startup"))
-            FailStartupBeforeTheFirstWindow();
-
-        if (e.Args.Contains("--relaunch"))
-            RelaunchAsANewProcess();
+        foreach (var mode in StartupModes.Where(mode => e.Args.Contains(mode.Key)))
+            mode.Value();
 
         base.OnStartup(e);
 
@@ -28,13 +33,29 @@ public partial class App : Application
         System.Environment.Exit(3);
     }
 
-    private static void RelaunchAsANewProcess()
+    private static void RelaunchAtOnce() => RelaunchAsANewProcess(System.TimeSpan.Zero);
+
+    private static void RelaunchAndLinger() => RelaunchAsANewProcess(System.TimeSpan.FromSeconds(40));
+
+    private static void RelaunchThroughAHelperAfterExiting()
+    {
+#if NET
+        var self = System.Environment.ProcessPath!;
+#else
+        var self = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+#endif
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd", "/d /c ping -n 3 127.0.0.1 >nul & start \"\" \"" + self + "\"") { UseShellExecute = false, CreateNoWindow = true });
+        System.Environment.Exit(1);
+    }
+
+    private static void RelaunchAsANewProcess(System.TimeSpan linger)
     {
 #if NET
         System.Diagnostics.Process.Start(System.Environment.ProcessPath!);
 #else
         System.Diagnostics.Process.Start(System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName);
 #endif
+        System.Threading.Thread.Sleep(linger);
         System.Environment.Exit(1);
     }
 }

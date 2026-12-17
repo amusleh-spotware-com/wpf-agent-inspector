@@ -7,6 +7,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
+### Changed
+
+- **An unknown argument is refused** with `ERROR InvalidArgument` naming the arguments the tool takes. It used to be
+  dropped silently, so a misspelt `wait_for value=` (the argument is `equals=`) answered `satisfied` on any value.
+
+### Fixed
+
+- `launch` follows an app that relaunches itself when the first process lingers, or when the new process starts
+  only after the first one exited (cTrader in the ui-lab VM), instead of answering a timeout or `AppExited`.
+- `audit_ui` measures text in the element's own `TextOptions.TextFormattingMode`, so a `Display`-mode label that fits
+  is no longer reported as clipped.
+- `audit_ui` no longer reports a template part's colour as off-theme when the part only shows its control's brush
+  through `TemplateBinding`; the control's own value is judged instead (cTrader: 220 uses fell to 24 real literals).
+- `get_resources` (and every value listing) shows a value owned by another UI thread as
+  `{Type owned by another UI thread}` instead of failing the whole call with `Internal`.
+- `interact` and `send_input` with `diff=true` compare the same window before and after, so an action that
+  detaches its own target (a recycled drop-down item) no longer reports the whole window as removed.
+- `call` writes UTF-8 when its output is redirected, so non-ASCII UI text (Cyrillic, `€`, no-break spaces) reaches
+  the caller intact; its stderr and the guard hooks' input are UTF-8 too.
+- A startup crash is reported at once again: `launch` waits for a late successor only when the dead process exited
+  silently, and never for a `.dll` launch.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added
@@ -89,7 +113,8 @@ All notable changes to this project are documented here. The format follows
   `UPDATE wpf-agent-inspector X -> Y is available - run: dotnet tool update -g WpfAgentInspector`. Covered by
   `Serve_WithANewerRelease_AppendsTheUpdateNoticeToAToolAnswer`.
 
-[Unreleased]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/releases/tag/v0.1.0

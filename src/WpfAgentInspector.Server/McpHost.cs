@@ -67,7 +67,7 @@ internal static class McpHost
         {
             options.ServerInfo = new Implementation { Name = ClientRegistrar.ServerName, Version = UpdateSettings.Version };
             options.ServerInstructions = Instructions;
-        });
+        }).WithRequestFilters(static filters => filters.AddCallToolFilter(ArgumentCheck.RefuseUnknown));
     }
 
     private sealed class Maintenance : BackgroundService

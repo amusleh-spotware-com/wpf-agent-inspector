@@ -148,11 +148,44 @@ internal static class Launcher
         {
             var started = candidate.StartTime;
 
-            return candidate.Id != launched.Process.Id && started >= launched.StartedAt && string.Equals(candidate.MainModule?.FileName, image, StringComparison.OrdinalIgnoreCase) ? started : null;
+            return candidate.Id != launched.Process.Id && started > StartOf(launched) && string.Equals(candidate.MainModule?.FileName, image, StringComparison.OrdinalIgnoreCase) ? started : null;
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
         {
             return null;
         }
+    }
+
+    public static bool HasSuccessor(LaunchedApp launched)
+    {
+        using var successor = Relaunched(launched)?.Process;
+
+        return successor is not null;
+    }
+
+    private static DateTime StartOf(LaunchedApp launched)
+    {
+        try
+        {
+            return launched.Process.StartTime > launched.StartedAt ? launched.Process.StartTime : launched.StartedAt;
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+        {
+            return launched.StartedAt;
+        }
+    }
+
+    public static async Task<LaunchedApp?> SuccessorAsync(LaunchedApp launched, TimeSpan window, CancellationToken cancellationToken)
+    {
+        var clock = Stopwatch.StartNew();
+        var successor = Relaunched(launched);
+
+        while (successor is null && clock.Elapsed < window)
+        {
+            await Task.Delay(Poll, cancellationToken).ConfigureAwait(false);
+            successor = Relaunched(launched);
+        }
+
+        return successor;
     }
 }

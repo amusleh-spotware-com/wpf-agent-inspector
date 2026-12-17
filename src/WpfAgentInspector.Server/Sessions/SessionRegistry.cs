@@ -57,6 +57,12 @@ public sealed class SessionRegistry : IAsyncDisposable
         return "detached from " + session.Label + (stopped is null ? " - the agent keeps serving other clients" : " - " + stopped);
     }
 
+    internal async Task ForgetAsync(int processId)
+    {
+        if (sessions.TryRemove(processId, out var session))
+            await session.Client.DisposeAsync().ConfigureAwait(false);
+    }
+
     internal void Forget(AppSession session) => sessions.TryRemove(new KeyValuePair<int, AppSession>(session.ProcessId, session));
 
     public async ValueTask DisposeAsync()

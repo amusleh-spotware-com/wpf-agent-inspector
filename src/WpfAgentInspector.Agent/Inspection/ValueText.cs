@@ -19,6 +19,7 @@ internal static class ValueText
     public static string Format(object? value, int limit = DefaultLimit) => value switch
     {
         null => "null",
+        System.Windows.Threading.DispatcherObject foreign when !foreign.CheckAccess() => "{" + TypeName(foreign.GetType()) + " owned by another UI thread}",
         string text => Texts.Quote(text, limit),
         bool flag => flag ? "True" : "False",
         Enum member => member.ToString(),

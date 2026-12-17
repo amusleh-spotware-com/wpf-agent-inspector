@@ -96,9 +96,24 @@ public sealed class CliE2ETests
         return listener;
     }
 
+    private static async Task<(int Exit, string Output)> RunInAnOemConsoleAsync(string[] arguments)
+    {
+        var command = "chcp 437 >nul & dotnet " + string.Join(' ', ((string[])[Repository.Server, .. arguments]).Select(static argument => "\"" + argument.Replace("\"", "\\\"", StringComparison.Ordinal) + "\""));
+        var start = new ProcessStartInfo("cmd", "/d /s /c \"" + command + "\"") { RedirectStandardOutput = true, UseShellExecute = false, StandardOutputEncoding = System.Text.Encoding.UTF8 };
+
+        start.Environment["WPF_AGENT_INSPECTOR_UPDATE"] = "0";
+
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("cmd did not start");
+        var output = await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+        return (process.ExitCode, output);
+    }
+
     private static async Task<(int Exit, string Output)> RunAsync(string[] arguments, string input, Dictionary<string, string> environment)
     {
-        var start = new ProcessStartInfo("dotnet") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        var start = new ProcessStartInfo("dotnet") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, StandardOutputEncoding = System.Text.Encoding.UTF8 };
 
         start.ArgumentList.Add(Repository.Server);
 
@@ -131,6 +146,27 @@ public sealed class CliE2ETests
         Assert.Equal(2, exit);
         Assert.StartsWith("ERROR InvalidArgument: --json is not a JSON object", output, StringComparison.Ordinal);
         Assert.DoesNotContain("Unhandled exception", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Call_ATextWithNonAsciiCharacters_IsWrittenAsUtf8()
+    {
+        const string Text = "Größe € 0.00 Выбрать";
+        var (_, launched) = await RunAsync(["call", "launch", "--json", "{\"path\":" + System.Text.Json.JsonSerializer.Serialize(Repository.Sample("Net11")) + "}"], string.Empty, []);
+        var app = "\"app\":\"" + AppsFixture.Pid(launched).ToString(CultureInfo.InvariantCulture) + "\"";
+
+        try
+        {
+            await RunAsync(["call", "set_property", "--json", "{" + app + ",\"element\":\"#NameBox\",\"name\":\"Text\",\"value\":" + System.Text.Json.JsonSerializer.Serialize(Text) + "}"], string.Empty, []);
+            var (exit, output) = await RunInAnOemConsoleAsync(["call", "get_property", "--json", "{" + app + ",\"element\":\"#NameBox\",\"name\":\"Text\"}"]);
+
+            Assert.Equal(0, exit);
+            Assert.Contains("\"" + Text + "\"", output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            AppsFixture.KillQuietly(AppsFixture.Pid(launched));
+        }
     }
 
     [Fact]

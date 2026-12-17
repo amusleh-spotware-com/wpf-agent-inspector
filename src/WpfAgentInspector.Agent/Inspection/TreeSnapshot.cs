@@ -2,7 +2,7 @@ using System.Windows;
 
 namespace WpfAgentInspector.Agent.Inspection;
 
-internal sealed record TreeCapture(List<string> Lines, bool Partial);
+internal sealed record TreeCapture(List<string> Lines, bool Partial, object Root);
 
 internal static class TreeSnapshot
 {
@@ -10,13 +10,13 @@ internal static class TreeSnapshot
     private const int Limit = 3000;
     private const int Shown = 40;
 
-    public static TreeCapture Capture(object target)
+    public static TreeCapture Capture(object root)
     {
         var writer = new TreeWriter(new TreeOptions(TreeKind.Visual, Depth, Limit, false));
 
-        writer.Write(RootOf(target), 0, null);
+        writer.Write(root, 0, null);
 
-        return new TreeCapture([.. writer.Render(1).Split('\n').Skip(1).Select(static line => line.Trim()).Where(static line => line.Length > 0)], writer.Truncated);
+        return new TreeCapture([.. writer.Render(1).Split('\n').Skip(1).Select(static line => line.Trim()).Where(static line => line.Length > 0)], writer.Truncated, root);
     }
 
     public static string Diff(TreeCapture before, TreeCapture after)
@@ -67,8 +67,8 @@ internal static class TreeSnapshot
     }
 
     public static async Task<TreeCapture?> BeforeAsync(bool wanted, object target, CancellationToken cancellationToken) =>
-        wanted ? await Hosting.Ui.OnAsync(target, () => Capture(target), cancellationToken).ConfigureAwait(false) : null;
+        wanted ? await Hosting.Ui.OnAsync(target, () => Capture(RootOf(target)), cancellationToken).ConfigureAwait(false) : null;
 
-    public static async Task<string> ChangesAsync(object target, TreeCapture? before, CancellationToken cancellationToken) =>
-        before is null ? string.Empty : "\n" + await Hosting.Ui.OnAsync(target, () => Diff(before, Capture(target)), cancellationToken).ConfigureAwait(false);
+    public static async Task<string> ChangesAsync(TreeCapture? before, CancellationToken cancellationToken) =>
+        before is null ? string.Empty : "\n" + await Hosting.Ui.OnAsync(before.Root, () => Diff(before, Capture(before.Root)), cancellationToken).ConfigureAwait(false);
 }

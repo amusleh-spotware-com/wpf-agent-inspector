@@ -32,7 +32,7 @@ internal static class InputCommands
 
         var state = await Ui.OnAsync(target, () => Describe.Node(target) + Patterns.State(target), cancellationToken).ConfigureAwait(false);
 
-        return CommandResult.Of(done + "\nnow: " + state + await TreeSnapshot.ChangesAsync(target, before, cancellationToken).ConfigureAwait(false));
+        return CommandResult.Of(done + "\nnow: " + state + await TreeSnapshot.ChangesAsync(before, cancellationToken).ConfigureAwait(false));
     }
 
     private static async Task<CommandResult> SendAsync(CommandArguments arguments, CancellationToken cancellationToken)
@@ -51,7 +51,7 @@ internal static class InputCommands
 
         var focused = await Ui.OnAsync(target, static () => Keyboard.FocusedElement is { } element ? Describe.Node(element) : "nothing", cancellationToken).ConfigureAwait(false);
 
-        return CommandResult.Of(string.Join("; ", steps) + (os ? " (os)" : " (wpf)") + "\nfocus: " + focused + await TreeSnapshot.ChangesAsync(target, before, cancellationToken).ConfigureAwait(false));
+        return CommandResult.Of(string.Join("; ", steps) + (os ? " (os)" : " (wpf)") + "\nfocus: " + focused + await TreeSnapshot.ChangesAsync(before, cancellationToken).ConfigureAwait(false));
     }
 
     private static List<string> SendWpf(object target, InputRequest request)

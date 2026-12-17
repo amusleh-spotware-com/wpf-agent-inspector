@@ -75,6 +75,11 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | close the app before rebuilding it | `detach close=true` (graceful), `kill=true` (forced) - a running app locks its exe |
 | call a view-model method or command | `list_methods path=DataContext`, `invoke_method path=DataContext method=Save` |
 
+## Arguments
+
+An argument the tool does not take answers `ERROR InvalidArgument` with the names it does take - rename it and
+call again. `wait_for` compares with `equals=`, not `value=`.
+
 ## An app in a VM
 
 A second server, usually `wpf-agent-inspector-vm`, drives apps inside a VM (`wpf-agent-inspector guest` set it up

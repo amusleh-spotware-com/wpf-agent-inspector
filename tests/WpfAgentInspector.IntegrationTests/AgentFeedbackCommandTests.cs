@@ -263,6 +263,133 @@ public sealed class AgentFeedbackCommandTests(WpfHost host)
         (ResourceDictionary)Application.LoadComponent(new Uri("/WpfAgentInspector.IntegrationTests;component/DeferredResources.xaml", UriKind.Relative));
 
     [Fact]
+    public async Task Interact_AnActionThatDetachesItsOwnTarget_DiffsTheSameWindowBeforeAndAfter()
+    {
+        var window = await ShowAsync("VanishWindow", static () => new Grid { Children = { VanishingButton() } }, null);
+
+        try
+        {
+            var answer = await host.TextAsync("interact", ("element", "#Vanish"), ("diff", "true"));
+
+            Assert.DoesNotContain("Window #VanishWindow", answer, StringComparison.Ordinal);
+            Assert.Contains("- e", answer, StringComparison.Ordinal);
+            Assert.Contains("\"gone\"", answer, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await CloseAsync(window);
+        }
+    }
+
+    private static Button VanishingButton()
+    {
+        var button = new Button { Name = "Vanish", Content = "vanish" };
+
+        button.Click += static (sender, _) =>
+        {
+            var self = (Button)sender;
+            var grid = (Grid)self.Parent;
+
+            grid.Children.Remove(self);
+            grid.Children.Add(new TextBlock { Text = "gone" });
+        };
+
+        return button;
+    }
+
+    [Fact]
+    public async Task AuditUi_ATemplatePartShowingABoundPaletteBrush_IsNotOffThemeButALiteralOnTheButtonIsReportedOnce()
+    {
+        var window = await ShowAsync("PaletteWindow", static () => PaletteButtons(), null);
+
+        try
+        {
+            var report = await host.TextAsync("audit_ui", ("element", "#PaletteWindow"));
+
+            Assert.Contains("1 off-theme colours (1 uses)", report, StringComparison.Ordinal);
+            Assert.Contains("#FF123456 x1: ", report, StringComparison.Ordinal);
+            Assert.DoesNotContain("#FF009345", report, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await CloseAsync(window);
+        }
+    }
+
+    private static StackPanel PaletteButtons()
+    {
+        var border = new FrameworkElementFactory(typeof(Border));
+
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+
+        var template = new ControlTemplate(typeof(Button)) { VisualTree = border };
+        var bound = new Button { Name = "Bound", Template = template, Width = 40, Height = 20, DataContext = new { Accent = new SolidColorBrush(Color.FromRgb(0x00, 0x93, 0x45)) }, Content = "b" };
+        var literal = new Button { Name = "Literal", Template = template, Width = 40, Height = 20, Background = new SolidColorBrush(Color.FromRgb(0x12, 0x34, 0x56)), Content = "l" };
+
+        bound.SetBinding(Control.BackgroundProperty, new System.Windows.Data.Binding("Accent"));
+
+        return new StackPanel { Children = { bound, literal } };
+    }
+
+    [Fact]
+    public async Task AuditUi_ADisplayModeTextExactlyAsWideAsItRenders_IsNotReportedAsClipped()
+    {
+        var window = await ShowAsync("DisplayModeWindow", static () => DisplayModeTextAsWideAsItRenders("Test Tools"), null);
+
+        try
+        {
+            var report = await host.TextAsync("audit_ui", ("element", "#DisplayModeWindow"));
+
+            Assert.StartsWith("audit_ui: 0 clipped text", report, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await CloseAsync(window);
+        }
+    }
+
+    private static StackPanel DisplayModeTextAsWideAsItRenders(string text)
+    {
+        var block = new TextBlock { Name = "DisplayMode", Text = text, FontFamily = new FontFamily("Arial"), FontSize = 11 };
+
+        TextOptions.SetTextFormattingMode(block, TextFormattingMode.Display);
+        block.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        block.Width = block.DesiredSize.Width;
+
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { block } };
+    }
+
+    [Fact]
+    public async Task GetResources_AResourceOwnedByAnotherUiThread_IsListedByTypeInsteadOfFailingTheCall()
+    {
+        var foreign = BrushOwnedByAnotherThread();
+        var window = await ShowAsync("ForeignResourceWindow", static () => new TextBlock { Name = "Foreign", Text = "ok" }, window => window.Resources.Add("ForeignBrush", foreign));
+
+        try
+        {
+            var listing = await host.TextAsync("get_resources", ("element", "#Foreign"));
+
+            Assert.DoesNotContain("ERROR", listing, StringComparison.Ordinal);
+            Assert.Contains("ForeignBrush = {SolidColorBrush owned by another UI thread}", listing, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await CloseAsync(window);
+        }
+    }
+
+    private static SolidColorBrush BrushOwnedByAnotherThread()
+    {
+        SolidColorBrush? brush = null;
+        var owner = new Thread(() => brush = new SolidColorBrush(Colors.Teal));
+
+        owner.Start();
+        owner.Join();
+
+        return brush!;
+    }
+
+    [Fact]
     public async Task GetResources_ListsADeferredResourceAsNotCreatedInsteadOfBuildingIt()
     {
         var window = await ShowAsync("DeferredListWindow", static () => new TextBlock { Name = "Listed", Text = "ok" }, static window => window.Resources = DeferredDictionary());

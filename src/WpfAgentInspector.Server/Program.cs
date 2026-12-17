@@ -4,6 +4,8 @@ using WpfAgentInspector.Server.Guard;
 using WpfAgentInspector.Server.Install;
 using WpfAgentInspector.Server.Remote;
 
+CommandLine.UseUtf8WhenRedirected();
+
 return GuardEntry.Route(args) is { } hook
     ? await GuardEntry.RunAsync(hook, Console.In, Console.Out, CancellationToken.None).ConfigureAwait(false)
     : await CommandLine.RunAsync(args).ConfigureAwait(false);
@@ -128,4 +130,17 @@ internal static class CommandLine
         return call;
     }
 
+    public static void UseUtf8WhenRedirected()
+    {
+        var utf8 = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
+        if (Console.IsOutputRedirected)
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true });
+
+        if (Console.IsErrorRedirected)
+            Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true });
+
+        if (Console.IsInputRedirected)
+            Console.SetIn(new StreamReader(Console.OpenStandardInput(), utf8));
+    }
 }
