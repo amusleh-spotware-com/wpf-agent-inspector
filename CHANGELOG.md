@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-17
+
 ### Added
 
 - **WpfLens, first release.** An MCP server and .NET global tool (`wpflens`) that attaches to a running
@@ -29,4 +31,5 @@ All notable changes to this project are documented here. The format follows
   `UPDATE wpflens X -> Y is available - run: dotnet tool update -g WpfLens`. Covered by
   `Serve_WithANewerRelease_AppendsTheUpdateNoticeToAToolAnswer`.
 
-[Unreleased]: https://github.com/amusleh-spotware-com/wpf-lens/commits/main
+[Unreleased]: https://github.com/amusleh-spotware-com/wpf-lens/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/amusleh-spotware-com/wpf-lens/releases/tag/v0.1.0
