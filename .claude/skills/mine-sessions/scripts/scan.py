@@ -136,14 +136,14 @@ TRAPS = (('compile-gate rollback', 'CompileRegression'),
          ('more than one member', 'not exactly one member'),
          ('workspace ambiguous', 'AmbiguousWorkspace'),
          ('symbol ambiguous', 'AmbiguousSymbol'),
-         ('server not built', 'build WpfLens.Server first'),
+         ('server not built', 'build WpfAgentInspector.Server first'),
          ('format gate red', 'VERIFY_FAILED'),
          ('edit landed nothing', '0 files changed'))
 
 CUES = (('correction',
          re.compile(r'\b(?:no,|nope|wrong|incorrect|not what i|revert|undo|you broke|regress)', re.I)),
         ('gate reminder',
-         re.compile(r'\b(?:hard gate|use wpflens|wpf-lens|you (?:used|ran) (?:grep|read|bash|glob)'
+         re.compile(r'\b(?:hard gate|use wpf-agent-inspector|wpf-agent-inspector|you (?:used|ran) (?:grep|read|bash|glob)'
                     r'|built-?in|forbidden)', re.I)),
         ('redo', re.compile(r'\b(?:try again|re-?run|retry|still (?:red|failing|broken))', re.I)),
         ('re-scope', re.compile(r"\b(?:don'?t|do not|stop|only|instead)\b", re.I)),
@@ -548,7 +548,7 @@ for path, project, spilled in walk():
                 call_at[block.get('id')] = at
                 if mid in msg_calls:
                     msg_calls[mid][1].append((tool, arguments, block.get('id'),
-                                              (block.get('name') or '').startswith('mcp__wpf-lens')))
+                                              (block.get('name') or '').startswith('mcp__wpf-agent-inspector')))
                 waited = (at - last_result_at) * 1000 if last_result_at and at and at >= last_result_at else None
                 if waited is not None:
                     message_gap[mid] = max(waited, message_gap.get(mid, 0))

@@ -1,7 +1,7 @@
 using System.Linq;
 using System.Windows;
 
-namespace WpfLens.Sample;
+namespace WpfAgentInspector.Sample;
 
 public partial class App : Application
 {

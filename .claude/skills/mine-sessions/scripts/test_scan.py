@@ -40,7 +40,7 @@ def attachment(**body):
 
 
 BODY = '\n'.join(f'public int MeasuredValue{n} => ComputeTotalAmount({n});' for n in range(10))
-TERSE = 'mcp__wpf-lens__'
+TERSE = 'mcp__wpf-agent-inspector__'
 
 
 def transcript():
@@ -53,7 +53,7 @@ def transcript():
     records += assistant('m2', [call('u2', TERSE + 'read_text', path='src/A.cs', verbose=True)])
     records += answer('u2', BODY)
     records += assistant('m3', [call('u3', 'Bash', command='git status --short')])
-    records += answer('u3', "PreToolUse:Bash hook error: WpfLens guard: 'git status --short' is replaced", True)
+    records += answer('u3', "PreToolUse:Bash hook error: WpfAgentInspector guard: 'git status --short' is replaced", True)
     records += attachment(type='hook_additional_context', hookName='PreToolUse:Bash',
                           content=['Call this instead: changed_files'])
     records += assistant('m4', [call('u4', TERSE + 'changed_files')])
@@ -62,14 +62,14 @@ def transcript():
     records += answer('u5', 'A.cs  changedLines=1')
     records += prompt('thanks, next task')
     records += assistant('m6', [{'type': 'text', 'text': 'done'}])
-    records += prompt('This session is being continued from before. Stop, wrong, try again, use wpflens')
+    records += prompt('This session is being continued from before. Stop, wrong, try again, use wpf-agent-inspector')
     records += assistant('m7', [call('u6', TERSE + 'add_member', typeSymbolId='Ledger', declaration='int A;')])
     records += answer('u6', 'A.cs  changedLines=1')
     records += prompt('Base directory for this skill: somewhere')
     records += assistant('m8', [call('u7', TERSE + 'build'), call('u8', 'Push', files={'src/private/Ledger.cs': 'x' * 900})])
     records += answer('u7', 'build ok\nremedy: the compile gate refused it') + answer('u8', 'ok')
     records += assistant('m9', [call('u9', 'Grep', pattern='privateproject')])
-    records += answer('u9', "WpfLens guard: Grep on 'privateproject' is replaced", True)
+    records += answer('u9', "WpfAgentInspector guard: Grep on 'privateproject' is replaced", True)
     records += assistant('m10', [call('u10', TERSE + 'edit_text', edits=[
         {'path': 'README.md', 'newText': 'a\n' * 50}, {'path': 'src/B.cs', 'oldText': 'x', 'newText': 'int b;'}])])
     records += answer('u10', 'ERROR CompileRegression: rolled back')

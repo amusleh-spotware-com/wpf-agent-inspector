@@ -1,4 +1,4 @@
-<Window x:Class="WpfLens.Sample.MainWindow"
+<Window x:Class="WpfAgentInspector.Sample.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Name="Root"

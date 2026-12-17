@@ -3,8 +3,8 @@
 ## Build and test
 
 ```bash
-dotnet build WpfLens.slnx
-dotnet test WpfLens.slnx
+dotnet build WpfAgentInspector.slnx
+dotnet test WpfAgentInspector.slnx
 ```
 
 Requirements: Windows, the .NET 11 SDK (`global.json`), the .NET 10 runtime and the .NET Framework 4.8
@@ -12,16 +12,16 @@ developer pack for the sample apps, and the Visual Studio C++ build tools (Nativ
 
 | Tier | Project | What it proves |
 |---|---|---|
-| Unit | `tests/WpfLens.UnitTests` | protocol, PE export parsing, versions, guard, installer, update check |
-| Integration | `tests/WpfLens.IntegrationTests` | every agent command against a live WPF window in-process |
-| E2E | `tests/WpfLens.E2ETests` | the packaged server over stdio, injected into .NET 11, .NET 10 and .NET Framework 4.8 sample apps |
+| Unit | `tests/WpfAgentInspector.UnitTests` | protocol, PE export parsing, versions, guard, installer, update check |
+| Integration | `tests/WpfAgentInspector.IntegrationTests` | every agent command against a live WPF window in-process |
+| E2E | `tests/WpfAgentInspector.E2ETests` | the packaged server over stdio, injected into .NET 11, .NET 10 and .NET Framework 4.8 sample apps |
 
 ## Rules
 
 1. **A tool without an E2E test is not done.** `CensusE2ETests` fails when an advertised tool has no
    E2E test, or when the README, the NuGet README or the skill does not name it.
 2. **Assert values, never survival.** A test that cannot fail on the sample apps is not coverage.
-3. **Docs ship with the change**: `README.md`, `NUGET_README.md`, `src/WpfLens.Server/Assets/SKILL.md`
+3. **Docs ship with the change**: `README.md`, `NUGET_README.md`, `src/WpfAgentInspector.Server/Assets/SKILL.md`
    and `CHANGELOG.md` under `[Unreleased]`.
 4. **The agent runs inside other people's apps.** It must not throw into the app, block its UI thread
    or load extra assemblies: no package dependencies, every UI call through `Ui.RunAsync` with a deadline.

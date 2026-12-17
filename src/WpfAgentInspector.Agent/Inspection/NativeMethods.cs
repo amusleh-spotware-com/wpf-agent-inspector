@@ -1,0 +1,83 @@
+using System.Runtime.InteropServices;
+
+namespace WpfAgentInspector.Agent.Inspection;
+
+internal static class NativeMethods
+{
+    public const uint InputMouse = 0;
+    public const uint InputKeyboard = 1;
+    public const uint KeyUp = 0x0002;
+    public const uint KeyUnicode = 0x0004;
+    public const uint MouseLeftDown = 0x0002;
+    public const uint MouseLeftUp = 0x0004;
+    public const uint MouseRightDown = 0x0008;
+    public const uint MouseRightUp = 0x0010;
+    public const ushort VirtualMenu = 0x12;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsWindowVisible(IntPtr window);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetCursorPos(out NativePoint point);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetCursorPos(int x, int y);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetForegroundWindow(IntPtr window);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern uint SendInput(uint count, [In] NativeInput[] inputs, int size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct NativeInput
+    {
+        public uint Type;
+        public NativeInputUnion Data;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    public struct NativeInputUnion
+    {
+        [FieldOffset(0)]
+        public NativeMouseInput Mouse;
+
+        [FieldOffset(0)]
+        public NativeKeyboardInput Keyboard;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct NativeMouseInput
+    {
+        public int X;
+        public int Y;
+        public uint Data;
+        public uint Flags;
+        public uint Time;
+        public IntPtr ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct NativeKeyboardInput
+    {
+        public ushort VirtualKey;
+        public ushort ScanCode;
+        public uint Flags;
+        public uint Time;
+        public IntPtr ExtraInfo;
+    }
+}

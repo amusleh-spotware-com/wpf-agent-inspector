@@ -2,7 +2,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
 
-namespace WpfLens.Sample;
+namespace WpfAgentInspector.Sample;
 
 public partial class SecondWindow : Window
 {

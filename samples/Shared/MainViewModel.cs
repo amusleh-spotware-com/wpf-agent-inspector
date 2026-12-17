@@ -4,7 +4,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 
-namespace WpfLens.Sample;
+namespace WpfAgentInspector.Sample;
 
 public sealed class MainViewModel : INotifyPropertyChanged
 {
@@ -19,7 +19,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public string Title => "WpfLens Sample (" + RuntimeLabel.Current + ")";
+    public string Title => "WpfAgentInspector Sample (" + RuntimeLabel.Current + ")";
 
     public ObservableCollection<string> Items { get; } = ["Alpha", "Beta", "Gamma"];
 

@@ -1,0 +1,125 @@
+using System.Diagnostics;
+using System.Net;
+using System.Text.Json.Nodes;
+
+namespace WpfAgentInspector.E2ETests;
+
+public sealed class CliE2ETests
+{
+    [Fact]
+    public async Task Guard_DeniesAScreenCaptureInAWpfWorkspace()
+    {
+        var payload = new JsonObject { ["hook_event_name"] = "PreToolUse", ["tool_name"] = "Bash", ["tool_input"] = new JsonObject { ["command"] = "python -c \"import pyautogui; pyautogui.screenshot()\"" }, ["cwd"] = Repository.Root };
+        var (exit, output) = await RunAsync(["guard"], payload.ToJsonString(), []);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("\"permissionDecision\":\"deny\"", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Guard_SessionStart_AnnouncesWpfAgentInspectorInAWpfWorkspace()
+    {
+        var payload = new JsonObject { ["hook_event_name"] = "SessionStart", ["cwd"] = Repository.Root };
+        var (_, output) = await RunAsync(["guard", "--session"], payload.ToJsonString(), []);
+
+        Assert.Contains("additionalContext", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Install_RegistersTheServerSkillAndHooks()
+    {
+        var claude = Repository.IsolatedDirectory("claude");
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal) { ["CLAUDE_CONFIG_DIR"] = claude, ["WPF_AGENT_INSPECTOR_HOME"] = Repository.IsolatedDirectory("home") };
+        var (exit, output) = await RunAsync(["install", "--client", "claude-code", "--skill", "--guard"], string.Empty, environment);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("registered claude-code", output, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(claude, "skills", "wpf-agent-inspector", "SKILL.md")));
+        Assert.Contains("wpf-agent-inspector guard", await File.ReadAllTextAsync(Path.Combine(claude, "settings.json"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Contains("\"wpf-agent-inspector\"", await File.ReadAllTextAsync(Path.Combine(claude, ".claude.json"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Doctor_ChecksThePayload()
+    {
+        var (exit, output) = await RunAsync(["doctor"], string.Empty, new Dictionary<string, string>(StringComparer.Ordinal) { ["WPF_AGENT_INSPECTOR_HOME"] = Repository.IsolatedDirectory("home") });
+
+        Assert.Equal(0, exit);
+        Assert.Contains("agent net462 ok", output, StringComparison.Ordinal);
+        Assert.Contains("agent net11.0-windows ok", output, StringComparison.Ordinal);
+        Assert.Contains("bootstrap win-x64 ok", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Version_PrintsTheInformationalVersion()
+    {
+        var (exit, output) = await RunAsync(["--version"], string.Empty, []);
+
+        Assert.Equal(0, exit);
+        Assert.Matches(@"^\d+\.\d+\.\d+", output);
+    }
+
+    [Fact]
+    public async Task Serve_WithANewerRelease_AppendsTheUpdateNoticeToAToolAnswer()
+    {
+        using var listener = RedirectTo("v99.0.0", out var url);
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal) { ["WPF_AGENT_INSPECTOR_HOME"] = Repository.IsolatedDirectory("home"), ["WPF_AGENT_INSPECTOR_UPDATE_URL"] = url };
+        await using var server = await ServerProcess.StartAsync(environment, TestContext.Current.CancellationToken);
+        var answers = new List<string>();
+
+        for (var attempt = 0; attempt < 50 && !answers.Any(static answer => answer.Contains("UPDATE wpf-agent-inspector", StringComparison.Ordinal)); attempt++)
+        {
+            answers.Add(await server.CallAsync("list_apps", Args.Of(), TestContext.Current.CancellationToken));
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Contains(answers, static answer => answer.EndsWith("-> 99.0.0 is available - run: dotnet tool update -g WpfAgentInspector", StringComparison.Ordinal));
+        Assert.Single(answers, static answer => answer.Contains("UPDATE wpf-agent-inspector", StringComparison.Ordinal));
+    }
+
+    private static HttpListener RedirectTo(string tag, out string url)
+    {
+        var listener = new HttpListener();
+
+        url = "http://127.0.0.1:" + Random.Shared.Next(41000, 49000).ToString(CultureInfo.InvariantCulture) + "/latest/";
+        listener.Prefixes.Add(url);
+        listener.Start();
+        _ = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+
+            context.Response.StatusCode = 302;
+            context.Response.RedirectLocation = "https://github.com/amusleh-spotware-com/wpf-agent-inspector/releases/tag/" + tag;
+            context.Response.Close();
+        });
+
+        return listener;
+    }
+
+    private static async Task<(int Exit, string Output)> RunAsync(string[] arguments, string input, Dictionary<string, string> environment)
+    {
+        var start = new ProcessStartInfo("dotnet") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+
+        start.ArgumentList.Add(Repository.Server);
+
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+
+        start.Environment["WPF_AGENT_INSPECTOR_UPDATE"] = "0";
+
+        foreach (var (name, value) in environment)
+            start.Environment[name] = value;
+
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("wpf-agent-inspector did not start");
+
+        await process.StandardInput.WriteAsync(input);
+        process.StandardInput.Close();
+
+        var output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+        return (process.ExitCode, await output + await error);
+    }
+}

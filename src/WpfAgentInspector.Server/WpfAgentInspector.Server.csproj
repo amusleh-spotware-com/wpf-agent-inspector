@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>wpf-agent-inspector</AssemblyName>
+    <RootNamespace>WpfAgentInspector.Server</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>wpf-agent-inspector</ToolCommandName>
+    <PackageId>WpfAgentInspector</PackageId>
+    <Description>MCP server that gives AI agents live eyes and hands inside a running WPF app: visual, logical and automation trees, every property with its value source, bindings and binding errors, styles, triggers, resources, routed events, methods, screenshots and input - for .NET Framework 4.6.2+ and .NET 8+ apps, attached without changing the app.</Description>
+    <PackageTags>mcp;wpf;xaml;visual-tree;ui-automation;inspector;ai-agent;claude;dotnet</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/amusleh-spotware-com/wpf-agent-inspector</PackageProjectUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <RollForward>LatestMajor</RollForward>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TieredPGO>true</TieredPGO>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <WpfAgentInspectorBootRids Condition="'$(WpfAgentInspectorBootRids)' == ''">win-x64+win-x86</WpfAgentInspectorBootRids>
+    <WpfAgentInspectorAgentOutput>$(MSBuildThisFileDirectory)../WpfAgentInspector.Agent/bin/$(Configuration)/</WpfAgentInspectorAgentOutput>
+    <WpfAgentInspectorBootOutput>$(MSBuildThisFileDirectory)../../artifacts/boot/</WpfAgentInspectorBootOutput>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/SKILL.md" LogicalName="WpfAgentInspector.Server.Assets.SKILL.md" />
+    <None Include="../../NUGET_README.md" Pack="true" PackagePath="README.md" />
+    <Compile Include="../WpfAgentInspector.Agent/Protocol/*.cs" Link="Protocol/%(Filename)%(Extension)" />
+    <Compile Include="../WpfAgentInspector.Boot/BootRequest.cs;../WpfAgentInspector.Boot/BootCodes.cs" Link="Boot/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <WpfAgentInspectorBootRid Include="$([MSBuild]::Unescape($(WpfAgentInspectorBootRids.Replace('+', '%3B'))))" />
+    <WpfAgentInspectorBootSource Include="../WpfAgentInspector.Boot/*.cs;../WpfAgentInspector.Boot/WpfAgentInspector.Boot.csproj" />
+    <WpfAgentInspectorAgentFramework Include="net462;net8.0-windows;net11.0-windows" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WpfAgentInspector.UnitTests" />
+    <InternalsVisibleTo Include="WpfAgentInspector.E2ETests" />
+  </ItemGroup>
+
+  <Target Name="WpfAgentInspectorPublishBootstrap" Inputs="@(WpfAgentInspectorBootSource)" Outputs="@(WpfAgentInspectorBootRid->'$(WpfAgentInspectorBootOutput)%(Identity)/WpfAgentInspector.Boot.dll')">
+    <MSBuild Projects="../WpfAgentInspector.Boot/WpfAgentInspector.Boot.csproj" Targets="Restore" Properties="Configuration=Release;WpfAgentInspectorBootRestore=true" />
+    <MSBuild Projects="../WpfAgentInspector.Boot/WpfAgentInspector.Boot.csproj" Targets="Publish" Properties="Configuration=Release;RuntimeIdentifier=%(WpfAgentInspectorBootRid.Identity);PublishDir=$(WpfAgentInspectorBootOutput)%(WpfAgentInspectorBootRid.Identity)/" />
+  </Target>
+
+  <Target Name="WpfAgentInspectorBuildAgent">
+    <MSBuild Projects="../WpfAgentInspector.Agent/WpfAgentInspector.Agent.csproj" Targets="Build" Properties="TargetFramework=%(WpfAgentInspectorAgentFramework.Identity)" RemoveProperties="RuntimeIdentifier;SelfContained;PublishReadyToRun" />
+  </Target>
+
+  <Target Name="WpfAgentInspectorStagePayload" AfterTargets="ResolveProjectReferences" DependsOnTargets="WpfAgentInspectorBuildAgent;WpfAgentInspectorPublishBootstrap">
+    <ItemGroup>
+      <ContentWithTargetPath Include="$(WpfAgentInspectorAgentOutput)%(WpfAgentInspectorAgentFramework.Identity)/WpfAgentInspector.Agent.dll" TargetPath="agent/%(WpfAgentInspectorAgentFramework.Identity)/WpfAgentInspector.Agent.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <ContentWithTargetPath Include="$(WpfAgentInspectorBootOutput)%(WpfAgentInspectorBootRid.Identity)/WpfAgentInspector.Boot.dll" TargetPath="boot/%(WpfAgentInspectorBootRid.Identity)/WpfAgentInspector.Boot.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+</Project>

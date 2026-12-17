@@ -1,6 +1,6 @@
 using System.Windows;
 
-namespace WpfLens.Sample;
+namespace WpfAgentInspector.Sample;
 
 public partial class MainWindow : Window
 {

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="ModelContextProtocol" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/WpfAgentInspector.Server/WpfAgentInspector.Server.csproj" />
+    <ProjectReference Include="../../samples/WpfAgentInspector.Sample.Net11/WpfAgentInspector.Sample.Net11.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../samples/WpfAgentInspector.Sample.Net10/WpfAgentInspector.Sample.Net10.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../samples/WpfAgentInspector.Sample.Net48/WpfAgentInspector.Sample.Net48.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="../../samples/WpfAgentInspector.Sample.Net48X86/WpfAgentInspector.Sample.Net48X86.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+
+</Project>

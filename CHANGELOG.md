@@ -11,7 +11,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- **WpfLens, first release.** An MCP server and .NET global tool (`wpflens`) that attaches to a running
+- **WpfAgentInspector, first release.** An MCP server and .NET global tool (`wpf-agent-inspector`) that attaches to a running
   WPF app on .NET Framework 4.6.2+ or .NET 8+ and gives an agent 27 tools: `list_apps`, `attach`,
   `launch`, `detach`, `app_info`, `get_tree`, `find_elements`, `element_at`, `get_focus`,
   `get_properties`, `get_property`, `set_property`, `binding_errors`, `get_resources`, `get_styles`,
@@ -22,14 +22,14 @@ All notable changes to this project are documented here. The format follows
   `launch` loads the agent through `DOTNET_STARTUP_HOOKS` before `Main` runs.
 - **Many agents, many apps.** Each app serves a per-process named pipe with a length-prefixed binary
   protocol; replies are multiplexed by request id.
-- **`wpflens install --skill --guard`.** Registers the server with Claude Code, Cursor, VS Code and
+- **`wpf-agent-inspector install --skill --guard`.** Registers the server with Claude Code, Cursor, VS Code and
   Windsurf, installs the agent skill, and installs Claude Code hooks: `PreToolUse` denies screen
   captures and UI-automation scripts in WPF workspaces, `PostToolUse` reminds the agent to verify UI
-  changes live, `SessionStart` announces WpfLens. Covered by `GuardPolicyTests` and
+  changes live, `SessionStart` announces WpfAgentInspector. Covered by `GuardPolicyTests` and
   `Install_RegistersTheServerSkillAndHooks`.
 - **Update notice.** At most once a day a tool answer ends with
-  `UPDATE wpflens X -> Y is available - run: dotnet tool update -g WpfLens`. Covered by
+  `UPDATE wpf-agent-inspector X -> Y is available - run: dotnet tool update -g WpfAgentInspector`. Covered by
   `Serve_WithANewerRelease_AppendsTheUpdateNoticeToAToolAnswer`.
 
-[Unreleased]: https://github.com/amusleh-spotware-com/wpf-lens/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/amusleh-spotware-com/wpf-lens/releases/tag/v0.1.0
+[Unreleased]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/releases/tag/v0.1.0

@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WpfAgentInspector.Agent/WpfAgentInspector.Agent.csproj" />
+    <Project Path="src/WpfAgentInspector.Boot/WpfAgentInspector.Boot.csproj" />
+    <Project Path="src/WpfAgentInspector.Server/WpfAgentInspector.Server.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/WpfAgentInspector.Sample.Net11/WpfAgentInspector.Sample.Net11.csproj" />
+    <Project Path="samples/WpfAgentInspector.Sample.Net10/WpfAgentInspector.Sample.Net10.csproj" />
+    <Project Path="samples/WpfAgentInspector.Sample.Net48/WpfAgentInspector.Sample.Net48.csproj" />
+    <Project Path="samples/WpfAgentInspector.Sample.Net48X86/WpfAgentInspector.Sample.Net48X86.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WpfAgentInspector.UnitTests/WpfAgentInspector.UnitTests.csproj" />
+    <Project Path="tests/WpfAgentInspector.IntegrationTests/WpfAgentInspector.IntegrationTests.csproj" />
+    <Project Path="tests/WpfAgentInspector.E2ETests/WpfAgentInspector.E2ETests.csproj" />
+  </Folder>
+</Solution>

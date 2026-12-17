@@ -4,7 +4,7 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 ## What this is
 
-WpfLens is an MCP server shipped as the .NET global tool `wpflens` (package id `WpfLens`). It attaches to
+WpfAgentInspector is an MCP server shipped as the .NET global tool `wpf-agent-inspector` (package id `WpfAgentInspector`). It attaches to
 a running WPF app and gives a coding agent the live visual, logical and automation trees, every property
 with its value source, bindings, styles, triggers, resources, layout, routed events, screenshots of single
 elements and input - so the agent checks its UI work against the real app instead of pixels.
@@ -13,22 +13,22 @@ Prime directive, used to settle design arguments: **an answer from the live obje
 from pixels.** A tool that does not beat the screenshot or script it replaces does not ship, and a tool
 without an E2E test is not done.
 
-## 🚫 HARD GATE - develop WpfLens with TerseSharp, verify it with WpfLens
+## 🚫 HARD GATE - develop WpfAgentInspector with TerseSharp, verify it with WpfAgentInspector
 
 Every read, search, edit, build and test of this repository goes through the `terse-sharp` MCP server
 (`get_file_outline`, `search_symbols`, `find_usages`, `replace_symbol_body`, `edit_text`, `build`,
 `run_tests`, `changed_files`, `diff_symbols`, `history`). Every check of how a WPF app behaves goes
-through WpfLens itself - the freshly built `src/WpfLens.Server/bin/<Configuration>/net11.0/wpflens.dll`
+through WpfAgentInspector itself - the freshly built `src/WpfAgentInspector.Server/bin/<Configuration>/net11.0/wpf-agent-inspector.dll`
 via `dotnet <that dll> call <tool> --json '{...}'`, never the installed tool, which is whatever
 `dotnet tool update` last put on PATH. Say which binary answered.
 
 ## Commands
 
 ```bash
-dotnet build WpfLens.slnx
-dotnet test  WpfLens.slnx                     # unit + integration + E2E
-dotnet pack src/WpfLens.Server -c Release -o artifacts/nupkg
-dotnet src/WpfLens.Server/bin/Debug/net11.0/wpflens.dll call get_tree --json '{"app":"MyApp"}'
+dotnet build WpfAgentInspector.slnx
+dotnet test  WpfAgentInspector.slnx                     # unit + integration + E2E
+dotnet pack src/WpfAgentInspector.Server -c Release -o artifacts/nupkg
+dotnet src/WpfAgentInspector.Server/bin/Debug/net11.0/wpf-agent-inspector.dll call get_tree --json '{"app":"MyApp"}'
 ```
 
 Those shell forms are for humans and CI. From an agent they are `build`, `run_tests`, `rerun_failed`,
@@ -41,20 +41,20 @@ Four projects. **The agent holds all WPF logic, the server holds only MCP plumbi
 
 | Project | TFMs | Role |
 |---|---|---|
-| `src/WpfLens.Agent` | net462, net8.0-windows, net11.0-windows | runs **inside the target app**: `PipeHost` serves `\\.\pipe\wpflens-<pid>`, `CommandRouter` dispatches one command per tool, `Ui.RunAsync` marshals onto the element's dispatcher with a 10 s deadline. Zero package dependencies. |
-| `src/WpfLens.Boot` | net11.0 NativeAOT shared library | the injected native bootstrap, export `WpfLensBoot`: joins CoreCLR through `hostfxr_initialize_for_runtime_config` + `load_assembly_and_get_function_pointer`, or the .NET Framework CLR through `ICLRMetaHost` / `ICLRRuntimeHost::ExecuteInDefaultAppDomain`. |
-| `src/WpfLens.Server` | net11.0 (Windows-only; `PackAsTool` refuses a `-windows` TFM) | `wpflens`: MCP host and tools (`Tools/`), sessions and injection (`Sessions/`, `Native/`), guard hooks (`Guard/`), installer and doctor (`Install/`), update check (`Updates/`). Links `src/WpfLens.Agent/Protocol/*.cs` and the boot request types. |
-| `samples/WpfLens.Sample.*` | net11.0-windows, net10.0-windows, net48 | one shared XAML app built three times; the E2E targets. |
+| `src/WpfAgentInspector.Agent` | net462, net8.0-windows, net11.0-windows | runs **inside the target app**: `PipeHost` serves `\\.\pipe\wpf-agent-inspector-<pid>`, `CommandRouter` dispatches one command per tool, `Ui.RunAsync` marshals onto the element's dispatcher with a 10 s deadline. Zero package dependencies. |
+| `src/WpfAgentInspector.Boot` | net11.0 NativeAOT shared library | the injected native bootstrap, export `WpfAgentInspectorBoot`: joins CoreCLR through `hostfxr_initialize_for_runtime_config` + `load_assembly_and_get_function_pointer`, or the .NET Framework CLR through `ICLRMetaHost` / `ICLRRuntimeHost::ExecuteInDefaultAppDomain`. |
+| `src/WpfAgentInspector.Server` | net11.0 (Windows-only; `PackAsTool` refuses a `-windows` TFM) | `wpf-agent-inspector`: MCP host and tools (`Tools/`), sessions and injection (`Sessions/`, `Native/`), guard hooks (`Guard/`), installer and doctor (`Install/`), update check (`Updates/`). Links `src/WpfAgentInspector.Agent/Protocol/*.cs` and the boot request types. |
+| `samples/WpfAgentInspector.Sample.*` | net11.0-windows, net10.0-windows, net48 | one shared XAML app built three times; the E2E targets. |
 
 **Attach flow:** `ProcessCatalog` finds WPF apps by their `HwndWrapper[` windows → `TargetProcess.Inspect`
 reads the runtime (`coreclr.dll` path or `clr.dll`) and architecture → `AgentFiles` stages the agent and
-bootstrap in `%LOCALAPPDATA%\WpfLens\<kind>\<content hash>` (a target app locks what it loaded) →
-`Injector` calls `LoadLibraryW` then `WpfLensBoot` through `CreateRemoteThread`, export addresses from
+bootstrap in `%LOCALAPPDATA%\WpfAgentInspector\<kind>\<content hash>` (a target app locks what it loaded) →
+`Injector` calls `LoadLibraryW` then `WpfAgentInspectorBoot` through `CreateRemoteThread`, export addresses from
 `PeExports` (no local `LoadLibrary`, so x86 targets work from the x64 server) → `AgentClient` connects
 and multiplexes requests by id. `launch` skips injection for .NET 8+ apps with `DOTNET_STARTUP_HOOKS`.
 
 **Agent version per target:** .NET Framework → net462; .NET 8-10 → net8.0-windows; .NET 11+ →
-net11.0-windows. A process-wide named event (`Local\wpflens-agent-<pid>`) keeps a second copy - another
+net11.0-windows. A process-wide named event (`Local\wpf-agent-inspector-agent-<pid>`) keeps a second copy - another
 AppDomain or AssemblyLoadContext - from serving the same pipe.
 
 ### Responses and errors
@@ -62,7 +62,7 @@ AppDomain or AssemblyLoadContext - from serving the same pipe.
 Answers are compact text built by the agent: one line per element, `eN Type #Name @AutomationId "text" WxH flags`.
 Element ids are `eN` from a process-wide `Handles` table (weak references), stable while the element lives.
 Errors are `ERROR <Code>: <message>\nremedy: <remedy>` from `AgentErrors`/`ServerErrors`; an unexpected
-exception renders as `Internal` with its first WpfLens stack frame. **Never answer what you cannot prove**:
+exception renders as `Internal` with its first WpfAgentInspector stack frame. **Never answer what you cannot prove**:
 an ambiguous selector lists candidates (`AmbiguousElement`), an ambiguous app lists pids (`AmbiguousApp`).
 
 ## 🚫 HARD GATE - the agent runs inside other people's apps
@@ -79,20 +79,20 @@ an ambiguous selector lists candidates (`AmbiguousElement`), an ambiguous app li
 
 ## 🚫 HARD GATE - the docs ship with the change
 
-`README.md`, `NUGET_README.md` and `src/WpfLens.Server/Assets/SKILL.md` are part of the tool surface; the
-skill is installed by `wpflens install --skill` into the agent's context. A change to a tool, a parameter,
+`README.md`, `NUGET_README.md` and `src/WpfAgentInspector.Server/Assets/SKILL.md` are part of the tool surface; the
+skill is installed by `wpf-agent-inspector install --skill` into the agent's context. A change to a tool, a parameter,
 a default or a response format updates all three and `CHANGELOG.md` under `## [Unreleased]` in the same
 commit. `CensusE2ETests.EveryAdvertisedTool_IsTaughtByTheSkillAndBothReadmes` enforces the names.
 
 ## Adding or changing a tool
 
-1. The behaviour is an agent command in `src/WpfLens.Agent/Commands/` registered in `CommandRouter.Create`.
-2. The MCP tool is a one-line forward in `src/WpfLens.Server/Tools/` - `[McpServerTool(Name = "snake_case")]`,
+1. The behaviour is an agent command in `src/WpfAgentInspector.Agent/Commands/` registered in `CommandRouter.Create`.
+2. The MCP tool is a one-line forward in `src/WpfAgentInspector.Server/Tools/` - `[McpServerTool(Name = "snake_case")]`,
    a `[Description]` that says what it answers and what it replaces, every optional parameter with a C#
    default, `app` first. Keep two or three tools per class: the TerseSharp code-health policy rejects a
    file of wide MCP signatures.
-3. An integration test in `tests/WpfLens.IntegrationTests` against `SampleWindow`, asserting values.
-4. An E2E test in `tests/WpfLens.E2ETests` against the sample apps, and the name in
+3. An integration test in `tests/WpfAgentInspector.IntegrationTests` against `SampleWindow`, asserting values.
+4. An E2E test in `tests/WpfAgentInspector.E2ETests` against the sample apps, and the name in
    `CensusE2ETests.Exercised` (both directions are checked), plus the docs above.
 5. If it replaces a shell command or another tool, extend `GuardPolicy` and `GuardPolicyTests` in both
    directions (the replaced command denied, the neighbouring one still allowed).
@@ -142,9 +142,9 @@ newest tag. Use `/release`.
   second UI thread can come first.
 - **The protocol files are compiled into both the agent and the server.** A test project referencing both
   needs `Aliases="agent"` on the agent reference and `extern alias agent;`.
-- **The bootstrap is published by the server build** (`WpfLensPublishBootstrap`, restore then publish per
+- **The bootstrap is published by the server build** (`WpfAgentInspectorPublishBootstrap`, restore then publish per
   RID into `artifacts/boot/<rid>`). Locally only the RIDs whose MSVC libraries exist can link; CI passes
-  `WpfLensBootRids=win-x64+win-x86+win-arm64` - `+`, because an escaped `%3B` stays one literal item (it broke the first CI run) and the MSBuild command line splits on commas.
+  `WpfAgentInspectorBootRids=win-x64+win-x86+win-arm64` - `+`, because an escaped `%3B` stays one literal item (it broke the first CI run) and the MSBuild command line splits on commas.
 
 ## Definition of done
 

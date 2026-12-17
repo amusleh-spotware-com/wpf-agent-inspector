@@ -16,7 +16,7 @@ moving or deleting a pushed tag; implementing features; `Read`/`Grep`/`Glob`/`Ed
 
 ## R0 - Preflight
 
-1. Invoke the `terse-sharp` skill; `load_workspace WpfLens.slnx`; pass `workspace: "WpfLens"`.
+1. Invoke the `terse-sharp` skill; `load_workspace WpfAgentInspector.slnx`; pass `workspace: "WpfAgentInspector"`.
 2. `Bash: git fetch origin --tags && git switch main && git pull --ff-only`.
 3. `changed_files` - uncommitted work is **not** released; list it in the report.
 4. `history baseRef=<last tag>..HEAD` - an empty range means nothing to release: report and stop.
@@ -43,8 +43,8 @@ WARNING, re-run R2, re-review the fixes only.
 Version = `$ARGUMENTS`, else the highest class from R1 applied to the newest tag (`history tags=true`):
 MAJOR / MINOR / PATCH (below 1.0.0 a contract change bumps MINOR). The tag must not exist. Rename
 `## [Unreleased]` to `## [X.Y.Z] - <today>`, open a fresh `## [Unreleased]`, add
-`[X.Y.Z]: https://github.com/amusleh-spotware-com/wpf-lens/releases/tag/vX.Y.Z` and repoint
-`[Unreleased]` to `https://github.com/amusleh-spotware-com/wpf-lens/compare/vX.Y.Z...HEAD`.
+`[X.Y.Z]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/releases/tag/vX.Y.Z` and repoint
+`[Unreleased]` to `https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/vX.Y.Z...HEAD`.
 
 ## R5 - Commit and push
 
@@ -60,13 +60,13 @@ A red leg: read the failing job's log, fix, R2, push, wait again. The tag is not
 
 `git tag vX.Y.Z && git push origin vX.Y.Z`, then wait for `release.yml` the same way. It builds the
 bootstraps for win-x64, win-x86 and win-arm64, runs every test, packs, verifies the payload, installs the
-packed tool and runs `wpflens doctor`, publishes through NuGet trusted publishing (owner `AlgoDeveloper`,
-repository `amusleh-spotware-com/wpf-lens`, workflow `release.yml`, environment `production`) and creates
+packed tool and runs `wpf-agent-inspector doctor`, publishes through NuGet trusted publishing (owner `AlgoDeveloper`,
+repository `amusleh-spotware-com/wpf-agent-inspector`, workflow `release.yml`, environment `production`) and creates
 the GitHub release. A failure: fix on main and tag the **next patch**; never move the tag.
 
 ## R8 - Live on NuGet
 
-Poll `https://api.nuget.org/v3-flatcontainer/wpflens/index.json` every 30 s, capped at 30 minutes,
+Poll `https://api.nuget.org/v3-flatcontainer/wpfagentinspector/index.json` every 30 s, capped at 30 minutes,
 re-checking each time that the release run is still `completed/success`. The registration endpoint lags
 the flat container by about a minute.
 

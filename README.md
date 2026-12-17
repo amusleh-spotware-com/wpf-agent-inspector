@@ -1,4 +1,4 @@
-<h1 align="center">WpfLens</h1>
+<h1 align="center">WpfAgentInspector</h1>
 
 <p align="center">
   <b>Live eyes and hands inside a running WPF app - 27 tools over MCP.</b><br/>
@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <a href="https://www.nuget.org/packages/WpfLens"><img src="https://img.shields.io/nuget/v/WpfLens.svg?logo=nuget&label=NuGet" alt="NuGet"/></a>
-  <a href="https://www.nuget.org/packages/WpfLens"><img src="https://img.shields.io/nuget/dt/WpfLens.svg?logo=nuget&label=downloads" alt="Downloads"/></a>
-  <a href="https://github.com/amusleh-spotware-com/wpf-lens/actions/workflows/ci.yml"><img src="https://github.com/amusleh-spotware-com/wpf-lens/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
+  <a href="https://www.nuget.org/packages/WpfAgentInspector"><img src="https://img.shields.io/nuget/v/WpfAgentInspector.svg?logo=nuget&label=NuGet" alt="NuGet"/></a>
+  <a href="https://www.nuget.org/packages/WpfAgentInspector"><img src="https://img.shields.io/nuget/dt/WpfAgentInspector.svg?logo=nuget&label=downloads" alt="Downloads"/></a>
+  <a href="https://github.com/amusleh-spotware-com/wpf-agent-inspector/actions/workflows/ci.yml"><img src="https://github.com/amusleh-spotware-com/wpf-agent-inspector/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT"/></a>
   <img src="https://img.shields.io/badge/.NET-11-512BD4.svg?logo=dotnet&logoColor=white" alt=".NET 11"/>
   <img src="https://img.shields.io/badge/tools-27-26C281.svg" alt="27 tools"/>
@@ -33,7 +33,7 @@ screenshot and squint at it. A binding that failed silently, a style that lost t
 control that is collapsed or clipped - none of it shows up in a green build, and most of it does not
 show up reliably in a screenshot either.
 
-WpfLens puts an agent **inside** the running app. It attaches to any WPF process, reads the live
+WpfAgentInspector puts an agent **inside** the running app. It attaches to any WPF process, reads the live
 visual, logical and automation trees, every property with the reason it has its value, and operates
 the UI the way assistive technology does. The answer is a fact from the object graph WPF renders.
 
@@ -49,7 +49,7 @@ the UI the way assistive technology does. The answer is a fact from the object g
 
 ## 🔎 See what the user sees
 
-| You ask | The guessing way | WpfLens |
+| You ask | The guessing way | WpfAgentInspector |
 |---|---|---|
 | What is on screen? | a desktop screenshot, ~640 tokens for 800×600, read by eye | `get_tree` - every element with its id, name, text, size and state, ~300 tokens for the sample window |
 | Why is this label empty? | read the XAML, read the view model, guess | `binding_errors` names the broken binding and path; `get_property` shows source, status and resolved source |
@@ -66,7 +66,7 @@ set, a style, a trigger, a template, inheritance or the default, and whether a b
 
 ```
 26 nodes
-e1 MainWindow #Root "WpfLens Sample (.NET 11.0.0)" 820x640 thread=2
+e1 MainWindow #Root "WpfAgentInspector Sample (.NET 11.0.0)" 820x640 thread=2
   e2 Grid #LayoutRoot 781x579
     e3 StackPanel #NameRow 781x18
       e4 TextBlock "Name:" 34x16
@@ -97,7 +97,7 @@ Every `eN` is an id the next call takes: `get_styles element=e10`.
 
 ## 🧩 Any WPF app, no code changes
 
-- **Attach to a running app.** WpfLens injects a small agent - a NativeAOT bootstrap written in C#, no
+- **Attach to a running app.** WpfAgentInspector injects a small agent - a NativeAOT bootstrap written in C#, no
   C++ - that joins the app's own runtime: CoreCLR through `hostfxr`, the .NET Framework CLR through
   `ICLRRuntimeHost`. x64 and x86.
 - **Or launch it.** `launch path=<exe>` starts a .NET 8+ app with the agent loaded by
@@ -111,38 +111,38 @@ Every `eN` is an id the next call takes: `get_styles element=e10`.
 
 ## 🛡️ Stays on the rails
 
-- **The guard.** `wpflens install --guard` adds Claude Code hooks: screen captures (`CopyFromScreen`,
+- **The guard.** `wpf-agent-inspector install --guard` adds Claude Code hooks: screen captures (`CopyFromScreen`,
   `pyautogui`, computer-use screenshot tools) and UI-automation scripts (`System.Windows.Automation`,
-  FlaUI, pywinauto) are denied in a WPF workspace, and the denial names the WpfLens call to make instead.
+  FlaUI, pywinauto) are denied in a WPF workspace, and the denial names the WpfAgentInspector call to make instead.
 - **The nudge.** After a `.xaml` edit or a `dotnet build`/`run` in a WPF workspace, the agent is
   reminded to verify the change in the live app.
-- **The skill.** `wpflens install --skill` teaches the agent which tool answers which question.
-- **Updates.** WpfLens checks for a new release at most once a day and says so in a tool answer;
-  `WPFLENS_UPDATE=0` turns that off.
+- **The skill.** `wpf-agent-inspector install --skill` teaches the agent which tool answers which question.
+- **Updates.** WpfAgentInspector checks for a new release at most once a day and says so in a tool answer;
+  `WPF_AGENT_INSPECTOR_UPDATE=0` turns that off.
 
 ---
 
 ## 🚀 Install
 
 ```bash
-dotnet tool install -g WpfLens
-wpflens install --skill --guard
+dotnet tool install -g WpfAgentInspector
+wpf-agent-inspector install --skill --guard
 ```
 
 Restart your agent, build your WPF app and ask it to check the UI. It works with Claude Code, Cursor,
 VS Code, Windsurf and any MCP client over stdio. The tool runs on the .NET 11 runtime, on Windows.
-`wpflens doctor` checks the setup.
+`wpf-agent-inspector doctor` checks the setup.
 
 <details>
 <summary>Manual MCP setup, building from source</summary>
 
 ```json
-{ "mcpServers": { "wpf-lens": { "type": "stdio", "command": "wpflens", "args": ["serve"] } } }
+{ "mcpServers": { "wpf-agent-inspector": { "type": "stdio", "command": "wpf-agent-inspector", "args": ["serve"] } } }
 ```
 
-Build from source with `dotnet pack src/WpfLens.Server -c Release -o artifacts/nupkg` (it NativeAOT-publishes
+Build from source with `dotnet pack src/WpfAgentInspector.Server -c Release -o artifacts/nupkg` (it NativeAOT-publishes
 the bootstrap, so the C++ build tools of Visual Studio must be installed), then
-`dotnet tool install -g WpfLens --add-source artifacts/nupkg --prerelease`.
+`dotnet tool install -g WpfAgentInspector --add-source artifacts/nupkg --prerelease`.
 </details>
 
 ---

@@ -37,10 +37,10 @@ The `Release` workflow then, on the tag:
 
 1. checks out with full history so MinVer sees the tag,
 2. builds (NativeAOT-publishing the bootstrap for win-x64, win-x86 and win-arm64) and runs **all** tests,
-3. packs `WpfLens.<version>.nupkg` with the agent for net462, net8.0-windows and net11.0-windows and the
+3. packs `WpfAgentInspector.<version>.nupkg` with the agent for net462, net8.0-windows and net11.0-windows and the
    bootstraps, then fails unless every payload file is inside the package,
-4. **smoke-tests the real artifact** - installs the packed tool and runs `wpflens --version` and
-   `wpflens doctor`,
+4. **smoke-tests the real artifact** - installs the packed tool and runs `wpf-agent-inspector --version` and
+   `wpf-agent-inspector doctor`,
 5. exchanges the GitHub OIDC token for a short-lived NuGet key and pushes to NuGet.org,
 6. creates the GitHub Release with generated notes and the `.nupkg` attached.
 
@@ -52,7 +52,7 @@ Publishing uses **NuGet trusted publishing** - there is no API key in the repo o
 |---|---|
 | Package owner | `AlgoDeveloper` |
 | Repository owner | `amusleh-spotware-com` |
-| Repository | `wpf-lens` |
+| Repository | `wpf-agent-inspector` |
 | Workflow | `release.yml` |
 | Environment | `production` |
 
@@ -62,7 +62,7 @@ updated on nuget.org. A newly created policy can start in a **7-day probation wi
 ## How users update
 
 ```bash
-dotnet tool update -g WpfLens
+dotnet tool update -g WpfAgentInspector
 ```
 
 The server checks GitHub's latest release at most once a day and appends an `UPDATE` line to a tool

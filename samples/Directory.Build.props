@@ -7,7 +7,7 @@
     <UseWPF>true</UseWPF>
     <IsPackable>false</IsPackable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <RootNamespace>WpfLens.Sample</RootNamespace>
+    <RootNamespace>WpfAgentInspector.Sample</RootNamespace>
     <NoWarn>$(NoWarn);CA1515;CA1822;CA1001</NoWarn>
   </PropertyGroup>
 
