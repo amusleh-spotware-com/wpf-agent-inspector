@@ -3,6 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Name="Root"
         Title="{Binding Title}"
+        WindowStartupLocation="Manual"
+        Left="0"
+        Top="0"
         Width="820"
         Height="640"
         Background="{StaticResource AppBackground}">
