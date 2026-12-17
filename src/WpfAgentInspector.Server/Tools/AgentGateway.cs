@@ -23,6 +23,12 @@ public sealed class AgentGateway
         {
             return await session.Client.SendAsync(command, arguments.Pairs, CallDeadline, cancellationToken).ConfigureAwait(false);
         }
+        catch (TimeoutException) when (!ProcessCatalog.IsAlive(session.ProcessId))
+        {
+            Sessions.Forget(session);
+
+            throw ServerErrors.AgentLost(session.ProcessId);
+        }
         catch (IOException)
         {
             Sessions.Forget(session);
@@ -49,9 +55,9 @@ internal static class ToolBoundary
         {
             return exception.Render();
         }
-        catch (TimeoutException)
+        catch (TimeoutException exception)
         {
-            return "ERROR Timeout: the agent did not answer within 90 s\nremedy: the app's UI thread may be blocked; retry, or check the app";
+            return "ERROR Timeout: " + exception.Message + "\nremedy: the app's UI thread may be blocked or the app is still starting; retry, or call app_info to see its state";
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {

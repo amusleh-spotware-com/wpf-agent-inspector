@@ -1,0 +1,26 @@
+using System.ComponentModel;
+using ModelContextProtocol.Server;
+
+namespace WpfAgentInspector.Server.Tools;
+
+[McpServerToolType]
+public static class AuditTools
+{
+    [McpServerTool(Name = "audit_ui", ReadOnly = true), Description("Check what a screenshot hides, before calling UI work done: clipped text (a TextBlock whose text needs more room than it has - long labels, translations), elements that extend past the window, off-theme colours (a brush whose colour is in no resource dictionary of the app - an invented colour instead of a theme resource) grouped by colour with every use, and buttons with no text, AutomationProperties.Name or ToolTip. Scans every visible window, or element= only.")]
+    public static Task<string> AuditUi(
+        AgentGateway gateway,
+        [Description(Text.App)] string? app = null,
+        [Description("Audit this element's subtree only; default every visible window.")] string? element = null,
+        [Description("Findings listed per category, default 20.")] int? max = null,
+        CancellationToken cancellationToken = default) =>
+        gateway.TextAsync(app, "audit_ui", new ToolArguments().Add("element", element).Add("max", max), cancellationToken);
+
+    [McpServerTool(Name = "get_datacontext", ReadOnly = true), Description("An element's view model: the DataContext type, whether it implements INotifyPropertyChanged, which ancestor set it, and every public property with its live value - an ICommand shows CanExecute. Use when a binding shows the wrong value or a button does nothing, instead of guessing the view model's state from XAML.")]
+    public static Task<string> GetDataContext(
+        AgentGateway gateway,
+        [Description(Text.App)] string? app = null,
+        [Description(Text.Element)] string? element = null,
+        [Description("Property name contains this, case-insensitive.")] string? filter = null,
+        CancellationToken cancellationToken = default) =>
+        gateway.TextAsync(app, "get_datacontext", new ToolArguments().Add("element", element).Add("filter", filter), cancellationToken);
+}

@@ -1,7 +1,7 @@
 <h1 align="center">WpfAgentInspector</h1>
 
 <p align="center">
-  <b>Live eyes and hands inside a running WPF app - 27 tools over MCP.</b><br/>
+  <b>Live eyes and hands inside a running WPF app - 30 tools over MCP.</b><br/>
   Your coding agent sees what the user sees, from the objects WPF renders, not from pixels.
 </p>
 
@@ -11,7 +11,7 @@
   <a href="https://github.com/amusleh-spotware-com/wpf-agent-inspector/actions/workflows/ci.yml"><img src="https://github.com/amusleh-spotware-com/wpf-agent-inspector/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT"/></a>
   <img src="https://img.shields.io/badge/.NET-11-512BD4.svg?logo=dotnet&logoColor=white" alt=".NET 11"/>
-  <img src="https://img.shields.io/badge/tools-27-26C281.svg" alt="27 tools"/>
+  <img src="https://img.shields.io/badge/tools-30-26C281.svg" alt="30 tools"/>
   <img src="https://img.shields.io/badge/WPF-.NET_Framework_4.6.2%2B_%7C_.NET_8%2B-0078D4.svg" alt="WPF on .NET Framework 4.6.2+ and .NET 8+"/>
 </p>
 
@@ -21,7 +21,7 @@
   <a href="#-any-wpf-app-no-code-changes">Any app</a> ·
   <a href="#%EF%B8%8F-stays-on-the-rails">Rails</a> ·
   <a href="#-install">Install</a> ·
-  <a href="#-all-27-tools">All tools</a>
+  <a href="#-all-30-tools">All tools</a>
 </p>
 
 ---
@@ -55,6 +55,8 @@ the UI the way assistive technology does. The answer is a fact from the object g
 | Why is this label empty? | read the XAML, read the view model, guess | `binding_errors` names the broken binding and path; `get_property` shows source, status and resolved source |
 | Why is it red? | search the styles | `get_styles` lists the style, every setter, and each trigger marked **ACTIVE** or inactive |
 | Why is it cut off? | crop a screenshot | `get_layout` - sizes, margins, alignment, layout slot, "clipped" |
+| Is it done? | eyeball a screenshot | `audit_ui` - clipped text, elements past the window, colours in no theme dictionary, buttons with no accessible name |
+| What does the view model say? | read the code, guess the state | `get_datacontext` - the view model's type, every property's live value, each command's CanExecute |
 | What does it look like? | capture the desktop, overlapping windows included | `screenshot element=#Card` - exactly that element, rendered by WPF, even behind other windows |
 
 **Every value carries its source.** `get_properties` answers `Background = #FF0078D4  Style` or
@@ -89,7 +91,9 @@ Every `eN` is an id the next call takes: `get_styles element=e10`.
 - **`send_input`** types text and presses keys inside the app (`Ctrl+S` runs the key binding), or sends
   real Windows input with `mode=os`.
 - **`invoke_method`** calls a view-model method or executes a command; **`set_property`** tries a fix
-  live before you change the XAML.
+  live before you change the XAML, and **`set_resource`** swaps a theme brush or colour so every
+  DynamicResource user repaints at once.
+- **`diff=true`** on `interact` and `send_input` answers what the action changed in the window's tree.
 - **`wait_for`** waits for a state instead of sleeping; **`trace_events`** shows which routed events
   fired and who handled them.
 
@@ -147,7 +151,7 @@ the bootstrap, so the C++ build tools of Visual Studio must be installed), then
 
 ---
 
-## 🧰 All 27 tools
+## 🧰 All 30 tools
 
 | Group | Tools |
 |---|---|
@@ -156,7 +160,8 @@ the bootstrap, so the C++ build tools of Visual Studio must be installed), then
 | **Properties & bindings** | `get_properties` · `get_property` · `set_property` · `binding_errors` |
 | **Styles & resources** | `get_styles` · `get_resources` |
 | **Code** | `list_methods` · `invoke_method` |
-| **Visuals** | `screenshot` · `highlight` · `get_layout` · `get_xaml` |
+| **Visuals** | `screenshot` · `highlight` · `get_layout` · `get_xaml` · `audit_ui` |
+| **View model and theme** | `get_datacontext` · `set_resource` |
 | **Input** - replaces UI-automation scripts | `interact` · `send_input` · `set_focus` · `wait_for` |
 | **Diagnostics** | `trace_events` · `trace_log` |
 

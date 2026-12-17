@@ -37,6 +37,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <StackPanel x:Name="NameRow" Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
             <TextBlock Text="Name:" Margin="0,0,8,0" VerticalAlignment="Center" />
@@ -69,5 +70,14 @@
         <TextBlock x:Name="BrokenBinding" Grid.Row="7" Text="{Binding DoesNotExist}" />
         <TextBlock x:Name="StatusText" Grid.Row="8" Text="{Binding Status}" />
         <TextBlock x:Name="ClickCount" Grid.Row="9" Text="{Binding Clicks}" />
+        <StackPanel x:Name="AuditRow" Grid.Row="10" Orientation="Horizontal" Margin="0,8,0,0">
+            <TextBlock x:Name="ClippedLabel" Width="60" Text="This label is far too long for its box" />
+            <Border x:Name="OffThemeBadge" Width="16" Height="16" Margin="8,0,0,0" Background="#FFFFC107" />
+            <Button x:Name="IconButton" Width="24" Height="24" Margin="8,0,0,0">
+                <Ellipse Width="12" Height="12" Fill="{StaticResource AccentBrush}" />
+            </Button>
+            <TextBlock x:Name="AccentText" Text="Accent" Margin="8,0,0,0" Foreground="{DynamicResource AccentBrush}" />
+            <Button x:Name="ThrowButton" Content="Throw" Margin="8,0,0,0" Click="OnThrowClicked" />
+        </StackPanel>
     </Grid>
 </Window>

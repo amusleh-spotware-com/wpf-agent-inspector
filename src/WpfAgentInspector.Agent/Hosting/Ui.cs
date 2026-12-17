@@ -36,4 +36,12 @@ internal static class Ui
 
     public static Task<bool> SettleAsync(Dispatcher? dispatcher, CancellationToken cancellationToken) =>
         RunAsync(dispatcher, static () => true, DispatcherPriority.ContextIdle, cancellationToken);
+
+    public static async Task<bool> SettleAfterAsync(Dispatcher? dispatcher, TimeSpan delay, CancellationToken cancellationToken)
+    {
+        if (delay > TimeSpan.Zero)
+            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+
+        return await SettleAsync(dispatcher, cancellationToken).ConfigureAwait(false);
+    }
 }

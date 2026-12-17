@@ -13,6 +13,11 @@ internal static class AgentErrors
     public static AgentException UnknownCommand(string command, IEnumerable<string> known) =>
         new("UnknownCommand", "the agent has no command '" + command + "'", "the agent knows: " + string.Join(", ", known.OrderBy(static name => name, StringComparer.Ordinal)) + " - an older agent may be loaded; restart the app to load the current one");
 
+    public static AgentException ElementNotFound(string selector, IReadOnlyList<string> closest) =>
+        closest.Count is 0
+            ? ElementNotFound(selector)
+            : new("ElementNotFound", "no element matches '" + selector + "'; closest:\n" + string.Join("\n", closest), "use one of the eN ids above, or call find_elements query=<word> to search names, automation ids and texts");
+
     public static AgentException ElementNotFound(string selector) =>
         new("ElementNotFound", "no element matches '" + selector + "'", "call find_elements or get_tree to list candidates; selectors are eN, #Name, @AutomationId, Type, Type#Name, Type[n] or \"text\"");
 

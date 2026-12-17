@@ -55,6 +55,8 @@ internal static class UiRoots
 
     private static async Task<RootOutcome> RootOfAsync(PresentationSource source, CancellationToken cancellationToken)
     {
+        Diagnostics.ExceptionLog.Watch(source.Dispatcher);
+
         try
         {
             return new RootOutcome(await Ui.RunAsync(source.Dispatcher, () => Snapshot(source), cancellationToken).ConfigureAwait(false), false);

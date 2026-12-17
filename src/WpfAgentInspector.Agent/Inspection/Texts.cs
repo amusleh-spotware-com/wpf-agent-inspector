@@ -16,9 +16,32 @@ internal static class Texts
         HeaderedContentControl { Header: string header } => header,
         HeaderedItemsControl { Header: string header } => header,
         ContentControl { Content: string content } => content,
+        ContentControl { Content: not null and not UIElement } control => FirstText(control),
         Run run => run.Text,
         _ => null,
     };
+
+        private const int FirstTextBudget = 40;
+
+        private static string? FirstText(DependencyObject root)
+        {
+            var pending = new Queue<DependencyObject>();
+
+            pending.Enqueue(root);
+
+            for (var visited = 0; pending.Count > 0 && visited < FirstTextBudget; visited++)
+            {
+                var node = pending.Dequeue();
+
+                if (!ReferenceEquals(node, root) && node is TextBlock { Text.Length: > 0 } or AccessText { Text.Length: > 0 })
+                    return node is TextBlock block ? block.Text : ((AccessText)node).Text;
+
+                foreach (var child in Inspection.TreeChildren.VisualChildren(node).OfType<DependencyObject>())
+                    pending.Enqueue(child);
+            }
+
+            return null;
+        }
 
     public static string Quote(string text, int max)
     {

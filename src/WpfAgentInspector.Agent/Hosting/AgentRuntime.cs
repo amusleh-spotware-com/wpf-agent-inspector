@@ -54,7 +54,7 @@ internal static class AgentRuntime
         {
             Mode = argument.Length is 0 ? "injected" : argument;
             StartedUtc = DateTime.UtcNow;
-            TraceLog.Install();
+            InstallDiagnostics();
             host = PipeHost.Start(ProtocolInfo.PipeName(ProcessId), CommandRouter.Create());
 
             return Started;
@@ -69,6 +69,12 @@ internal static class AgentRuntime
         }
     }
 
+    private static void InstallDiagnostics()
+    {
+        TraceLog.Install();
+        ExceptionLog.Install();
+    }
+
     public static void Stop()
     {
         lock (Gate)
@@ -77,6 +83,7 @@ internal static class AgentRuntime
             host = null;
             ownership?.Dispose();
             ownership = null;
+            ExceptionLog.Uninstall();
             TraceLog.Uninstall();
             EventTrace.Disable();
         }

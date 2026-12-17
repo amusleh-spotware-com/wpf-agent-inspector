@@ -122,4 +122,32 @@ public sealed class CliE2ETests
 
         return (process.ExitCode, await output + await error);
     }
+
+    [Fact]
+    public async Task Call_WithInvalidJson_AnswersAnInvalidArgumentErrorInsteadOfCrashing()
+    {
+        var (exit, output) = await RunAsync(["call", "list_apps", "--json", "{\\\"app\\\":1}"], string.Empty, []);
+
+        Assert.Equal(2, exit);
+        Assert.StartsWith("ERROR InvalidArgument: --json is not a JSON object", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Unhandled exception", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Call_Launch_LeavesTheLaunchedAppRunningAfterTheCommandExits()
+    {
+        var json = "{\"path\":" + System.Text.Json.JsonSerializer.Serialize(Repository.Sample("Net11")) + "}";
+        var (exit, output) = await RunAsync(["call", "launch", "--json", json], string.Empty, []);
+        var processId = AppsFixture.Pid(output);
+
+        try
+        {
+            Assert.Equal(0, exit);
+            Assert.True(Process.TryGetProcessById(processId, out var app) && !app.HasExited, output);
+        }
+        finally
+        {
+            AppsFixture.KillQuietly(processId);
+        }
+    }
 }

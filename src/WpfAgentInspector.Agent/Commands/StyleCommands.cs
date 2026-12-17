@@ -74,7 +74,8 @@ internal static class StyleCommands
 
     private static string Entry(ResourceDictionary dictionary, object key)
     {
-        var value = dictionary[key];
+        if (!ResourceValues.TryCreated(dictionary, key, out var value))
+            return ResourceValues.NotCreated;
 
         return ValueText.Format(value) + (value is null or string ? string.Empty : "  (" + ValueText.TypeName(value.GetType()) + ")");
     }
@@ -102,7 +103,7 @@ internal static class StyleCommands
         ];
     }
 
-    private static object ResourceKey(string key)
+    public static object ResourceKey(string key)
     {
         var name = key.StartsWith("{x:Type ", StringComparison.Ordinal) && TextScan.EndsWith(key, '}') ? key.Substring(8, key.Length - 9).Trim() : null;
 

@@ -91,6 +91,9 @@ and `[modern]` where a write-time lever exists. Then `[cost]`.
 5. **One message** then carries all of these at once:
    - the scan, with the Bash tool's `run_in_background`:
      `D=.claude/skills/mine-sessions/scripts; python -B $D/test_scan.py; python -B $D/scan.py <weeks>`
+   - the WPF lens, also in the background, over every project whose sessions build or test a WPF app
+     (`--project` repeats; no `--project` scans them all):
+     `D=.claude/skills/mine-sessions/scripts; python -B $D/test_wpf_scan.py; python -B -X utf8 $D/wpf_scan.py <weeks> --project <slug>`
    - the research subagents of M7.3;
    - `read_text IMPROVEMENTS.md`, and `search_regex query="[Rr]eopen (with|when|if|once)[^|]{0,200}"
      paths=["IMPROVEMENTS-ARCHIVE.md"] matchesOnly=true` for M8. Each hit carries its line number, and
@@ -134,6 +137,24 @@ every workspace, so built-ins are legal there: `~/.claude/projects/<slug>/<sessi
 `<slug>/<session>/subagents/agent-*.jsonl`, and the same under `$CLAUDE_CONFIG_DIR/projects`. Confirm emitted-code
 classes, rank interventions by the call before them, confirm `[correctness]` candidates on the fixture, and run
 the quality pass (M5.5).
+
+**M5.6 - The WPF lens.** `wpf_scan.py` answers the question this product exists for: how agents saw, drove and
+restarted WPF apps without WpfAgentInspector, and where the user had to step in. Read its four sections:
+
+- **A** every call to a UI server (`wpf-agent-inspector`, `cua-driver`, `ctrader-uia`, computer-use) with its error
+  count and the two most common error texts. A recurring error in *another* UI tool is a trap WpfAgentInspector must
+  not have: check that the same request against WpfAgentInspector answers with a remedy, and if not, that is a row.
+- **B** hand-rolled shell work per family - screen capture, UI-automation scripts, synthetic input, window polling,
+  app launch, app kill - each with the tool that replaces it. A family with calls is a row against `GuardPolicy`
+  (not denied?), the skill (not taught?) or the tool (missing a parameter the script needed).
+- **C** the user's own prompts about the UI, harness text excluded. Each one is an intervention: name the tool call
+  that would have made it unnecessary (a `screenshot savePath=` for "attach the screenshots", an `audit_ui` for
+  "that colour is not in our theme"), or the missing tool if none would have.
+- **D** the summary line `hand-rolled= wpf-agent-inspector= other-ui-tools= interventions=` - the trend to beat.
+
+Then reproduce the top three findings against a real app: build it, `launch` it with the freshly built server
+(`dotnet src/WpfAgentInspector.Server/bin/Debug/net11.0/wpf-agent-inspector.dll call <tool> --json '{...}'`),
+and turn every surprise into a failing E2E test before it becomes a row.
 
 ## M6 - Fuse, then invent
 

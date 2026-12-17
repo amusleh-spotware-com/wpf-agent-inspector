@@ -34,33 +34,36 @@ public static class AppTools
         CancellationToken cancellationToken = default) =>
         ToolBoundary.RunAsync(() => LaunchAsync(gateway.Sessions, new LaunchRequest(path, args ?? [], workingDirectory, TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 5, 300))), cancellationToken));
 
-    [McpServerTool(Name = "detach"), Description("Disconnect from an app. stopAgent=true also stops its agent (other connected agents lose it too); kill=true ends the process - use it to close an app you launched.")]
+    [McpServerTool(Name = "detach"), Description("Disconnect from an app. stopAgent=true also stops its agent (other connected agents lose it too); close=true asks the app to close its main window (it may save state or prompt), kill=true ends the process - close or kill an app before rebuilding it, or the build cannot overwrite its exe.")]
     public static Task<string> Detach(
         AgentGateway gateway,
         [Description(Text.App)] string? app = null,
         [Description("Stop the in-app agent as well.")] bool stopAgent = false,
         [Description("Kill the app process.")] bool kill = false,
+        [Description("Close the app's main window and wait up to 10 s for it to exit; with kill=true, kill it if it does not.")] bool close = false,
         CancellationToken cancellationToken = default) =>
         ToolBoundary.RunAsync(async () =>
-        {
-            var session = await gateway.Sessions.ResolveAsync(app, cancellationToken).ConfigureAwait(false);
+    {
+        var session = await gateway.Sessions.ResolveAsync(app, cancellationToken).ConfigureAwait(false);
 
-            return await gateway.Sessions.DetachAsync(session, stopAgent, kill, cancellationToken).ConfigureAwait(false);
-        });
+        return await gateway.Sessions.DetachAsync(session, new DetachRequest(stopAgent, kill, close), cancellationToken).ConfigureAwait(false);
+    });
 
     private static async Task<string> LaunchAsync(SessionRegistry sessions, LaunchRequest request, CancellationToken cancellationToken)
     {
-        var (processId, mode) = await Launcher.StartAsync(request, sessions.Files, cancellationToken).ConfigureAwait(false);
+        var launched = await Launcher.StartAsync(request, sessions.Files, cancellationToken).ConfigureAwait(false);
 
-        await Launcher.WaitForAgentAsync(processId, mode.StartsWith("startup", StringComparison.Ordinal), request.Timeout, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await ConnectAsync(sessions, launched, request.Timeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (await launched.HasExitedAsync().ConfigureAwait(false))
+                throw ServerErrors.AppExited(launched.Process.Id, launched.Process.ExitCode, launched.Output.Tail());
 
-        var session = await sessions.AttachAsync(processId, cancellationToken).ConfigureAwait(false);
-
-        await ReadyAsync(session, request.Timeout, cancellationToken).ConfigureAwait(false);
-
-        var summary = await session.Client.SendAsync("app_info", [], TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false);
-
-        return "launched " + session.Label + " (" + mode + ")\n" + summary.Text;
+            throw;
+        }
     }
 
     private static string Listing(SessionRegistry sessions)
@@ -87,5 +90,20 @@ public static class AppTools
 
             await Task.Delay(ReadyPoll, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private static async Task<string> ConnectAsync(SessionRegistry sessions, LaunchedApp launched, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        var processId = launched.Process.Id;
+
+        await Launcher.WaitForAgentAsync(processId, launched.Mode.StartsWith("startup", StringComparison.Ordinal), timeout, cancellationToken).ConfigureAwait(false);
+
+        var session = await sessions.AttachAsync(processId, cancellationToken).ConfigureAwait(false);
+
+        await ReadyAsync(session, timeout, cancellationToken).ConfigureAwait(false);
+
+        var summary = await session.Client.SendAsync("app_info", [], TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false);
+
+        return "launched " + session.Label + " (" + launched.Mode + ")\n" + summary.Text;
     }
 }

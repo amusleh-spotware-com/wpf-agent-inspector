@@ -30,6 +30,9 @@ internal static class ServerErrors
 
     public static ServerException Launch(string message, string remedy) => new("LaunchFailed", message, remedy);
 
+    public static ServerException AppExited(int processId, int exitCode, string output) =>
+        new("AppExited", string.Create(CultureInfo.InvariantCulture, $"pid {processId} exited with exit code {exitCode} during startup") + (output.Length is 0 ? " and wrote nothing to stdout or stderr" : "; its last output:\n" + output), "fix the app's own startup failure - its output above, or its log file - then launch again");
+
     private static string Listed(IEnumerable<string> values) =>
         string.Join("; ", values) is { Length: > 0 } text ? text : "none";
 }

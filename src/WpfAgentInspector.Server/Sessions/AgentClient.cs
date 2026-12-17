@@ -51,15 +51,18 @@ internal sealed class AgentClient : IAsyncDisposable
 
         var id = (uint)Interlocked.Increment(ref nextId);
         var completion = new TaskCompletionSource<AgentReply>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var frame = new AgentRequest(id, command, arguments).Encode(new WireWriter(RequestCapacity));
 
         pending[id] = completion;
 
         try
         {
-            await WriteAsync(frame, cancellationToken).ConfigureAwait(false);
+            await WriteAsync(new AgentRequest(id, command, arguments).Encode(new WireWriter(RequestCapacity)), cancellationToken).ConfigureAwait(false);
 
             return await completion.Task.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            throw new TimeoutException(string.Create(CultureInfo.InvariantCulture, $"the agent did not answer '{command}' within {timeout.TotalSeconds:0} s"));
         }
         finally
         {

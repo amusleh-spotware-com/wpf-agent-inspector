@@ -41,19 +41,17 @@ public sealed class SessionRegistry : IAsyncDisposable
         }
     }
 
-    internal async Task<string> DetachAsync(AppSession session, bool stopAgent, bool kill, CancellationToken cancellationToken)
+    internal async Task<string> DetachAsync(AppSession session, DetachRequest request, CancellationToken cancellationToken)
     {
-        var stopped = stopAgent ? await StopAgentAsync(session, cancellationToken).ConfigureAwait(false) : null;
+        var stopped = request.StopAgent ? await StopAgentAsync(session, cancellationToken).ConfigureAwait(false) : null;
 
         sessions.TryRemove(session.ProcessId, out _);
         await session.Client.DisposeAsync().ConfigureAwait(false);
 
-        if (kill && Process.TryGetProcessById(session.ProcessId, out var process))
+        if ((request.Kill || request.Close) && Process.TryGetProcessById(session.ProcessId, out var process))
         {
             using (process)
-                process.Kill(entireProcessTree: true);
-
-            return "detached and killed " + session.Label;
+                return await AppEnding.EndAsync(process, session.Label, request, cancellationToken).ConfigureAwait(false);
         }
 
         return "detached from " + session.Label + (stopped is null ? " - the agent keeps serving other clients" : " - " + stopped);

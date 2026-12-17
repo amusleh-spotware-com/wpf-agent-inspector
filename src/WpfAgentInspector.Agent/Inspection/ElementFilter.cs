@@ -5,7 +5,7 @@ namespace WpfAgentInspector.Agent.Inspection;
 
 internal sealed record SearchHits(List<string> Lines, int Count);
 
-internal sealed record ElementFilter(string? Type, bool ExactType, string? Name, string? AutomationId, string? Text, string? Property, string? Value, bool VisibleOnly, TreeKind Kind)
+internal sealed record ElementFilter(string? Type, bool ExactType, string? Name, string? AutomationId, string? Text, string? Property, string? Value, bool VisibleOnly, TreeKind Kind, string? Query)
 {
     public static ElementFilter From(CommandArguments arguments)
     {
@@ -18,10 +18,11 @@ internal sealed record ElementFilter(string? Type, bool ExactType, string? Name,
             arguments.Text("property"),
             arguments.Text("value"),
             arguments.Flag("visibleOnly"),
-            TreeChildren.Parse(arguments.Text("tree")));
+            TreeChildren.Parse(arguments.Text("tree")),
+            arguments.Text("query"));
 
-        return filter is { Type: null, Name: null, AutomationId: null, Text: null, Property: null }
-            ? throw AgentErrors.Failed("find_elements needs at least one of type=, name=, automationId=, text= or property=", "pass a filter, or call get_tree to see everything")
+        return filter is { Type: null, Name: null, AutomationId: null, Text: null, Property: null, Query: null }
+            ? throw AgentErrors.Failed("find_elements needs at least one of query=, type=, name=, automationId=, text= or property=", "pass query= to match any of name, automation id, text or type, or call get_tree to see everything")
             : filter;
     }
 
@@ -53,7 +54,11 @@ internal sealed record ElementFilter(string? Type, bool ExactType, string? Name,
         && Like(Describe.AutomationIdOf(node), AutomationId)
         && Contains(Texts.Of(node), Text)
         && (!VisibleOnly || node is UIElement { IsVisible: true })
+        && QueryOk(node)
         && PropertyOk(node);
+
+    private bool QueryOk(object node) =>
+        Query is null || new[] { Describe.NameOf(node), Describe.AutomationIdOf(node), Texts.Of(node), node.GetType().Name }.Any(label => Contains(label, Query));
 
     private bool TypeOk(Type type)
     {

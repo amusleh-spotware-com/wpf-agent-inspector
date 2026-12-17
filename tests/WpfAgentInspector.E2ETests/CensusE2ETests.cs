@@ -14,6 +14,7 @@ public sealed class CensusE2ETests(AppsFixture apps)
         "get_resources", "get_styles", "list_methods", "invoke_method",
         "trace_events", "trace_log", "screenshot", "highlight", "get_layout", "get_xaml",
         "interact", "send_input", "set_focus", "wait_for",
+        "audit_ui", "get_datacontext", "set_resource",
     ];
 
     private static readonly HashSet<string> Required =
@@ -21,6 +22,7 @@ public sealed class CensusE2ETests(AppsFixture apps)
         with(StringComparer.Ordinal),
         "launch.path", "get_property.name", "set_property.name", "invoke_method.method",
         "highlight.element", "interact.element", "set_focus.element", "wait_for.element",
+        "set_resource.key", "set_resource.value",
     ];
 
     [Fact]
@@ -75,7 +77,7 @@ public sealed class CensusE2ETests(AppsFixture apps)
 
         foreach (var tool in elementTools)
         {
-            var answer = await apps.Net11Async(tool, Args.Of(("element", "#NoSuchElementAnywhere"), ("name", "Text"), ("method", "Reset"), ("x", 1), ("y", 1)));
+            var answer = await apps.Net11Async(tool, Args.Of(("element", "#NoSuchElementAnywhere"), ("name", "Text"), ("method", "Reset"), ("x", 1), ("y", 1), ("key", "AccentBrush"), ("value", "#FF0078D4")));
 
             Assert.True(answer.StartsWith("ERROR ", StringComparison.Ordinal) && answer.Contains("remedy:", StringComparison.Ordinal), tool + ": " + answer);
         }

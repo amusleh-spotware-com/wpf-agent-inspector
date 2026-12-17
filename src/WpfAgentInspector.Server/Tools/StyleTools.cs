@@ -22,4 +22,14 @@ public static class StyleTools
         [Description(Text.Element)] string? element = null,
         CancellationToken cancellationToken = default) =>
         gateway.TextAsync(app, "get_styles", new ToolArguments().Add("element", element), cancellationToken);
+
+    [McpServerTool(Name = "set_resource"), Description("Replace a resource live - a theme brush, colour, font size, style - in the dictionary that defines it, found from element= up through its ancestors to the Application. Everything that uses the key through DynamicResource updates at once, so a theme change or a colour fix is checked without rebuilding. value is converted to the resource's type (#FF0078D4, 14, 4,2) or given as XAML (<SolidColorBrush Color=\"Red\"/>).")]
+    public static Task<string> SetResource(
+        AgentGateway gateway,
+        [Description("Resource key; {x:Type Button} addresses an implicit style.")] string key,
+        [Description("New value, converted to the resource's type, or a XAML element.")] string value,
+        [Description(Text.App)] string? app = null,
+        [Description("Start the dictionary search at this element; default the Application.")] string? element = null,
+        CancellationToken cancellationToken = default) =>
+        gateway.TextAsync(app, "set_resource", new ToolArguments().Add("key", key).Add("value", value).Add("element", element), cancellationToken);
 }

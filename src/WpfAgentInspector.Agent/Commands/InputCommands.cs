@@ -25,11 +25,14 @@ internal static class InputCommands
         var target = await ElementSelector.ResolveAsync(arguments.Required("element"), cancellationToken).ConfigureAwait(false);
         var action = (arguments.Text("action") ?? "click").ToLowerInvariant();
         var value = arguments.Text("value");
+        var before = await TreeSnapshot.BeforeAsync(arguments.Flag("diff"), target, cancellationToken).ConfigureAwait(false);
         var done = await Ui.OnAsync(target, () => Patterns.Apply(target, action, value), cancellationToken).ConfigureAwait(false);
 
         await Ui.SettleAsync(DispatcherOf(target), cancellationToken).ConfigureAwait(false);
 
-        return CommandResult.Of(done + "\nnow: " + await Ui.OnAsync(target, () => Describe.Node(target) + Patterns.State(target), cancellationToken).ConfigureAwait(false));
+        var state = await Ui.OnAsync(target, () => Describe.Node(target) + Patterns.State(target), cancellationToken).ConfigureAwait(false);
+
+        return CommandResult.Of(done + "\nnow: " + state + await TreeSnapshot.ChangesAsync(target, before, cancellationToken).ConfigureAwait(false));
     }
 
     private static async Task<CommandResult> SendAsync(CommandArguments arguments, CancellationToken cancellationToken)
@@ -41,16 +44,14 @@ internal static class InputCommands
         if (request is { Text: null, Keys: null, Click: null })
             throw AgentErrors.Failed("send_input needs text=, keys= or click=", "pass what to type, which keys to press, or a mouse click");
 
+        var before = await TreeSnapshot.BeforeAsync(arguments.Flag("diff"), target, cancellationToken).ConfigureAwait(false);
         var steps = await Ui.OnAsync(target, () => os ? SendOs(target, request) : SendWpf(target, request), cancellationToken).ConfigureAwait(false);
 
-        if (os)
-            await Task.Delay(OsInputLatency, cancellationToken).ConfigureAwait(false);
-
-        await Ui.SettleAsync(DispatcherOf(target), cancellationToken).ConfigureAwait(false);
+        await Ui.SettleAfterAsync(DispatcherOf(target), os ? OsInputLatency : TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
 
         var focused = await Ui.OnAsync(target, static () => Keyboard.FocusedElement is { } element ? Describe.Node(element) : "nothing", cancellationToken).ConfigureAwait(false);
 
-        return CommandResult.Of(string.Join("; ", steps) + (os ? " (os)" : " (wpf)") + "\nfocus: " + focused);
+        return CommandResult.Of(string.Join("; ", steps) + (os ? " (os)" : " (wpf)") + "\nfocus: " + focused + await TreeSnapshot.ChangesAsync(target, before, cancellationToken).ConfigureAwait(false));
     }
 
     private static List<string> SendWpf(object target, InputRequest request)
@@ -214,6 +215,20 @@ internal static class Patterns
             provider.Expand();
     }
 
+    private static string CommandNote(object target)
+    {
+        try
+        {
+            return target is System.Windows.Input.ICommandSource { Command: { } command } source
+                ? ": its Command " + command.GetType().Name + " answers CanExecute=" + (command.CanExecute(source.CommandParameter) ? "True" : "False")
+                : string.Empty;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return ": its Command's CanExecute threw " + exception.GetType().Name;
+        }
+    }
+
     private static string Do(object target, string action, Action work)
     {
         try
@@ -221,9 +236,9 @@ internal static class Patterns
             work();
         }
         catch (ElementNotEnabledException)
-        {
-            throw AgentErrors.Failed(Describe.Short(target) + " is disabled", "enable it first - check its IsEnabled binding with get_property name=IsEnabled");
-        }
+            {
+                throw AgentErrors.Failed(Describe.Short(target) + " is disabled" + CommandNote(target), "enable it first - get_datacontext shows each command's CanExecute, get_property name=IsEnabled shows what disables it");
+            }
 
         return action + " " + Describe.Short(target);
     }

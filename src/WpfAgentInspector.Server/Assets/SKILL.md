@@ -49,7 +49,7 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | Question | Tool |
 |---|---|
 | what is on screen | `get_tree` (visual; `tree=logical`, `tree=automation`, `parts=true` for template internals) |
-| where is X | `find_elements type= name= automationId= text= property= value=` |
+| where is X | `find_elements query=<word>` first (name, automation id, text or type), then `type= name= automationId= text= property= value=` |
 | what is at this point | `element_at x= y=` or `mouse=true` |
 | what has focus | `get_focus` |
 | app summary, windows, UI threads | `app_info` |
@@ -60,26 +60,33 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | which style, setter or trigger won | `get_styles` (triggers marked ACTIVE) |
 | which resource and where it is defined | `get_resources key=` |
 | why is it cut off / misplaced / invisible | `get_layout` |
+| is the UI done - clipped text, elements past the window, invented colours, unnamed buttons | `audit_ui` (every visible window, or `element=`) - run it before saying UI work is finished |
+| the view model behind an element, its values and each command's CanExecute | `get_datacontext element=` |
+| try a theme or resource change live (brush, colour, size, style) | `set_resource key= value=` - DynamicResource users repaint at once; a XAML `value` is parsed inside the app and can create any type, so pass only markup you wrote |
 | the runtime markup | `get_xaml` (`template=true` for the control template) |
-| what it looks like | `screenshot element=` (or `path=` to save the PNG instead of returning it) |
+| what it looks like | `screenshot element=` (or `path=` to save the PNG for a ticket or a PR instead of returning it) |
 | point it out to a human | `highlight element=` |
 | click, toggle, select, expand, set a value | `interact element= action=` - UI Automation, no mouse, no focus stealing |
 | type text, press keys, Ctrl+S | `send_input text= keys=` (`mode=os` for real Windows input and `click=`) |
 | focus an element | `set_focus element=` |
 | wait for the UI to change | `wait_for element= property= equals=` or `gone=true` - never sleep |
 | which routed events fired and who handled them | `trace_events action=start`, act, `trace_events action=read` |
-| binding/resource warnings and Trace output | `trace_log` (`unique=true`) |
+| binding/resource warnings, Trace output and exceptions | `trace_log` (`unique=true`; `filter=Exception` for unhandled and dispatcher exceptions, with their first frame) |
+| close the app before rebuilding it | `detach close=true` (graceful), `kill=true` (forced) - a running app locks its exe |
 | call a view-model method or command | `list_methods path=DataContext`, `invoke_method path=DataContext method=Save` |
 
 ## Working rules
 
 1. **Facts before pixels.** `get_tree`, `find_elements` and `get_properties` cost a fraction of a
    screenshot and cannot be misread. Use `screenshot` to judge visual design, not to read text.
-2. **Act, then verify the state.** `interact` and `send_input` answer the element's new state; follow
-   up with `get_property` or `wait_for` instead of assuming the click worked.
-3. **Fix the cause, then re-check live.** `set_property` proves a fix in seconds; then change the
+2. **Act, then verify the state.** `interact` and `send_input` answer the element's new state, and
+   `diff=true` adds every element the action added or removed; follow up with `get_property` or
+   `wait_for` instead of assuming the click worked. A disabled button names the command that disabled it.
+3. **Audit before you call it done.** `audit_ui` catches what a screenshot hides: a translated label that
+   no longer fits, a colour that is in no theme dictionary, a button a screen reader cannot name.
+4. **Fix the cause, then re-check live.** `set_property` proves a fix in seconds; then change the
    XAML or code, rebuild, `launch` again and confirm.
-4. **Errors carry a `remedy:` line** - follow it. `ElementNotFound` means re-query with
-   `find_elements`; `AmbiguousElement` means pick one listed id; `UiThreadBusy` means the app's UI
+5. **Errors carry a `remedy:` line** - follow it. `ElementNotFound` lists the closest elements - use one
+   of their ids or re-query with `find_elements query=`; `AppExited` carries the app's own last output; `AmbiguousElement` means pick one listed id; `UiThreadBusy` means the app's UI
    thread is blocked (a modal dialog, long work).
-5. A last line `UPDATE wpf-agent-inspector X -> Y is available` is for the user: tell them, do not run the update.
+6. A last line `UPDATE wpf-agent-inspector X -> Y is available` is for the user: tell them, do not run the update.

@@ -18,6 +18,8 @@ internal static class TextScan
 
     public static bool EndsWith(string text, char last) => text.Length > 0 && text[text.Length - 1] == last;
 
+    public static bool StartsWith(string text, char first) => text.Length > 0 && text[0] == first;
+
     public static bool TryParseInteger(string text, int start, int length, out int value) =>
 #if NET
         int.TryParse(text.AsSpan(start, length), NumberStyles.None, CultureInfo.InvariantCulture, out value);

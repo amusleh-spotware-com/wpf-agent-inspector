@@ -19,6 +19,8 @@ internal static class McpHost
 
     public static async Task RunAsync(CancellationToken cancellationToken)
     {
+        Native.StdHandles.StopInheritance();
+
         var builder = Host.CreateApplicationBuilder();
         var sessions = new SessionRegistry(AgentFiles.Default());
 

@@ -23,10 +23,11 @@ public static class TreeTools
         CancellationToken cancellationToken = default) =>
         gateway.TextAsync(app, "get_tree", new ToolArguments().Add("element", element).Add("tree", tree).Add("depth", depth).Add("max", max).Add("parts", parts).Add("hidden", hidden), cancellationToken);
 
-    [McpServerTool(Name = "find_elements", ReadOnly = true), Description("Search the live tree: type (base types match unless exact=true), name (x:Name, * wildcards), automationId, text (contains, case-insensitive), or a property=value predicate such as property=IsEnabled value=False. Answers each match with its eN id and parent. Use instead of walking get_tree by hand.")]
+    [McpServerTool(Name = "find_elements", ReadOnly = true), Description("Search the live tree: query (one word matched against name, automation id, displayed text and type - start here), type (base types match unless exact=true), name (x:Name, * wildcards), automationId, text (contains, case-insensitive), or a property=value predicate such as property=IsEnabled value=False. Answers each match with its eN id and parent. Use instead of walking get_tree by hand.")]
     public static Task<string> FindElements(
         AgentGateway gateway,
         [Description(Text.App)] string? app = null,
+        [Description("Contained, case-insensitive, in the element's name, automation id, displayed text or type name.")] string? query = null,
         [Description("Type name, e.g. Button or TextBox.")] string? type = null,
         [Description("Match the type exactly instead of including derived types.")] bool exact = false,
         [Description("x:Name, with * wildcards.")] string? name = null,
@@ -39,7 +40,7 @@ public static class TreeTools
         [Description("visual (default) or logical.")] string? tree = null,
         [Description("Maximum matches, default 50.")] int? max = null,
         CancellationToken cancellationToken = default) =>
-        gateway.TextAsync(app, "find_elements", new ToolArguments().Add("type", type).Add("exact", exact).Add("name", name).Add("automationId", automationId).Add("text", text).Add("property", property).Add("value", value).Add("visibleOnly", visibleOnly).Add("root", root).Add("tree", tree).Add("max", max), cancellationToken);
+        gateway.TextAsync(app, "find_elements", new ToolArguments().Add("query", query).Add("type", type).Add("exact", exact).Add("name", name).Add("automationId", automationId).Add("text", text).Add("property", property).Add("value", value).Add("visibleOnly", visibleOnly).Add("root", root).Add("tree", tree).Add("max", max), cancellationToken);
 
     [McpServerTool(Name = "element_at", ReadOnly = true), Description("The element under a point and its ancestor chain: x,y in screen pixels, or in DIPs relative to element=, or mouse=true for the element under the cursor right now.")]
     public static Task<string> ElementAt(

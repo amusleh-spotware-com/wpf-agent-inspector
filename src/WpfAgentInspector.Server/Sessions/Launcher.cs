@@ -10,24 +10,17 @@ internal static class Launcher
     private const string StartupHooks = "DOTNET_STARTUP_HOOKS";
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(100);
 
-    public static async Task<(int ProcessId, string Mode)> StartAsync(LaunchRequest request, AgentFiles files, CancellationToken cancellationToken)
+    public static async Task<LaunchedApp> StartAsync(LaunchRequest request, AgentFiles files, CancellationToken cancellationToken)
     {
-        var path = System.IO.Path.GetFullPath(request.Path);
-
-        if (!File.Exists(path))
-            throw ServerErrors.Launch(path + " does not exist", "pass the built .exe (or framework-dependent .dll) of the WPF app");
-
+        var path = ExistingPath(request.Path);
         var version = await CoreVersionAsync(path, cancellationToken).ConfigureAwait(false);
-        var start = StartInfo(path, request);
-
-        if (version is not null)
-            start.Environment[StartupHooks] = Hooks(start.Environment.TryGetValue(StartupHooks, out var existing) ? existing : null, await files.AgentAsync(AgentFiles.FrameworkForCore(version), cancellationToken).ConfigureAwait(false));
-
+        var start = await StartInfoAsync(path, request, version, files, cancellationToken).ConfigureAwait(false);
         var process = Process.Start(start) ?? throw ServerErrors.Launch("the process did not start", "check the path and that the app runs on its own");
+        var output = new LaunchOutput();
 
-        Drain(process);
+        Drain(process, output);
 
-        return (process.Id, version is null ? "inject after first window" : "startup hook (.NET " + version + ")");
+        return new(process, version is null ? "inject after first window" : "startup hook (.NET " + version + ")", output);
     }
 
     public static async Task WaitForAgentAsync(int processId, bool hooked, TimeSpan timeout, CancellationToken cancellationToken)
@@ -67,10 +60,10 @@ internal static class Launcher
         return start;
     }
 
-    private static void Drain(Process process)
+    private static void Drain(Process process, LaunchOutput output)
     {
-        process.OutputDataReceived += static (_, _) => { };
-        process.ErrorDataReceived += static (_, _) => { };
+        process.OutputDataReceived += (_, line) => output.Add(line.Data);
+        process.ErrorDataReceived += (_, line) => output.Add(line.Data);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         process.StandardInput.Close();
@@ -107,5 +100,25 @@ internal static class Launcher
         }
 
         return null;
+    }
+
+    private static async Task<ProcessStartInfo> StartInfoAsync(string path, LaunchRequest request, string? version, AgentFiles files, CancellationToken cancellationToken)
+    {
+        var start = StartInfo(path, request);
+
+        if (version is not null)
+            start.Environment[StartupHooks] = Hooks(start.Environment.TryGetValue(StartupHooks, out var existing) ? existing : null, await files.AgentAsync(AgentFiles.FrameworkForCore(version), cancellationToken).ConfigureAwait(false));
+
+        return start;
+    }
+
+    private static string ExistingPath(string requested)
+    {
+        if (string.IsNullOrWhiteSpace(requested))
+            throw ServerErrors.Launch("path is empty", "pass path=<the built .exe or framework-dependent .dll of the WPF app>");
+
+        var path = System.IO.Path.GetFullPath(requested);
+
+        return File.Exists(path) ? path : throw ServerErrors.Launch(path + " does not exist", "pass the built .exe (or framework-dependent .dll) of the WPF app");
     }
 }

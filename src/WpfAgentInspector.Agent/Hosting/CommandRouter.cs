@@ -25,6 +25,9 @@ internal sealed class CommandRouter
         InputCommands.Register(router);
         WaitCommands.Register(router);
         LogCommands.Register(router);
+        AuditCommands.Register(router);
+        DataContextCommands.Register(router);
+        ResourceCommands.Register(router);
 
         return router;
     }

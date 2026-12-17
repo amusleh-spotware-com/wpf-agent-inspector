@@ -172,4 +172,22 @@ public sealed class AttachE2ETests(AppsFixture apps)
             AppsFixture.KillQuietly(processId);
         }
     }
+
+    [Fact]
+    public async Task Launch_AnAppThatExitsDuringStartup_ReportsItsExitCodeAndLastOutput()
+    {
+        var answer = await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11")), ("args", new[] { "--fail-startup" })));
+
+        Assert.StartsWith("ERROR AppExited:", answer, StringComparison.Ordinal);
+        Assert.Contains("exit code 3", answer, StringComparison.Ordinal);
+        Assert.Contains("simulated startup failure", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Launch_WithAnEmptyPath_IsRefusedWithARemedy()
+    {
+        var answer = await apps.CallAsync("launch", Args.Of(("path", string.Empty)));
+
+        Assert.StartsWith("ERROR LaunchFailed: path is empty", answer, StringComparison.Ordinal);
+    }
 }

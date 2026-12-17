@@ -51,8 +51,13 @@ internal static class ElementSelector
 {
     private const int CandidateLimit = 6;
 
-    public static async Task<object> ResolveAsync(string selector, CancellationToken cancellationToken) =>
-        await TryResolveAsync(selector, cancellationToken).ConfigureAwait(false) ?? throw AgentErrors.ElementNotFound(selector);
+    public static async Task<object> ResolveAsync(string selector, CancellationToken cancellationToken)
+    {
+        if (await TryResolveAsync(selector, cancellationToken).ConfigureAwait(false) is { } found)
+            return found;
+
+        throw AgentErrors.ElementNotFound(selector, await SelectorHints.NearestAsync(selector, cancellationToken).ConfigureAwait(false));
+    }
 
     public static async Task<object?> TryResolveAsync(string selector, CancellationToken cancellationToken)
     {

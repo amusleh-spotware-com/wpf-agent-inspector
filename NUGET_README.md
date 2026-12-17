@@ -1,6 +1,6 @@
 # WpfAgentInspector
 
-**Live eyes and hands inside a running WPF app - 27 tools over MCP.** Your coding agent sees what the
+**Live eyes and hands inside a running WPF app - 30 tools over MCP.** Your coding agent sees what the
 user sees, from the objects WPF renders, not from pixels.
 
 WpfAgentInspector attaches to any running WPF app - .NET Framework 4.6.2+ or .NET 8+, x64 or x86 - without
@@ -30,7 +30,8 @@ workspaces and points the agent at the WpfAgentInspector call instead; `--skill`
 | Properties & bindings | `get_properties` · `get_property` · `set_property` · `binding_errors` |
 | Styles & resources | `get_styles` · `get_resources` |
 | Code | `list_methods` · `invoke_method` |
-| Visuals | `screenshot` · `highlight` · `get_layout` · `get_xaml` |
+| Visuals | `screenshot` · `highlight` · `get_layout` · `get_xaml` · `audit_ui` |
+| View model and theme | `get_datacontext` · `set_resource` |
 | Input | `interact` · `send_input` · `set_focus` · `wait_for` |
 | Diagnostics | `trace_events` · `trace_log` |
 
