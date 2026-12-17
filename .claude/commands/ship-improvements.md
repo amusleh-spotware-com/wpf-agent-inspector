@@ -71,8 +71,8 @@ investigation, not a row you leave open.
 
 1. Invoke, via the Skill tool, in this order: `terse-sharp`, `csharp-standards`,
    `csharp-feature-implementation`, `csharp-bug-fixing`, `code-review-gate`.
-2. `workspace_status`. If this repo is not loaded, `load_workspace` on `TerseSharp.slnx`. From here
-   on **pass `workspace: "TerseSharp"` on every terse-sharp call**.
+2. `workspace_status`. If this repo is not loaded, `load_workspace` on `WpfLens.slnx`. From here
+   on **pass `workspace: "WpfLens"` on every terse-sharp call**.
 3. `changed_files`. Record every path already dirty **before** this run — another session's, never
    staged.
 4. `Bash: git fetch origin && git rev-parse --abbrev-ref HEAD && git pull --ff-only`. If not on
@@ -195,10 +195,10 @@ Per plan, in order:
    test asserts (a new `CA1822` in the fixture widened `gate` past its budget once).
 4. `analyze` the touched files at `severity=info`. Fix what this row introduced. Ignore the
    repo-wide `.terse.json` policy rows it did not author.
-5. **DOCS, same row, all four**: `src/TerseSharp.Server/Assets/SKILL.md`, `README.md`, `NUGET_README.md`
+5. **DOCS, same row, all four**: `src/WpfLens.Server/Assets/SKILL.md`, `README.md`, `NUGET_README.md`
    here, and the `CHANGELOG.md` bullet under `## [Unreleased]`, naming the covering tests verbatim, in
    step 6's call - never in a call of its own. Size a SKILL.md
-   change in ONE call: `read_text path=src/TerseSharp.Server/Assets/SKILL.md tokens=true lines="1"` ends
+   change in ONE call: `read_text path=src/WpfLens.Server/Assets/SKILL.md tokens=true lines="1"` ends
    `budget=N used=N left=N` (or `over=N`), the exact number `TheShippedSkill_StaysWithinItsTokenBudget`
    asserts. Never run the test to learn it. A renamed test
    breaks `ChangelogReferenceTests` against the *previous* release's section too — follow the rename
@@ -254,7 +254,7 @@ Ledger task is `completed`; every shipped row has a test observed failing first 
    is not a red CI leg.
 3. **The one legal shell-out**, stated at the call, only if you suspect the in-server result and CI
    genuinely disagree — and then report the disagreement as a finding:
-   `dotnet format analyzers TerseSharp.slnx --verify-no-changes --severity info` and the `style` twin.
+   `dotnet format analyzers WpfLens.slnx --verify-no-changes --severity info` and the `style` twin.
 
 ## P5 — Tool-usage review (this run's own calls)
 

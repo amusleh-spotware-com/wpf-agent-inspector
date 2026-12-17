@@ -11,14 +11,11 @@ internal static class RuntimeFacts
 
     public static string Wpf { get; } = typeof(Window).Assembly.GetName().Version?.ToString() ?? "?";
 
-    private static string Describe()
-    {
 #if NET
-        return System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
+    private static string Describe() => System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
 #else
-        return ".NET Framework 4.x (CLR " + Environment.Version.ToString() + ")";
+    private static string Describe() => ".NET Framework 4.x (CLR " + Environment.Version.ToString() + ")";
 #endif
-    }
 
     private static string CurrentName()
     {

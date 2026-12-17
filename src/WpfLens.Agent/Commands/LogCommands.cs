@@ -21,7 +21,7 @@ internal static class LogCommands
         var since = arguments.Integer("since", 0, 0, int.MaxValue);
         var limit = arguments.Integer("max", 200, 1, 2000);
         var entries = TraceLog.Snapshot().Where(entry => entry.Sequence > since && (filter is null || TextScan.ContainsIgnoreCase(entry.Text, filter))).ToArray();
-        var lines = arguments.Flag("unique") ? Unique(entries) : entries.Select(Render).ToList();
+        var lines = arguments.Flag("unique") ? Unique(entries) : [.. entries.Select(Render)];
         var shown = lines.Skip(Math.Max(0, lines.Count - limit)).ToList();
         var header = shown.Count < lines.Count
             ? shown.Count.ToString(CultureInfo.InvariantCulture) + "/" + lines.Count.ToString(CultureInfo.InvariantCulture) + " trace lines truncated to the newest - narrow with filter= or since="

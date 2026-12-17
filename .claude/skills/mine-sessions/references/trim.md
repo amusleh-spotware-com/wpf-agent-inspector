@@ -30,7 +30,7 @@ the four "obvious" trims are worth nothing at all.
 
 ## M3.1 — Run the tokenizer experiment first, every time
 
-`pip install tiktoken`, then measure the **real** widest response of each `mcp__terse-sharp__*` tool
+`pip install tiktoken`, then measure the **real** widest response of each `mcp__wpf-lens__*` tool
 in the corpus — take them from section A's largest-payload list, or from a live call. Never reason
 about tokens from character counts.
 
@@ -103,7 +103,7 @@ tokens/record against ~10 for absolute→relative, so do the safe one first.
 
 ## M3.4 — Audit the surface itself, which is paid whether a tool is called or not
 
-1. `search_regex` over `src/TerseSharp.Server/Tools/` for `\[Description\(` with a high `maxResults`;
+1. `search_regex` over `src/WpfLens.Server/Tools/` for `\[Description\(` with a high `maxResults`;
    sum the returned line lengths. That is the floor of what the advertised surface costs on
    **every request**. Multiply by the assistant-turn count from section A to price it.
 2. **Cross it with `distinct tools per session` from section A.** That number is the case for
@@ -121,7 +121,7 @@ tokens/record against ~10 for absolute→relative, so do the safe one first.
    points the other way: embedded tool-use examples took complex parameter handling from **72% to
    90%**. Cut redundancy, not information; a worked example that prevents one malformed call has paid
    for itself several times over.
-4. `read_text src/TerseSharp.Server/Assets/SKILL.md headings=true`, then price each section by byte
+4. `read_text src/WpfLens.Server/Assets/SKILL.md headings=true`, then price each section by byte
    size. The skill is loaded whole into an agent's context.
 5. **Never propose deleting a `Replaces Bash …` prefix.** `ToolCensusE2ETests` enrols the guard from
    it, so cutting it silently un-enrols the tool. Record that constraint in the row's `Rejected` cell.

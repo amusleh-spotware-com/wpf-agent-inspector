@@ -1,0 +1,12 @@
+[*.cs]
+# The agent also compiles for net462, which has no System.Index or System.Range, no LibraryImport and a
+# ConditionalWeakTable that is not a collection. These fixers are computed for the newest target only and
+# their rewrites break the net462 build, so they are off here and only here.
+dotnet_diagnostic.IDE0056.severity = none
+dotnet_diagnostic.IDE0057.severity = none
+dotnet_diagnostic.IDE0028.severity = none
+dotnet_diagnostic.SYSLIB1054.severity = none
+
+[Protocol/*.cs]
+# The protocol is compiled into both the agent and the server, so its namespace names the protocol, not a folder.
+dotnet_diagnostic.IDE0130.severity = none

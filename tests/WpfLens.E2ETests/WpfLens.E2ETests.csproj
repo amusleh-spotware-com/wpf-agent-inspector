@@ -16,6 +16,7 @@
     <ProjectReference Include="../../samples/WpfLens.Sample.Net11/WpfLens.Sample.Net11.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../samples/WpfLens.Sample.Net10/WpfLens.Sample.Net10.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../samples/WpfLens.Sample.Net48/WpfLens.Sample.Net48.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="../../samples/WpfLens.Sample.Net48X86/WpfLens.Sample.Net48X86.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 
 </Project>

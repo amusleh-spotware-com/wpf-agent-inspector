@@ -7,7 +7,7 @@ internal delegate Task<CommandResult> CommandHandler(CommandArguments arguments,
 
 internal sealed class CommandRouter
 {
-    private readonly Dictionary<string, CommandHandler> handlers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CommandHandler> handlers = [with(StringComparer.Ordinal)];
 
     public IReadOnlyCollection<string> Names => handlers.Keys;
 

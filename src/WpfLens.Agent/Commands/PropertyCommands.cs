@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Data;
 using WpfLens.Agent.Diagnostics;
 using WpfLens.Agent.Hosting;
@@ -74,7 +73,7 @@ internal static class PropertyCommands
 
     private static IEnumerable<string> Delve(object? value)
     {
-        if (value is null or string || value.GetType().IsPrimitive || value is Enum or decimal || Values_IsElement(value))
+        if (value is null or string || value.GetType().IsPrimitive || value is Enum or decimal || IsElement(value))
             yield break;
 
         var rows = PropertyRows.Collect(value).Where(static row => row.Source is "CLR" || !row.IsDefault).Take(DelveLimit).ToList();
@@ -88,7 +87,7 @@ internal static class PropertyCommands
             yield return "  " + row.Name + " = " + row.Value;
     }
 
-    private static bool Values_IsElement(object value) => value is System.Windows.Media.Visual or FrameworkContentElement;
+    private static bool IsElement(object value) => value is System.Windows.Media.Visual or FrameworkContentElement;
 
     private static async Task<CommandResult> SetAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {

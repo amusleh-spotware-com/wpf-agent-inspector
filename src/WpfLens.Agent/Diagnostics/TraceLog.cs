@@ -22,6 +22,7 @@ internal static class TraceLog
     public static void Install()
     {
         StartedUtc = DateTime.UtcNow;
+        PresentationTraceSources.Refresh();
         Hook(PresentationTraceSources.DataBindingSource);
         Hook(PresentationTraceSources.ResourceDictionarySource);
         Hook(PresentationTraceSources.MarkupSource);

@@ -1,0 +1,159 @@
+using System.Diagnostics;
+
+namespace WpfLens.E2ETests;
+
+[Collection(nameof(AppsCollection))]
+public sealed class AttachE2ETests(AppsFixture apps)
+{
+    private async Task<string> WaitUntilAgentStoppedAsync(string app)
+    {
+        var listing = string.Empty;
+
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            listing = await apps.CallAsync("list_apps", Args.Of());
+
+            if (!listing.Split('\n').Any(line => line.StartsWith(app + " ", StringComparison.Ordinal) && line.EndsWith("agent running", StringComparison.Ordinal)))
+                return listing;
+
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+
+        return listing;
+    }
+
+    [Fact]
+    public void Launch_ADotNet11App_LoadsTheAgentThroughTheStartupHook()
+    {
+        Assert.StartsWith("launched ", apps.LaunchAnswer, StringComparison.Ordinal);
+        Assert.Contains("(startup hook (.NET 11.", apps.LaunchAnswer, StringComparison.Ordinal);
+        Assert.Contains("mode=startup-hook", apps.LaunchAnswer, StringComparison.Ordinal);
+        Assert.Contains("MainWindow #Root", apps.LaunchAnswer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Attach_ADotNet10App_InjectsTheNet8Agent()
+    {
+        Assert.Contains("(injected the agent into .NET 10.", apps.AttachNet10Answer, StringComparison.Ordinal);
+        Assert.Contains("runtime=.NET 10.", apps.AttachNet10Answer, StringComparison.Ordinal);
+        Assert.Contains("MainWindow #Root", apps.AttachNet10Answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Attach_ADotNetFrameworkApp_InjectsTheNet462Agent()
+    {
+        Assert.Contains("(injected the agent into .NET Framework", apps.AttachNet48Answer, StringComparison.Ordinal);
+        Assert.Contains("runtime=.NET Framework 4.x", apps.AttachNet48Answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ListApps_ShowsEveryAttachedSample()
+    {
+        var listing = await apps.CallAsync("list_apps", Args.Of());
+
+        foreach (var processId in new[] { apps.Net11, apps.Net10, apps.Net48 })
+            Assert.Matches(processId.ToString(CultureInfo.InvariantCulture) + @" WpfLens\.Sample\.Net\d+ .*  attached", listing);
+    }
+
+    [Fact]
+    public async Task AppSelector_ByProcessName_ResolvesTheApp()
+    {
+        var info = await apps.CallAsync("app_info", Args.Of(("app", "WpfLens.Sample.Net48")));
+
+        Assert.StartsWith("pid=" + apps.Net48.ToString(CultureInfo.InvariantCulture), info, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AppSelector_UnknownApp_IsRefusedListingTheRunningApps()
+    {
+        var answer = await apps.CallAsync("get_tree", Args.Of(("app", "NoSuchApp")));
+
+        Assert.StartsWith("ERROR AppNotFound", answer, StringComparison.Ordinal);
+        Assert.Contains("WpfLens.Sample.Net11", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AppSelector_OmittedWithSeveralAppsAttached_IsRefusedAsAmbiguous()
+    {
+        var answer = await apps.CallAsync("get_tree", Args.Of());
+
+        Assert.StartsWith("ERROR AmbiguousApp", answer, StringComparison.Ordinal);
+        Assert.Contains("remedy:", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SecondUiThread_IsInspectedThroughItsOwnDispatcher()
+    {
+        var waited = await apps.Net11Async("wait_for", Args.Of(("element", "#SecondText"), ("timeoutMs", 20000)));
+        var info = await apps.Net11Async("app_info", Args.Of());
+        var text = await apps.Net11Async("get_property", Args.Of(("element", "#SecondText"), ("name", "Text")));
+
+        Assert.StartsWith("satisfied after ", waited, StringComparison.Ordinal);
+        Assert.Contains("on 2 UI threads", info, StringComparison.Ordinal);
+        Assert.Contains("value: \"On another UI thread\"", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Detach_StopAgent_ThenAttach_StartsTheAgentAgain()
+    {
+        var launched = await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11"))));
+        var app = AppsFixture.Pid(launched).ToString(CultureInfo.InvariantCulture);
+
+        try
+        {
+            var stopped = await apps.CallAsync("detach", Args.Of(("app", app), ("stopAgent", true)));
+            var listed = await WaitUntilAgentStoppedAsync(app);
+            var attached = await apps.CallAsync("attach", Args.Of(("app", app)));
+
+            Assert.Contains("agent stopped listening", stopped, StringComparison.Ordinal);
+            Assert.DoesNotContain(app + " WpfLens.Sample.Net11 \"", listed.Split('\n').Where(line => line.Contains("agent running", StringComparison.Ordinal)), StringComparer.Ordinal);
+            Assert.Contains("(injected the agent into .NET 11.", attached, StringComparison.Ordinal);
+            Assert.Contains("MainWindow #Root", attached, StringComparison.Ordinal);
+        }
+        finally
+        {
+            AppsFixture.KillQuietly(int.Parse(app, CultureInfo.InvariantCulture));
+        }
+    }
+
+    [Fact]
+    public async Task Attach_A32BitFrameworkApp_InjectsTheX86Bootstrap()
+    {
+        using var process = Process.Start(new ProcessStartInfo(Repository.Sample("Net48X86")) { UseShellExecute = false }) ?? throw new InvalidOperationException("the x86 sample did not start");
+
+        try
+        {
+            process.WaitForInputIdle(30_000);
+
+            var app = process.Id.ToString(CultureInfo.InvariantCulture);
+            var attached = await apps.CallAsync("attach", Args.Of(("app", app)));
+            var tree = await apps.CallAsync("get_tree", Args.Of(("app", app), ("element", "#ButtonRow")));
+
+            Assert.Contains("(injected the agent into .NET Framework win-x86)", attached, StringComparison.Ordinal);
+            Assert.Contains("Button #SaveButton \"Save\"", tree, StringComparison.Ordinal);
+        }
+        finally
+        {
+            AppsFixture.KillQuietly(process.Id);
+        }
+    }
+
+    [Fact]
+    public async Task Detach_WithKill_EndsALaunchedApp()
+    {
+        var launched = await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11"))));
+        var processId = AppsFixture.Pid(launched);
+
+        try
+        {
+            var detached = await apps.CallAsync("detach", Args.Of(("app", processId.ToString(CultureInfo.InvariantCulture)), ("kill", true)));
+
+            Assert.StartsWith("detached and killed " + processId.ToString(CultureInfo.InvariantCulture), detached, StringComparison.Ordinal);
+            Assert.False(Process.TryGetProcessById(processId, out var survivor) && !survivor.HasExited);
+        }
+        finally
+        {
+            AppsFixture.KillQuietly(processId);
+        }
+    }
+}

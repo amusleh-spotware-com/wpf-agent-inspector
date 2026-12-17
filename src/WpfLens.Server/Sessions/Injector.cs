@@ -47,12 +47,13 @@ internal static class Injector
         if (target.Module("kernel32.dll") is not { } kernel32)
             throw ServerErrors.AttachFailed("kernel32.dll is not mapped in pid " + target.ProcessId.ToString(CultureInfo.InvariantCulture), "retry once the app has finished starting");
 
-        var loadLibrary = PeExports.Find(await File.ReadAllBytesAsync(kernel32.Path, cancellationToken).ConfigureAwait(false), "LoadLibraryW")
-            ?? throw ServerErrors.AttachFailed("LoadLibraryW was not found in " + kernel32.Path, "report this Windows build");
+        var image = ImagePath(kernel32.Path, target.Architecture);
+        var loadLibrary = PeExports.Find(await File.ReadAllBytesAsync(image, cancellationToken).ConfigureAwait(false), "LoadLibraryW")
+            ?? throw ServerErrors.AttachFailed("LoadLibraryW was not found in " + image, "report this Windows build");
         var code = await RunRemoteAsync(process, kernel32.Base + (nint)loadLibrary, boot, cancellationToken).ConfigureAwait(false);
 
-        if (code is 0)
-            throw ServerErrors.AttachFailed("the app could not load the bootstrap " + boot, "check that the bootstrap matches the app's architecture (" + target.Rid + ")");
+        if (code is 0 or >= CrashStatus)
+            throw ServerErrors.AttachFailed("the app could not load the bootstrap " + boot + " (remote status 0x" + code.ToString("X8", CultureInfo.InvariantCulture) + ")", "check that the bootstrap matches the app's architecture (" + target.Rid + ")");
 
         return ProcessModules.Read(process).FirstOrDefault(module => module.Path.Equals(boot, StringComparison.OrdinalIgnoreCase))?.Base
             ?? throw ServerErrors.AttachFailed("the bootstrap loaded but its base address was not found", "retry the attach");
@@ -92,11 +93,22 @@ internal static class Injector
         using var thread = Win32.CreateRemoteThread(process, 0, 0, start, parameter, 0, out _);
 
         if (thread.IsInvalid)
-            throw ServerErrors.AttachFailed("CreateRemoteThread failed (error " + System.Runtime.InteropServices.Marshal.GetLastPInvokeError().ToString(CultureInfo.InvariantCulture) + ")", "run WpfLens at the same integrity level as the app");
+            throw ServerErrors.AttachFailed("CreateRemoteThread at 0x" + start.ToString("X", CultureInfo.InvariantCulture) + " failed (error " + System.Runtime.InteropServices.Marshal.GetLastPInvokeError().ToString(CultureInfo.InvariantCulture) + ")", "run WpfLens at the same integrity level as the app");
 
         if (!await ThreadWait.ExitedAsync(thread, ThreadDeadline, cancellationToken).ConfigureAwait(false))
             throw ServerErrors.AttachFailed("the remote thread did not finish within 30 s", "the app may be deadlocked during startup; retry once it responds");
 
         return Win32.GetExitCodeThread(thread, out var code) ? code : throw ServerErrors.AttachFailed("the remote thread's exit code was unreadable", "retry the attach");
+    }
+
+    private const uint CrashStatus = 0xC0000000;
+
+    public static string ImagePath(string reported, TargetArchitecture architecture)
+    {
+        var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
+
+        return architecture is TargetArchitecture.X86 && reported.StartsWith(system + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), reported[(system.Length + 1)..])
+            : reported;
     }
 }

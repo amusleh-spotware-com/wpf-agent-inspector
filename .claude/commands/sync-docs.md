@@ -6,7 +6,7 @@ argument-hint: "[optional: a document to check first, e.g. SKILL.md]"
 # 🚫 HARD GATE — the docs are part of the tool surface. Sync them from the code, not from memory.
 
 `README.md` is what a user reads before installing, `NUGET_README.md` is what nuget.org renders, and
-`src/TerseSharp.Server/Assets/SKILL.md` is an **embedded resource shipped by `terse install --skill`
+`src/WpfLens.Server/Assets/SKILL.md` is an **embedded resource shipped by `wpflens install --skill`
 and loaded straight into an agent's context** — a tool it does not name might as well not exist, and
 a response format it describes the old way is **worse than no skill**. This command makes all three,
 plus `CLAUDE.md` and the rest, true again.
@@ -32,7 +32,7 @@ Nothing else takes input from the user.
 - Answering from the **connected** `terse` MCP server about how a tool behaves. It is whatever
   `dotnet tool install/update` last put on PATH — not `HEAD`. Three sessions have been spent arguing
   with docs written against a three-release-old binary. Evidence order: an E2E test against the
-  freshly built `terse.dll` > a hand-run `dotnet run --project src/TerseSharp.Server -- serve …` >
+  freshly built `wpflens.dll` > a hand-run `dotnet run --project src/WpfLens.Server -- serve …` >
   current source read with `get_symbol_source`. **Say which one answered.**
 - `git add -A` / `git commit -am`. Stage by path — this tree is shared with other sessions and with
   `.claude/worktrees/agent-*`.
@@ -45,7 +45,7 @@ Nothing else takes input from the user.
 ## P0 — Preflight
 
 1. Invoke the `terse-sharp` skill via the Skill tool.
-2. `workspace_status`; `load_workspace TerseSharp.slnx` if needed. Pass `workspace: "TerseSharp"` on
+2. `workspace_status`; `load_workspace WpfLens.slnx` if needed. Pass `workspace: "WpfLens"` on
    every call from here.
 3. `changed_files`. Record every path already dirty — another session's work, never staged in P7.
 4. `Bash: git fetch origin && git pull --ff-only` on `main`.
@@ -55,7 +55,7 @@ Nothing else takes input from the user.
 
 ## P1 — Derive the surface from source (the single source of truth)
 
-1. `search_regex` over `src/TerseSharp.Server/Tools/*.cs` for `\[McpServerTool\(Name = "([a-z_]+)"`
+1. `search_regex` over `src/WpfLens.Server/Tools/*.cs` for `\[McpServerTool\(Name = "([a-z_]+)"`
    → the **authoritative tool list and count**. Use `maxResults=1` when only the count is wanted; the
    count line answers it without 86 records.
 2. For every tool whose document text you are about to touch, `get_symbol_source` the tool method to
@@ -70,7 +70,7 @@ Nothing else takes input from the user.
 4. Read the census sets that the documents restate: `ToolCensus` exemptions and their ratchets,
    `ToolCoverageE2ETests.Exercised`, the `TokenBudgetE2ETests` budgets, `DocsCoverageE2ETests`.
 5. Write the **Surface Ledger** for this run: tool count, tools added/removed/renamed since the docs
-   were last synced (`Bash: git log --oneline -- src/TerseSharp.Server/Tools` for the window),
+   were last synced (`Bash: git log --oneline -- src/WpfLens.Server/Tools` for the window),
    changed parameters, changed defaults, changed response formats, new census gates.
 
 ---
@@ -83,7 +83,7 @@ Nothing else takes input from the user.
 |---|---|
 | `README.md` | tool **count**; the tool table (every tool, correct group); the "what each one replaces" table; the numbers/measurements table; the Status table (a shipped row is out of 🔜); the architecture diagram's tool count and service list; the paste-ready hard-gate block; every `bash` example still valid |
 | `NUGET_README.md` | the same, in **pure Markdown** — nuget.org does not render the GitHub README's HTML. It is a separate file and diverges silently; never assume the README edit covered it |
-| `src/TerseSharp.Server/Assets/SKILL.md` | **every** tool named in the surface-by-job list; the swap table, working rules and hard gate describing behaviour **as it is now**; parameter names and defaults correct; the git trio (`changed_files` / `diff_symbols` / `diff_text`) stated as replacing `git status` / `git diff`; response-format examples matching P1.3 |
+| `src/WpfLens.Server/Assets/SKILL.md` | **every** tool named in the surface-by-job list; the swap table, working rules and hard gate describing behaviour **as it is now**; parameter names and defaults correct; the git trio (`changed_files` / `diff_symbols` / `diff_text`) stated as replacing `git status` / `git diff`; response-format examples matching P1.3 |
 | `CLAUDE.md` | tool count; the Core service list; the request-pipeline description (`ToolContext` entry points, `ToolBoundary`, `ToolArgumentFilter`); the census-gate table (**exhaustive** — a gate added since the last sync must appear); the "Adding or changing a tool" checklist; the traps list; Definition of done |
 | `CHANGELOG.md` | a `## [Unreleased]` entry for anything this run discovered was undocumented; every `## [x.y.z]` heading has a link definition and `[Unreleased]` compares against the newest tag |
 | `CONTRIBUTING.md` | the build/test/format commands still exist and still pass; the add-a-tool steps match `CLAUDE.md` |

@@ -20,7 +20,7 @@ GUTTER = re.compile(r'^\s*\d+(?::|\t|→)\s?')
 SNAKE = re.compile(r'\b[a-z]+(?:_[a-z]+)*\b')
 ADVICE = re.compile(r'(?m)^(next|remedy|outline): ?([^\n]{0,400})')
 INSTEAD = re.compile(r'Call this instead: ([a-z_]+)')
-DENIED = re.compile(r"TerseSharp guard:[^']*'\s*([a-z][a-z-]*)(?=[\s'])(?:\s+([a-z][a-z-]*)(?=[\s']))?")
+DENIED = re.compile(r"WpfLens guard:[^']*'\s*([a-z][a-z-]*)(?=[\s'])(?:\s+([a-z][a-z-]*)(?=[\s']))?")
 COMMANDS = set('git dotnet gh grep rg cat head tail sed awk ls dir tree find fd type wc nl findstr sleep msbuild'.split())
 VERBS = set('status diff log show add commit push pull fetch checkout switch branch merge rebase stash tag describe '
             'restore reset revert worktree rev-parse ls-files ls-remote blame clean build test run format publish pack '
@@ -42,7 +42,7 @@ SKIP_STEP = {'AskUserQuestion', 'TodoWrite', 'TaskCreate', 'TaskUpdate', 'ToolSe
 
 ERROR_CLASSES = (
     ('nonzero-exit', re.compile(r'^Exit code \d+')),
-    ('guard-denied', re.compile(r'TerseSharp guard')),
+    ('guard-denied', re.compile(r'WpfLens guard')),
     ('folder-rules-hold', re.compile(r'This write lands be')),
     ('hook-denied', re.compile(r'hook error')),
     ('automode-denied', re.compile(r'auto mode|denied by the Claude Code')),
@@ -401,7 +401,7 @@ class Economy:
                 self.pending.append([key, target, 2])
 
     def deny(self, arguments, text):
-        if 'TerseSharp guard' not in text:
+        if 'WpfLens guard' not in text:
             return
         found = DENIED.search(text)
         head = found.group(1) if found and found.group(1) in COMMANDS else 'other'

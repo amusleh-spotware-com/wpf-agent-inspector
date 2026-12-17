@@ -1,0 +1,208 @@
+<h1 align="center">WpfLens</h1>
+
+<p align="center">
+  <b>Live eyes and hands inside a running WPF app - 27 tools over MCP.</b><br/>
+  Your coding agent sees what the user sees, from the objects WPF renders, not from pixels.
+</p>
+
+<p align="center">
+  <a href="https://www.nuget.org/packages/WpfLens"><img src="https://img.shields.io/nuget/v/WpfLens.svg?logo=nuget&label=NuGet" alt="NuGet"/></a>
+  <a href="https://www.nuget.org/packages/WpfLens"><img src="https://img.shields.io/nuget/dt/WpfLens.svg?logo=nuget&label=downloads" alt="Downloads"/></a>
+  <a href="https://github.com/amusleh-spotware-com/wpf-lens/actions/workflows/ci.yml"><img src="https://github.com/amusleh-spotware-com/wpf-lens/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT"/></a>
+  <img src="https://img.shields.io/badge/.NET-11-512BD4.svg?logo=dotnet&logoColor=white" alt=".NET 11"/>
+  <img src="https://img.shields.io/badge/tools-27-26C281.svg" alt="27 tools"/>
+  <img src="https://img.shields.io/badge/WPF-.NET_Framework_4.6.2%2B_%7C_.NET_8%2B-0078D4.svg" alt="WPF on .NET Framework 4.6.2+ and .NET 8+"/>
+</p>
+
+<p align="center">
+  <a href="#-see-what-the-user-sees">See</a> ·
+  <a href="#-drive-it">Drive</a> ·
+  <a href="#-any-wpf-app-no-code-changes">Any app</a> ·
+  <a href="#%EF%B8%8F-stays-on-the-rails">Rails</a> ·
+  <a href="#-install">Install</a> ·
+  <a href="#-all-27-tools">All tools</a>
+</p>
+
+---
+
+## What it is
+
+Coding agents build WPF UIs blind. They change XAML, run the build, and then either guess or take a
+screenshot and squint at it. A binding that failed silently, a style that lost to a local value, a
+control that is collapsed or clipped - none of it shows up in a green build, and most of it does not
+show up reliably in a screenshot either.
+
+WpfLens puts an agent **inside** the running app. It attaches to any WPF process, reads the live
+visual, logical and automation trees, every property with the reason it has its value, and operates
+the UI the way assistive technology does. The answer is a fact from the object graph WPF renders.
+
+> **Without it:** build → launch → screenshot the desktop → guess why the label is empty.
+> **With it:** `launch` → `binding_errors` → *`TextBlock #Greeting .Text  +Binding(CustomerNme PathError)`* - one call, the cause named.
+
+| | | |
+|:---:|:---:|:---:|
+| 🔎 **See** | 🕹️ **Drive** | 🧩 **Any app** |
+| trees, values, value sources, bindings, styles, triggers, resources, layout, events | click, toggle, select, type, press keys, call view-model methods - no focus stealing | .NET Framework 4.6.2+ and .NET 8+, attached without changing the app |
+
+---
+
+## 🔎 See what the user sees
+
+| You ask | The guessing way | WpfLens |
+|---|---|---|
+| What is on screen? | a desktop screenshot, ~640 tokens for 800×600, read by eye | `get_tree` - every element with its id, name, text, size and state, ~300 tokens for the sample window |
+| Why is this label empty? | read the XAML, read the view model, guess | `binding_errors` names the broken binding and path; `get_property` shows source, status and resolved source |
+| Why is it red? | search the styles | `get_styles` lists the style, every setter, and each trigger marked **ACTIVE** or inactive |
+| Why is it cut off? | crop a screenshot | `get_layout` - sizes, margins, alignment, layout slot, "clipped" |
+| What does it look like? | capture the desktop, overlapping windows included | `screenshot element=#Card` - exactly that element, rendered by WPF, even behind other windows |
+
+**Every value carries its source.** `get_properties` answers `Background = #FF0078D4  Style` or
+`Text = "Alice"  Local +Expression +Binding(CustomerName Active)` - whether a value came from a local
+set, a style, a trigger, a template, inheritance or the default, and whether a binding is live.
+
+<details>
+<summary>A real answer</summary>
+
+```
+26 nodes
+e1 MainWindow #Root "WpfLens Sample (.NET 11.0.0)" 820x640 thread=2
+  e2 Grid #LayoutRoot 781x579
+    e3 StackPanel #NameRow 781x18
+      e4 TextBlock "Name:" 34x16
+      e5 TextBox #NameBox @NameInput "Alice" 200x18
+    e8 TextBlock #Greeting "Hello, Alice" 781x16
+    e9 StackPanel #ButtonRow 781x26
+      e10 Button #SaveButton "Save" 51x26
+      e12 Button #DisabledButton "Disabled" 50x26 disabled
+```
+
+Every `eN` is an id the next call takes: `get_styles element=e10`.
+</details>
+
+---
+
+## 🕹️ Drive it
+
+- **`interact`** clicks, toggles, selects, expands, scrolls and sets values through UI Automation - no
+  mouse, no focus stealing, works while the app is behind your editor. It answers the new state.
+- **`send_input`** types text and presses keys inside the app (`Ctrl+S` runs the key binding), or sends
+  real Windows input with `mode=os`.
+- **`invoke_method`** calls a view-model method or executes a command; **`set_property`** tries a fix
+  live before you change the XAML.
+- **`wait_for`** waits for a state instead of sleeping; **`trace_events`** shows which routed events
+  fired and who handled them.
+
+---
+
+## 🧩 Any WPF app, no code changes
+
+- **Attach to a running app.** WpfLens injects a small agent - a NativeAOT bootstrap written in C#, no
+  C++ - that joins the app's own runtime: CoreCLR through `hostfxr`, the .NET Framework CLR through
+  `ICLRRuntimeHost`. x64 and x86.
+- **Or launch it.** `launch path=<exe>` starts a .NET 8+ app with the agent loaded by
+  `DOTNET_STARTUP_HOOKS` before `Main`, so startup binding errors are captured too.
+- **Many agents, many apps.** Each app serves a named pipe; several agents can attach to one app and
+  one agent can attach to several apps at once.
+- **Every window and UI thread.** Popups, context menus and windows on secondary UI threads are
+  inspected through their own dispatcher.
+
+---
+
+## 🛡️ Stays on the rails
+
+- **The guard.** `wpflens install --guard` adds Claude Code hooks: screen captures (`CopyFromScreen`,
+  `pyautogui`, computer-use screenshot tools) and UI-automation scripts (`System.Windows.Automation`,
+  FlaUI, pywinauto) are denied in a WPF workspace, and the denial names the WpfLens call to make instead.
+- **The nudge.** After a `.xaml` edit or a `dotnet build`/`run` in a WPF workspace, the agent is
+  reminded to verify the change in the live app.
+- **The skill.** `wpflens install --skill` teaches the agent which tool answers which question.
+- **Updates.** WpfLens checks for a new release at most once a day and says so in a tool answer;
+  `WPFLENS_UPDATE=0` turns that off.
+
+---
+
+## 🚀 Install
+
+```bash
+dotnet tool install -g WpfLens
+wpflens install --skill --guard
+```
+
+Restart your agent, build your WPF app and ask it to check the UI. It works with Claude Code, Cursor,
+VS Code, Windsurf and any MCP client over stdio. The tool runs on the .NET 11 runtime, on Windows.
+`wpflens doctor` checks the setup.
+
+<details>
+<summary>Manual MCP setup, building from source</summary>
+
+```json
+{ "mcpServers": { "wpf-lens": { "type": "stdio", "command": "wpflens", "args": ["serve"] } } }
+```
+
+Build from source with `dotnet pack src/WpfLens.Server -c Release -o artifacts/nupkg` (it NativeAOT-publishes
+the bootstrap, so the C++ build tools of Visual Studio must be installed), then
+`dotnet tool install -g WpfLens --add-source artifacts/nupkg --prerelease`.
+</details>
+
+---
+
+## 🧰 All 27 tools
+
+| Group | Tools |
+|---|---|
+| **Apps** | `list_apps` · `attach` · `launch` · `detach` · `app_info` |
+| **Trees** - replaces screenshots | `get_tree` · `find_elements` · `element_at` · `get_focus` |
+| **Properties & bindings** | `get_properties` · `get_property` · `set_property` · `binding_errors` |
+| **Styles & resources** | `get_styles` · `get_resources` |
+| **Code** | `list_methods` · `invoke_method` |
+| **Visuals** | `screenshot` · `highlight` · `get_layout` · `get_xaml` |
+| **Input** - replaces UI-automation scripts | `interact` · `send_input` · `set_focus` · `wait_for` |
+| **Diagnostics** | `trace_events` · `trace_log` |
+
+Each tool's parameters are in its own description, and the shipped agent skill teaches when to use which.
+
+---
+
+## ❓ FAQ
+
+<details>
+<summary>Does it change my app?</summary>
+
+No code or project change. The agent lives in the process only while it runs; it changes the UI only
+when your agent calls `set_property`, `interact`, `send_input` or `invoke_method`. `detach stopAgent=true`
+stops it listening.
+</details>
+
+<details>
+<summary>Which apps can it attach to?</summary>
+
+WPF on .NET Framework 4.6.2 or later, and on .NET 8 or later, x64 or x86, running as the same user.
+An elevated app needs an elevated agent. A self-contained single-file app cannot be injected into; start
+it with `launch` instead.
+</details>
+
+<details>
+<summary>Is it safe to leave installed?</summary>
+
+The agent's pipe accepts connections from the current user only. Nothing listens until an agent
+attaches, and the guard only acts in workspaces that contain a WPF project.
+</details>
+
+---
+
+## 🤝 Contributing
+
+Two rules: **a tool without an E2E test is not done**, and **a tool that does not beat the screenshot it
+replaces does not ship**. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+The easiest way to help is to run `/mine-sessions` in Claude Code. It measures where the tools cost you
+calls, minutes or tokens, and adds the findings to [IMPROVEMENTS.md](IMPROVEMENTS.md) (closed ones live in
+[IMPROVEMENTS-ARCHIVE.md](IMPROVEMENTS-ARCHIVE.md)). Open a PR with that file.
+
+[CHANGELOG.md](CHANGELOG.md) · [RELEASING.md](RELEASING.md) · [SECURITY.md](SECURITY.md) · MIT licensed, see [LICENSE](LICENSE).
+
+<p align="center">
+  <sub>Built on WPF, <a href="https://learn.microsoft.com/dotnet/core/deploying/native-aot/">NativeAOT</a> and the
+  <a href="https://github.com/modelcontextprotocol/csharp-sdk">MCP C# SDK</a>.</sub>
+</p>

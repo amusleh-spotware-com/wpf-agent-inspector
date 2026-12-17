@@ -29,6 +29,10 @@ internal static class UiRoots
     public static async Task<UiRoot> MainAsync(CancellationToken cancellationToken)
     {
         var roots = await AllAsync(includeHidden: false, cancellationToken).ConfigureAwait(false);
+        var main = Application.Current is { } application ? await Ui.RunAsync(application.Dispatcher, () => application.MainWindow, cancellationToken).ConfigureAwait(false) : null;
+
+        if (main is not null && roots.FirstOrDefault(root => ReferenceEquals(root.Visual, main)) is { } mainRoot)
+            return mainRoot;
 
         foreach (var root in roots)
         {

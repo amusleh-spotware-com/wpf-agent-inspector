@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build & test (windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore WpfLens.slnx
+
+      - name: Build
+        run: dotnet build WpfLens.slnx --no-restore -c Release "-p:WpfLensBootRids=win-x64%3Bwin-x86%3Bwin-arm64"
+
+      - name: Test
+        run: dotnet test WpfLens.slnx --no-build -c Release --logger "trx;LogFileName=results.trx" --results-directory artifacts/test-results
+
+      - name: Verify formatting and analyzers
+        run: |
+          dotnet format analyzers WpfLens.slnx --verify-no-changes --severity info
+          dotnet format style WpfLens.slnx --verify-no-changes --severity info
+
+      - name: Pack
+        run: dotnet pack src/WpfLens.Server/WpfLens.Server.csproj -c Release -o artifacts/nupkg "-p:WpfLensBootRids=win-x64%3Bwin-x86%3Bwin-arm64"
+
+      - name: Verify the package payload
+        shell: pwsh
+        run: ./.github/scripts/verify-package.ps1 -PackageDirectory artifacts/nupkg
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: nupkg
+          path: artifacts/nupkg/*.nupkg
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: artifacts/test-results

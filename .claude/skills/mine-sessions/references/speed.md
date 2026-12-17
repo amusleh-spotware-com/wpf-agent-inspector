@@ -29,13 +29,13 @@ its hours do not compare with the table above.
 26.4 h in that week. So a row that removes typed text is a `[speed]` row first: price it as `typed
 characters removed x the slope between two buckets`, and rank it beside a deleted call.
 
-Judge every `mcp__terse-sharp__*` tool against that distribution, not against a feeling:
+Judge every `mcp__wpf-lens__*` tool against that distribution, not against a feeling:
 
 - a `p90` above the corpus `p90` on a *read* tool is a defect: a read is supposed to be the cheap end.
 - a `p99` more than 5× its `p50` is a **cold path** — first call after a load, an eviction, an
   analyzer assembly load, a lazily built compilation. Name the trigger.
 - a `tot` in the tens of minutes on a read tool is a **budget** problem regardless of `p50`.
-- compare against the built-in it replaces where the corpus has both. **A terse tool slower than the
+- compare against the built-in it replaces where the corpus has both. **A WpfLens tool slower than the
   `Grep` it replaces is a product defect even when it returns fewer tokens.**
 - **a tool whose `dup` count is a double-digit share of its calls is a caching row, and on a
   `VERIFY` tool it is the single most valuable row this phase can produce** — the answer could not

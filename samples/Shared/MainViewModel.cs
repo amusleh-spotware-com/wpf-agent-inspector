@@ -21,7 +21,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public string Title => "WpfLens Sample (" + RuntimeLabel.Current + ")";
 
-    public ObservableCollection<string> Items { get; } = new ObservableCollection<string> { "Alpha", "Beta", "Gamma" };
+    public ObservableCollection<string> Items { get; } = ["Alpha", "Beta", "Gamma"];
 
     public ICommand SaveCommand { get; }
 
@@ -99,11 +99,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private void Raise(string? name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-public sealed class RelayCommand : ICommand
+public sealed class RelayCommand(Action execute) : ICommand
 {
-    private readonly Action execute;
-
-    public RelayCommand(Action execute) => this.execute = execute;
+    private readonly Action execute = execute;
 
     public event EventHandler? CanExecuteChanged
     {

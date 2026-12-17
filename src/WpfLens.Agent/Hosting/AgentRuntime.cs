@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using System.Reflection;
-using WpfLens.Agent.Commands;
 using WpfLens.Agent.Diagnostics;
 using WpfLens.Protocol;
 
@@ -12,7 +10,11 @@ internal static class AgentRuntime
     public const int AlreadyRunning = 1;
     public const int ServedByAnotherCopy = 2;
 
-    private static int state;
+#if NET9_0_OR_GREATER
+    private static readonly Lock Gate = new();
+#else
+    private static readonly object Gate = new();
+#endif
     private static EventWaitHandle? ownership;
     private static PipeHost? host;
 
@@ -26,27 +28,41 @@ internal static class AgentRuntime
 
     public static int Start(string argument)
     {
-        if (Interlocked.Exchange(ref state, 1) is 1)
-            return AlreadyRunning;
+        lock (Gate)
+        {
+            if (host is not null)
+                return AlreadyRunning;
 
-        ownership = new EventWaitHandle(false, EventResetMode.ManualReset, ProtocolInfo.OwnershipName(ProcessId), out var created);
+            var claimed = new EventWaitHandle(false, EventResetMode.ManualReset, ProtocolInfo.OwnershipName(ProcessId), out var created);
 
-        if (!created)
-            return ServedByAnotherCopy;
+            if (!created)
+            {
+                claimed.Dispose();
 
-        Mode = argument.Length is 0 ? "injected" : argument;
-        StartedUtc = DateTime.UtcNow;
-        TraceLog.Install();
-        host = PipeHost.Start(ProtocolInfo.PipeName(ProcessId), CommandRouter.Create());
+                return ServedByAnotherCopy;
+            }
 
-        return Started;
+            ownership = claimed;
+            Mode = argument.Length is 0 ? "injected" : argument;
+            StartedUtc = DateTime.UtcNow;
+            TraceLog.Install();
+            host = PipeHost.Start(ProtocolInfo.PipeName(ProcessId), CommandRouter.Create());
+
+            return Started;
+        }
     }
 
     public static void Stop()
     {
-        host?.Stop();
-        TraceLog.Uninstall();
-        EventTrace.Disable();
+        lock (Gate)
+        {
+            host?.Stop();
+            host = null;
+            ownership?.Dispose();
+            ownership = null;
+            TraceLog.Uninstall();
+            EventTrace.Disable();
+        }
     }
 
     private static int CurrentProcessId()
@@ -54,7 +70,7 @@ internal static class AgentRuntime
 #if NET
         return Environment.ProcessId;
 #else
-        using var process = Process.GetCurrentProcess();
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
 
         return process.Id;
 #endif

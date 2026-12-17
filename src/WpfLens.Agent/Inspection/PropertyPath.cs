@@ -62,9 +62,11 @@ internal static class MemberPath
         var owner = parent.Value ?? throw Null(parent);
 
         if (owner is System.Collections.IList list && int.TryParse(index, NumberStyles.Integer, CultureInfo.InvariantCulture, out var position))
+        {
             return position >= 0 && position < list.Count
                 ? Entry(parent, index, list[position])
                 : throw AgentErrors.Invalid("path", index, "an index below " + list.Count.ToString(CultureInfo.InvariantCulture));
+        }
 
         var indexer = owner.GetType().GetProperties().FirstOrDefault(static property => property.GetIndexParameters().Length is 1)
             ?? throw AgentErrors.PropertyNotFound(Owner(owner), "[" + index + "]");

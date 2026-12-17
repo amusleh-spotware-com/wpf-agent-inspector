@@ -97,7 +97,7 @@ public sealed class SessionRegistry : IAsyncDisposable
     {
         var running = ProcessCatalog.Running();
         var named = running.Where(candidate => Names(candidate, app)).ToList();
-        var matches = named.Count > 0 ? named : running.Where(candidate => candidate.Title.Contains(app, StringComparison.OrdinalIgnoreCase)).ToList();
+        var matches = named.Count > 0 ? named : [.. running.Where(candidate => candidate.Title.Contains(app, StringComparison.OrdinalIgnoreCase))];
 
         return matches.Count switch
         {

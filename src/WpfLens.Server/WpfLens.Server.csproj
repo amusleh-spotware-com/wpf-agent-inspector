@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>wpflens</AssemblyName>
     <RootNamespace>WpfLens.Server</RootNamespace>
     <PackAsTool>true</PackAsTool>
@@ -35,10 +36,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../WpfLens.Agent/WpfLens.Agent.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" />
-  </ItemGroup>
-
-  <ItemGroup>
     <WpfLensBootRid Include="$(WpfLensBootRids)" />
     <WpfLensBootSource Include="../WpfLens.Boot/*.cs;../WpfLens.Boot/WpfLens.Boot.csproj" />
     <WpfLensAgentFramework Include="net462;net8.0-windows;net11.0-windows" />
@@ -54,7 +51,11 @@
     <MSBuild Projects="../WpfLens.Boot/WpfLens.Boot.csproj" Targets="Publish" Properties="Configuration=Release;RuntimeIdentifier=%(WpfLensBootRid.Identity);PublishDir=$(WpfLensBootOutput)%(WpfLensBootRid.Identity)/" />
   </Target>
 
-  <Target Name="WpfLensStagePayload" AfterTargets="ResolveProjectReferences" DependsOnTargets="WpfLensPublishBootstrap">
+  <Target Name="WpfLensBuildAgent">
+    <MSBuild Projects="../WpfLens.Agent/WpfLens.Agent.csproj" Targets="Build" Properties="TargetFramework=%(WpfLensAgentFramework.Identity)" RemoveProperties="RuntimeIdentifier;SelfContained;PublishReadyToRun" />
+  </Target>
+
+  <Target Name="WpfLensStagePayload" AfterTargets="ResolveProjectReferences" DependsOnTargets="WpfLensBuildAgent;WpfLensPublishBootstrap">
     <ItemGroup>
       <ContentWithTargetPath Include="$(WpfLensAgentOutput)%(WpfLensAgentFramework.Identity)/WpfLens.Agent.dll" TargetPath="agent/%(WpfLensAgentFramework.Identity)/WpfLens.Agent.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
       <ContentWithTargetPath Include="$(WpfLensBootOutput)%(WpfLensBootRid.Identity)/WpfLens.Boot.dll" TargetPath="boot/%(WpfLensBootRid.Identity)/WpfLens.Boot.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

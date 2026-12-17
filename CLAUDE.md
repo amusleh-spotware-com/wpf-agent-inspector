@@ -1,0 +1,161 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code when working with code in this repository.
+
+## What this is
+
+WpfLens is an MCP server shipped as the .NET global tool `wpflens` (package id `WpfLens`). It attaches to
+a running WPF app and gives a coding agent the live visual, logical and automation trees, every property
+with its value source, bindings, styles, triggers, resources, layout, routed events, screenshots of single
+elements and input - so the agent checks its UI work against the real app instead of pixels.
+
+Prime directive, used to settle design arguments: **an answer from the live object graph beats a guess
+from pixels.** A tool that does not beat the screenshot or script it replaces does not ship, and a tool
+without an E2E test is not done.
+
+## 🚫 HARD GATE - develop WpfLens with TerseSharp, verify it with WpfLens
+
+Every read, search, edit, build and test of this repository goes through the `terse-sharp` MCP server
+(`get_file_outline`, `search_symbols`, `find_usages`, `replace_symbol_body`, `edit_text`, `build`,
+`run_tests`, `changed_files`, `diff_symbols`, `history`). Every check of how a WPF app behaves goes
+through WpfLens itself - the freshly built `src/WpfLens.Server/bin/<Configuration>/net11.0/wpflens.dll`
+via `dotnet <that dll> call <tool> --json '{...}'`, never the installed tool, which is whatever
+`dotnet tool update` last put on PATH. Say which binary answered.
+
+## Commands
+
+```bash
+dotnet build WpfLens.slnx
+dotnet test  WpfLens.slnx                     # unit + integration + E2E
+dotnet pack src/WpfLens.Server -c Release -o artifacts/nupkg
+dotnet src/WpfLens.Server/bin/Debug/net11.0/wpflens.dll call get_tree --json '{"app":"MyApp"}'
+```
+
+Those shell forms are for humans and CI. From an agent they are `build`, `run_tests`, `rerun_failed`,
+`cleanup verify=true fix=ci` and `gate`. Requirements: Windows, the .NET 11 SDK (`global.json`), the .NET 10
+runtime for the Net10 sample, and the Visual Studio C++ build tools - NativeAOT links the bootstrap.
+
+## Architecture
+
+Four projects. **The agent holds all WPF logic, the server holds only MCP plumbing, injection and install.**
+
+| Project | TFMs | Role |
+|---|---|---|
+| `src/WpfLens.Agent` | net462, net8.0-windows, net11.0-windows | runs **inside the target app**: `PipeHost` serves `\\.\pipe\wpflens-<pid>`, `CommandRouter` dispatches one command per tool, `Ui.RunAsync` marshals onto the element's dispatcher with a 10 s deadline. Zero package dependencies. |
+| `src/WpfLens.Boot` | net11.0 NativeAOT shared library | the injected native bootstrap, export `WpfLensBoot`: joins CoreCLR through `hostfxr_initialize_for_runtime_config` + `load_assembly_and_get_function_pointer`, or the .NET Framework CLR through `ICLRMetaHost` / `ICLRRuntimeHost::ExecuteInDefaultAppDomain`. |
+| `src/WpfLens.Server` | net11.0 (Windows-only; `PackAsTool` refuses a `-windows` TFM) | `wpflens`: MCP host and tools (`Tools/`), sessions and injection (`Sessions/`, `Native/`), guard hooks (`Guard/`), installer and doctor (`Install/`), update check (`Updates/`). Links `src/WpfLens.Agent/Protocol/*.cs` and the boot request types. |
+| `samples/WpfLens.Sample.*` | net11.0-windows, net10.0-windows, net48 | one shared XAML app built three times; the E2E targets. |
+
+**Attach flow:** `ProcessCatalog` finds WPF apps by their `HwndWrapper[` windows → `TargetProcess.Inspect`
+reads the runtime (`coreclr.dll` path or `clr.dll`) and architecture → `AgentFiles` stages the agent and
+bootstrap in `%LOCALAPPDATA%\WpfLens\<kind>\<content hash>` (a target app locks what it loaded) →
+`Injector` calls `LoadLibraryW` then `WpfLensBoot` through `CreateRemoteThread`, export addresses from
+`PeExports` (no local `LoadLibrary`, so x86 targets work from the x64 server) → `AgentClient` connects
+and multiplexes requests by id. `launch` skips injection for .NET 8+ apps with `DOTNET_STARTUP_HOOKS`.
+
+**Agent version per target:** .NET Framework → net462; .NET 8-10 → net8.0-windows; .NET 11+ →
+net11.0-windows. A process-wide named event (`Local\wpflens-agent-<pid>`) keeps a second copy - another
+AppDomain or AssemblyLoadContext - from serving the same pipe.
+
+### Responses and errors
+
+Answers are compact text built by the agent: one line per element, `eN Type #Name @AutomationId "text" WxH flags`.
+Element ids are `eN` from a process-wide `Handles` table (weak references), stable while the element lives.
+Errors are `ERROR <Code>: <message>\nremedy: <remedy>` from `AgentErrors`/`ServerErrors`; an unexpected
+exception renders as `Internal` with its first WpfLens stack frame. **Never answer what you cannot prove**:
+an ambiguous selector lists candidates (`AmbiguousElement`), an ambiguous app lists pids (`AmbiguousApp`).
+
+## 🚫 HARD GATE - the agent runs inside other people's apps
+
+- **Never block or crash the host.** Every UI access goes through `Ui.RunAsync`/`Ui.OnAsync` with the
+  deadline; every handler is wrapped by `CommandRouter.DispatchAsync`; nothing throws into WPF.
+- **Materialize inside the dispatcher call.** A lazy `IEnumerable` returned from a `Ui.RunAsync` lambda
+  is enumerated on the pipe thread and throws `The calling thread cannot access this object` (shipped once
+  in `get_focus`; `.ToList()` inside the lambda).
+- **No dependencies, no tuples on net462.** The agent loads into apps that own their own `System.Memory`,
+  `System.ValueTuple` and `System.Text.Json` versions. Use records instead of tuples, `TextScan` for
+  span-or-not string helpers under `#if NET`, and hand-written protocol code.
+- **The pipe is current-user only** (`PipeOptions.CurrentUserOnly` on .NET).
+
+## 🚫 HARD GATE - the docs ship with the change
+
+`README.md`, `NUGET_README.md` and `src/WpfLens.Server/Assets/SKILL.md` are part of the tool surface; the
+skill is installed by `wpflens install --skill` into the agent's context. A change to a tool, a parameter,
+a default or a response format updates all three and `CHANGELOG.md` under `## [Unreleased]` in the same
+commit. `CensusE2ETests.EveryAdvertisedTool_IsTaughtByTheSkillAndBothReadmes` enforces the names.
+
+## Adding or changing a tool
+
+1. The behaviour is an agent command in `src/WpfLens.Agent/Commands/` registered in `CommandRouter.Create`.
+2. The MCP tool is a one-line forward in `src/WpfLens.Server/Tools/` - `[McpServerTool(Name = "snake_case")]`,
+   a `[Description]` that says what it answers and what it replaces, every optional parameter with a C#
+   default, `app` first. Keep two or three tools per class: the TerseSharp code-health policy rejects a
+   file of wide MCP signatures.
+3. An integration test in `tests/WpfLens.IntegrationTests` against `SampleWindow`, asserting values.
+4. An E2E test in `tests/WpfLens.E2ETests` against the sample apps, and the name in
+   `CensusE2ETests.Exercised` (both directions are checked), plus the docs above.
+5. If it replaces a shell command or another tool, extend `GuardPolicy` and `GuardPolicyTests` in both
+   directions (the replaced command denied, the neighbouring one still allowed).
+
+Removing or renaming a tool, making a parameter required, changing a response format or bumping
+`ProtocolInfo.Version` is a **MAJOR** change (see `RELEASING.md`).
+
+## 🚫 HARD GATE - continuous improvement: every task ends with a tool-usage review
+
+Before declaring a task done, review the tool calls the task made - round trips, payload, fallbacks,
+failures, unanswerable questions - measured, not impressionistic. Every finding is one row in
+`IMPROVEMENTS.md` (`## Open`: Finding | Tool | Proposed change | Expected saving | Rejected); a closed row
+moves to `IMPROVEMENTS-ARCHIVE.md` (`## Closed`: Finding | Tool | Change | Outcome). One heading pair, one
+table and one pointer line per file, no prose. `/mine-sessions` measures real sessions and fills the
+backlog; `/ship-improvements` closes it; `/sync-docs` re-aligns the docs; `/release` cuts a version.
+
+## 🚫 HARD GATE - async and allocation discipline
+
+The server's request path is async end to end (`src/BannedSymbols.txt` makes `.Result`, `.Wait()`,
+`Thread.Sleep`, synchronous file reads and writes and `Dispatcher.Invoke` build errors). Process and
+thread waits use `ThreadPool.RegisterWaitForSingleObject` (`ThreadWait`), not a blocking wait. Spans for
+inspection, strings only for values that leave the method. `runtime-async=on` for net11 projects under
+`src/`.
+
+## 🚫 HARD GATE - a green build and a green suite are not a green CI
+
+CI (`.github/workflows/ci.yml`, windows-latest) also runs `dotnet format analyzers` and `dotnet format
+style` with `--verify-no-changes --severity info`, packs with the win-arm64 bootstrap, and verifies the
+package payload and the installed tool. Locally: `build`, `run_tests`, then `cleanup verify=true fix=ci`.
+
+## Release gate
+
+No tag, pack or push while a code review is open or a CRITICAL/WARNING is unaddressed. Every
+`## [X.Y.Z] - date` heading in `CHANGELOG.md` has a link definition, and `[Unreleased]` compares against the
+newest tag. Use `/release`.
+
+## Traps that cost time - session-hardened
+
+- **A background-less panel rendered blank.** An absolute `VisualBrush.Viewbox` with `Stretch.Fill` drew
+  nothing for a `StackPanel` without a background; draw over `VisualTreeHelper.GetDescendantBounds` with
+  `Stretch.None` (`Capture.Render`).
+- **A list item's own automation peer has no SelectionItem pattern.** Select through the owning
+  `ItemsControl`'s `ItemAutomationPeer` (`TreeWriter.ItemPeerOf`).
+- **WPF emits binding traces only after `PresentationTraceSources.Refresh()`** unless a debugger is
+  attached; `TraceLog.Install` calls it before adding its listener.
+- **"The main window" is `Application.MainWindow`**, not the first presentation source: a window on a
+  second UI thread can come first.
+- **The protocol files are compiled into both the agent and the server.** A test project referencing both
+  needs `Aliases="agent"` on the agent reference and `extern alias agent;`.
+- **The bootstrap is published by the server build** (`WpfLensPublishBootstrap`, restore then publish per
+  RID into `artifacts/boot/<rid>`). Locally only the RIDs whose MSVC libraries exist can link; CI passes
+  `WpfLensBootRids=win-x64;win-x86;win-arm64`.
+
+## Definition of done
+
+- [ ] `build` clean, read before any test result; `run_tests` green over unit, integration and E2E.
+- [ ] `gate` clean and `cleanup verify=true fix=ci` clean.
+- [ ] New behaviour has an integration test and an E2E test asserting values, observed failing first.
+- [ ] Docs gate: README, NUGET_README, SKILL.md, CHANGELOG.
+- [ ] Tool-usage review written; findings in `IMPROVEMENTS.md`.
+- [ ] `code-review-gate` run; every CRITICAL and WARNING fixed or justified in writing.
+- [ ] Commit by path, never `-A`; no `Co-Authored-By`.
+
+## Versioning
+
+Versions come from git tags via MinVer (`v` prefix); no version is stored in any file. See `RELEASING.md`.

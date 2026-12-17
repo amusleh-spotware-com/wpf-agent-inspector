@@ -83,7 +83,7 @@ and `[modern]` where a write-time lever exists. Then `[cost]`.
 
 ## M0 - Launch everything that does not wait
 
-1. Invoke the `terse-sharp` skill; `load_workspace TerseSharp.slnx` if it is not loaded.
+1. Invoke the `terse-sharp` skill; `load_workspace WpfLens.slnx` if it is not loaded.
 2. `Bash: git pull --ff-only` on `main`. `changed_files` records dirt that is not yours.
 3. Create one task per phase, M1 to M11.
 4. Compare `BATCH` in `scripts/scan.py` with the live schemas. A tool that gained a list parameter and is
@@ -116,7 +116,7 @@ about the scan, and its section is not used.
 ## M3 - Trim every input and every output
 
 Work `trim.md`: price the four streams, answer its four questions for the ten dearest lines of section D, then
-run the tokenizer pass over terse's own responses.
+run the tokenizer pass over WpfLens's own responses.
 
 A finding about the **user's own setup** (a schema never called, a long rules file, a chatty hook, a server
 nobody uses) goes to the report's *Your setup* list with the exact setting to change and what it costs a week. It is

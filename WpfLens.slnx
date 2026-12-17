@@ -8,6 +8,7 @@
     <Project Path="samples/WpfLens.Sample.Net11/WpfLens.Sample.Net11.csproj" />
     <Project Path="samples/WpfLens.Sample.Net10/WpfLens.Sample.Net10.csproj" />
     <Project Path="samples/WpfLens.Sample.Net48/WpfLens.Sample.Net48.csproj" />
+    <Project Path="samples/WpfLens.Sample.Net48X86/WpfLens.Sample.Net48X86.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WpfLens.UnitTests/WpfLens.UnitTests.csproj" />

@@ -1,19 +1,12 @@
 namespace WpfLens.Protocol;
 
-internal ref struct WireReader
+internal ref struct WireReader(ArraySegment<byte> frame)
 {
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false);
 
-    private readonly byte[] buffer;
-    private readonly int end;
-    private int position;
-
-    public WireReader(ArraySegment<byte> frame)
-    {
-        buffer = frame.Array ?? [];
-        position = frame.Offset;
-        end = frame.Offset + frame.Count;
-    }
+    private readonly byte[] buffer = frame.Array ?? [];
+    private readonly int end = frame.Offset + frame.Count;
+    private int position = frame.Offset;
 
     public byte ReadByte()
     {

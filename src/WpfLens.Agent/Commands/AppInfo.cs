@@ -6,7 +6,7 @@ namespace WpfLens.Agent.Commands;
 
 internal static class AppInfo
 {
-    public static async Task<CommandResult> DescribeAsync(CommandArguments arguments, CancellationToken cancellationToken)
+    public static async Task<CommandResult> DescribeAsync(CommandArguments _, CancellationToken cancellationToken)
     {
         var lines = new List<string> { Header() };
 

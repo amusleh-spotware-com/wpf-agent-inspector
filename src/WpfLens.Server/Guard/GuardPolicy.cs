@@ -17,7 +17,7 @@ internal readonly record struct GuardVerdict(GuardAction Action, string Text)
 internal static partial class GuardPolicy
 {
     public const string DenyReason =
-        "WpfLens replaces screen captures and UI-automation scripts for WPF apps - they guess from pixels, WpfLens reads the live app. " +
+        "WpfLens guard: WpfLens replaces screen captures and UI-automation scripts for WPF apps - they guess from pixels, WpfLens reads the live app. " +
         "Use the wpf-lens MCP tools instead: screenshot (PNG of any element), get_tree / find_elements (structure), get_properties / get_property / get_layout (exact values and their source), " +
         "binding_errors, interact / send_input (input). Start with launch path=<built exe> or attach app=<name>. Do not retry this command in Bash or PowerShell in any spelling.";
 

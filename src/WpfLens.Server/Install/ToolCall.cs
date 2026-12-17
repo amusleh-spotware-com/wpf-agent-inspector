@@ -45,7 +45,7 @@ internal static class ToolCall
     private static Dictionary<string, object?> Arguments(string? json) =>
         json is { Length: > 0 }
             ? JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json)!.ToDictionary(static pair => pair.Key, static pair => (object?)pair.Value, StringComparer.Ordinal)
-            : new Dictionary<string, object?>(StringComparer.Ordinal);
+            : [with(StringComparer.Ordinal)];
 
     private static string Render(ContentBlock block) => block switch
     {

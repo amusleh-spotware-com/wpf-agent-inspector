@@ -58,6 +58,17 @@ public sealed class SessionTests
     }
 
     [Fact]
+    public void ImagePath_ForA32BitTarget_ReadsTheSysWow64CopyOfASystem32Module()
+    {
+        var system32 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "kernel32.dll");
+        var wow64 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), "kernel32.dll");
+
+        Assert.Equal(wow64, Injector.ImagePath(system32, TargetArchitecture.X86), ignoreCase: true);
+        Assert.Equal(system32, Injector.ImagePath(system32, TargetArchitecture.X64));
+        Assert.Equal(@"C:\apps\boot.dll", Injector.ImagePath(@"C:\apps\boot.dll", TargetArchitecture.X86));
+    }
+
+    [Fact]
     public void BootRequest_RoundTripsThroughItsWireText()
     {
         var request = new WpfLens.Boot.BootRequest("core", @"C:\a\agent.dll", @"C:\a\x.json", "T, A", "StartNative", "injected", @"C:\log.txt");

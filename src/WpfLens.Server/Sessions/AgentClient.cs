@@ -43,6 +43,9 @@ internal sealed class AgentClient : IAsyncDisposable
 
     public async Task<AgentReply> SendAsync(string command, IReadOnlyList<KeyValuePair<string, string>> arguments, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        if (reading.IsCompleted)
+            throw new IOException("the agent pipe is closed");
+
         var id = (uint)Interlocked.Increment(ref nextId);
         var completion = new TaskCompletionSource<AgentReply>(TaskCreationOptions.RunContinuationsAsynchronously);
         var frame = new AgentRequest(id, command, arguments).Encode(new WireWriter(RequestCapacity));

@@ -26,11 +26,7 @@ internal static class WpfInput
 
     private static void Raise(IInputElement target, Key key, RoutedEvent routedEvent)
     {
-        var source = target is DependencyObject dependency ? PresentationSource.FromDependencyObject(dependency) : null;
-
-        if (source is null)
-            throw AgentErrors.Failed("the focused element is not connected to a window", "focus an element inside a visible window first");
-
+        var source = (target is DependencyObject dependency ? PresentationSource.FromDependencyObject(dependency) : null) ?? throw AgentErrors.Failed("the focused element is not connected to a window", "focus an element inside a visible window first");
         var arguments = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key) { RoutedEvent = routedEvent };
 
         InputManager.Current.ProcessInput(arguments);

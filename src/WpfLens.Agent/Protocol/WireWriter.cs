@@ -1,16 +1,14 @@
 namespace WpfLens.Protocol;
 
-internal sealed class WireWriter
+internal sealed class WireWriter(int capacity)
 {
     private const int HeaderLength = 4;
     private const int MinimumCapacity = 64;
 
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false);
 
-    private byte[] buffer;
+    private byte[] buffer = new byte[Math.Max(capacity, MinimumCapacity)];
     private int length = HeaderLength;
-
-    public WireWriter(int capacity) => buffer = new byte[Math.Max(capacity, MinimumCapacity)];
 
     public int Length => length - HeaderLength;
 
