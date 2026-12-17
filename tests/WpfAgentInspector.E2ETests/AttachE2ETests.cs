@@ -247,10 +247,11 @@ public sealed class AttachE2ETests(AppsFixture apps)
         {
             await apps.CallAsync("interact", Args.Of(("app", app), ("element", "#SaveAsButton")));
             var listed = await WaitForDialogAsync(app, "Save");
+            var layout = string.Join("\n", WpfAgentInspector.Server.Dialogs.NativeDialogs.ShownBy(int.Parse(app, CultureInfo.InvariantCulture)).SelectMany(static dialog => WpfAgentInspector.Server.Native.DialogScan.Children(dialog.Handle)).Where(static child => child.ClassName is "Edit" or "ComboBox" or "ComboBoxEx32").Select(static child => child.ClassName + " id=" + WpfAgentInspector.Server.Native.Win32.GetDlgCtrlID(child.Handle).ToString(CultureInfo.InvariantCulture) + " parent=" + WpfAgentInspector.Server.Native.DialogScan.ClassOf(WpfAgentInspector.Server.Native.Win32.GetParent(child.Handle)) + " text=\"" + child.Text + "\""));
             var clicked = await apps.CallAsync("dialogs", Args.Of(("app", app), ("title", "Save"), ("action", "click"), ("button", "Save"), ("input", file)));
             var result = await apps.CallAsync("wait_for", Args.Of(("app", app), ("element", "#SaveAsButton"), ("property", "Content"), ("equals", "Saved " + file), ("timeoutMs", 10000)));
 
-            var seen = "listed:\n" + listed + "\nclicked: " + clicked + "\nafter: " + await apps.CallAsync("get_property", Args.Of(("app", app), ("element", "#SaveAsButton"), ("name", "Content"))) + "\ndialogs now:\n" + await apps.CallAsync("dialogs", Args.Of(("app", app)));
+            var seen = "listed:\n" + listed + "\nedit layout:\n" + layout + "\nclicked: " + clicked + "\nafter: " + await apps.CallAsync("get_property", Args.Of(("app", app), ("element", "#SaveAsButton"), ("name", "Content"))) + "\ndialogs now:\n" + await apps.CallAsync("dialogs", Args.Of(("app", app)));
 
             Assert.True(listed.Contains("input: \"", StringComparison.Ordinal), seen);
             Assert.True(clicked.StartsWith("clicked Save in ", StringComparison.Ordinal), seen);

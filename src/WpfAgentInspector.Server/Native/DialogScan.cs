@@ -43,4 +43,6 @@ internal static unsafe class DialogScan
 
         return length <= 0 ? string.Empty : new string(buffer, 0, length);
     }
+
+    public static string ClassOf(nint window) => window == 0 ? string.Empty : Text(window, isClass: true);
 }

@@ -21,8 +21,9 @@ internal static class NativeDialogs
     {
         var children = DialogScan.Children(handle);
         var edits = children.Where(static child => child.ClassName == "Edit").ToList();
+        var input = edits.FirstOrDefault(IsFileName) ?? edits.FirstOrDefault(InEditableComboBox) ?? edits.FirstOrDefault(static edit => edit.Text.Length > 0) ?? edits.FirstOrDefault();
 
-        return new NativeDialog(handle, title, [.. children.Where(static child => child.ClassName == "Static" && child.Text.Length > 0).Select(static child => child.Text)], [.. children.Where(static child => child.ClassName == "Button" && child.Text.Length > 0)], edits.FirstOrDefault(IsFileName) ?? edits.FirstOrDefault());
+        return new NativeDialog(handle, title, [.. children.Where(static child => child.ClassName == "Static" && child.Text.Length > 0).Select(static child => child.Text)], [.. children.Where(static child => child.ClassName == "Button" && child.Text.Length > 0)], input);
     }
 
     public static string Render(int processId, IReadOnlyList<NativeDialog> dialogs) =>
@@ -65,4 +66,6 @@ internal static class NativeDialogs
 
         return false;
     }
+
+    private static bool InEditableComboBox(ChildWindow edit) => DialogScan.ClassOf(Win32.GetParent(edit.Handle)) == "ComboBox";
 }
