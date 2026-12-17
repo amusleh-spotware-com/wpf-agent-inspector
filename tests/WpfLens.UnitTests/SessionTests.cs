@@ -1,0 +1,70 @@
+using System.IO;
+using WpfLens.Server.Sessions;
+
+namespace WpfLens.UnitTests;
+
+public sealed class SessionTests
+{
+    [Theory]
+    [InlineData("8.0.11", "net8.0-windows")]
+    [InlineData("10.0.1", "net8.0-windows")]
+    [InlineData("11.0.0", "net11.0-windows")]
+    [InlineData("12.0.0-preview.1", "net11.0-windows")]
+    public void FrameworkForCore_PicksTheNewestAgentTheRuntimeCanLoad(string version, string expected) =>
+        Assert.Equal(expected, AgentFiles.FrameworkForCore(version));
+
+    [Fact]
+    public void FrameworkForCore_OlderThanNet8_IsRefused()
+    {
+        var error = Assert.Throws<WpfLens.Server.ServerException>(static () => AgentFiles.FrameworkForCore("6.0.36"));
+
+        Assert.Equal("AttachFailed", error.Code);
+    }
+
+    [Fact]
+    public void RuntimeConfig_PinsTheExactLoadedFramework()
+    {
+        var json = System.Text.Json.JsonElement.Parse(RuntimeConfig.Render("10.0.11")).GetProperty("runtimeOptions");
+
+        Assert.Equal("net10.0", json.GetProperty("tfm").GetString());
+        Assert.Equal("10.0.11", json.GetProperty("framework").GetProperty("version").GetString());
+        Assert.Equal("Microsoft.NETCore.App", json.GetProperty("framework").GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task CoreVersion_ReadsTheFrameworkOfAnAppHost()
+    {
+        var directory = Directory.CreateTempSubdirectory("wpflens-launch-").FullName;
+        var exe = Path.Combine(directory, "App.exe");
+
+        await File.WriteAllTextAsync(Path.Combine(directory, "App.runtimeconfig.json"), """{"runtimeOptions":{"tfm":"net10.0","frameworks":[{"name":"Microsoft.NETCore.App","version":"10.0.0"},{"name":"Microsoft.WindowsDesktop.App","version":"10.0.0"}]}}""", TestContext.Current.CancellationToken);
+
+        Assert.Equal("10.0.0", await Launcher.CoreVersionAsync(exe, TestContext.Current.CancellationToken));
+        Assert.Null(await Launcher.CoreVersionAsync(Path.Combine(directory, "Framework.exe"), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task AgentFiles_StagesTheAgentByContentHash()
+    {
+        var cache = Directory.CreateTempSubdirectory("wpflens-cache-").FullName;
+        var files = new AgentFiles(AppContext.BaseDirectory, cache);
+
+        var first = await files.AgentAsync("net11.0-windows", TestContext.Current.CancellationToken);
+        var second = await files.AgentAsync("net11.0-windows", TestContext.Current.CancellationToken);
+
+        Assert.Equal(first, second);
+        Assert.StartsWith(cache, first, StringComparison.OrdinalIgnoreCase);
+        Assert.True(File.Exists(first));
+    }
+
+    [Fact]
+    public void BootRequest_RoundTripsThroughItsWireText()
+    {
+        var request = new WpfLens.Boot.BootRequest("core", @"C:\a\agent.dll", @"C:\a\x.json", "T, A", "StartNative", "injected", @"C:\log.txt");
+
+        Assert.Equal(request, WpfLens.Boot.BootRequest.Parse(request.Render()));
+        Assert.Null(WpfLens.Boot.BootRequest.Parse("too\nfew"));
+        Assert.True(WpfLens.Boot.BootCodes.IsFailure(WpfLens.Boot.BootCodes.NoHostFxr));
+        Assert.False(WpfLens.Boot.BootCodes.IsFailure(0));
+    }
+}

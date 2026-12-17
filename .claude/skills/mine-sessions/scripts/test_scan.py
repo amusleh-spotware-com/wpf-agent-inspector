@@ -1,0 +1,226 @@
+"""Runs scan.py over a synthetic corpus whose answers are known. Prints `0 failed` or the failures."""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+clock = 0
+
+
+def at():
+    global clock
+    clock += 10
+    return f'2099-01-01T{clock // 3600:02d}:{clock // 60 % 60:02d}:{clock % 60:02d}Z'
+
+
+def assistant(mid, blocks, output=100, read=1000):
+    usage = {'input_tokens': 1, 'output_tokens': output, 'cache_read_input_tokens': read}
+    return [{'type': 'assistant', 'timestamp': at(), 'message': {
+        'id': mid, 'model': 'claude-test', 'usage': usage, 'content': [block]}} for block in blocks]
+
+
+def call(use_id, name, **arguments):
+    return {'type': 'tool_use', 'id': use_id, 'name': name, 'input': arguments}
+
+
+def answer(use_id, text, error=False):
+    return [{'type': 'user', 'timestamp': at(), 'message': {'content': [
+        {'type': 'tool_result', 'tool_use_id': use_id, 'is_error': error, 'content': [{'type': 'text', 'text': text}]}]}}]
+
+
+def prompt(text):
+    return [{'type': 'user', 'timestamp': at(), 'message': {'content': text}}]
+
+
+def attachment(**body):
+    return [{'type': 'attachment', 'timestamp': at(), 'attachment': body}]
+
+
+BODY = '\n'.join(f'public int MeasuredValue{n} => ComputeTotalAmount({n});' for n in range(10))
+TERSE = 'mcp__terse-sharp__'
+
+
+def transcript():
+    records = attachment(type='prompt_snapshot', systemPrompt=['x' * 400], tools=[
+        {'name': 'NeverCalled', 'schema': {'name': 'NeverCalled', 'description': 'd' * 4000}}])
+    records += attachment(type='instructions', files=[{'path': 'C:\\private\\CLAUDE.md', 'type': 'User', 'content': 'r' * 8000}])
+    records += prompt('start')
+    records += assistant('m1', [{'type': 'text', 'text': 'reading'}, call('u1', TERSE + 'read_text', path='src/A.cs')])
+    records += answer('u1', BODY)
+    records += assistant('m2', [call('u2', TERSE + 'read_text', path='src/A.cs', verbose=True)])
+    records += answer('u2', BODY)
+    records += assistant('m3', [call('u3', 'Bash', command='git status --short')])
+    records += answer('u3', "PreToolUse:Bash hook error: TerseSharp guard: 'git status --short' is replaced", True)
+    records += attachment(type='hook_additional_context', hookName='PreToolUse:Bash',
+                          content=['Call this instead: changed_files'])
+    records += assistant('m4', [call('u4', TERSE + 'changed_files')])
+    records += answer('u4', '1 files')
+    records += assistant('m5', [call('u5', TERSE + 'edit_text', path='src/A.cs', oldText=BODY, newText=BODY + '\n// TODO later')])
+    records += answer('u5', 'A.cs  changedLines=1')
+    records += prompt('thanks, next task')
+    records += assistant('m6', [{'type': 'text', 'text': 'done'}])
+    records += prompt('This session is being continued from before. Stop, wrong, try again, use terse')
+    records += assistant('m7', [call('u6', TERSE + 'add_member', typeSymbolId='Ledger', declaration='int A;')])
+    records += answer('u6', 'A.cs  changedLines=1')
+    records += prompt('Base directory for this skill: somewhere')
+    records += assistant('m8', [call('u7', TERSE + 'build'), call('u8', 'Push', files={'src/private/Ledger.cs': 'x' * 900})])
+    records += answer('u7', 'build ok\nremedy: the compile gate refused it') + answer('u8', 'ok')
+    records += assistant('m9', [call('u9', 'Grep', pattern='privateproject')])
+    records += answer('u9', "TerseSharp guard: Grep on 'privateproject' is replaced", True)
+    records += assistant('m10', [call('u10', TERSE + 'edit_text', edits=[
+        {'path': 'README.md', 'newText': 'a\n' * 50}, {'path': 'src/B.cs', 'oldText': 'x', 'newText': 'int b;'}])])
+    records += answer('u10', 'ERROR CompileRegression: rolled back')
+    records += ODD
+    return records
+
+
+ODD = [['not', 'an', 'object'], {'type': 'attachment', 'attachment': 'text'},
+       {'type': 'attachment', 'attachment': {'type': 'prompt_snapshot', 'tools': ['name']}},
+       {'type': 'attachment', 'attachment': {'type': 'instructions', 'files': ['name']}},
+       {'type': 'attachment', 'attachment': {'type': 'skill_listing', 'isInitial': [], 'content': 'x'}},
+       {'type': 'attachment', 'attachment': {'type': 'hook_additional_context', 'content': [{'a': 1}]}},
+       {'type': 'attachment', 'attachment': {'type': 'mcp_instructions_delta', 'addedNames': ['a'], 'addedBlocks': [None]}},
+       {'type': 'assistant', 'message': {'id': 'odd', 'content': [{'type': 'text', 'text': None},
+        {'type': 'tool_use', 'id': 'odd1', 'name': 'edit_text', 'input': {'edits': True}},
+        {'type': 'tool_use', 'id': 'odd2', 'name': 'Bash', 'input': 'text'}]}}]
+
+
+def check(output):
+    expected = {
+        'usage is billed once per message': 'billed once per message = 10 messages',
+        'output tokens are not summed per split record': 'out= 1,000 ',
+        'guard denials are classified': "'guard-denied': 2",
+        'the denied command is named by its verb': 'git status x1',
+        'the suggested call was taken': 'offered=1 taken=100%',
+        'an uncalled schema is listed': 'NeverCalled',
+        'a rules file is named by its type and base name': 'rules file User CLAUDE.md sessions=1 2,000 tok each',
+        'a re-read is text delivered again': 'again=50%',
+        'retyped text is echo': 'edit_text.oldText 2x 520 ch echo=98%',
+        'only the unverified edit cycle is counted, across harness turns': 'after the last code edit: 1 of 2',
+        'a compaction summary is not an intervention': 'interventions=0',
+        'two calls of one message are one gap': 'p90=20000ms n=9\n',
+        'odd records are skipped and counted': 'unexpected shape, skipped: 5 ',
+        'a denied target is never a label': 'other x1',
+        'a rejected edit and a README are not code written': 'code lines written=12 ',
+        'a placeholder is counted': 'placeholder left behind 1',
+    }
+    failures = [name for name, text in expected.items() if text not in output]
+    if 'remedy -> gate' in output:
+        failures.append('the words "compile gate" were read as advice to call gate')
+    if 'private' in output:
+        failures.append('a path from the corpus was printed')
+    return failures
+
+
+CHECKS = 'Assert.Equal(1, total);\n' * 3
+EDIT = ('edit_text', {'path': 'src/A.cs', 'oldText': 'int a;', 'newText': 'int b;'})
+ADD = ('add_member', {'typeSymbolId': 'Ledger', 'declaration': 'int c;'})
+RUN = ('run_tests', {'project': 'UnitTests'})
+CYCLES = [[[EDIT], [ADD], [RUN]]] * 3 + [[[EDIT, RUN]]]
+LISTABLE = (('workspace_status', 'guard'), ('gate', 'path'), ('xaml_validate', 'path'), ('resx_set', 'key'),
+            ('delete_symbol', 'symbolId'))
+SINGLES = [[(tool, {})] for tool in ('rerun_failed', 'workspace_status', 'gate') for _ in range(2)]
+SINGLES += [[(tool, {key: f'item{n}'})] for tool, key in LISTABLE for n in range(2)]
+WEAKENING = ('edit_text', {'path': 'tests/LedgerTests.cs', 'oldText': CHECKS, 'newText': 'CheckLedger();'})
+ASSERTIONS = [[WEAKENING], [('add_member', {'typeSymbolId': 'LedgerTests', 'declaration': CHECKS})],
+              [WEAKENING], [('replace_symbol', {'symbolId': 'LedgerTests.Other', 'declaration': CHECKS})]]
+
+
+def session(name, turns):
+    """turns: one list of messages per user turn, one list of (tool, arguments) per message."""
+    records = []
+    for t, messages in enumerate(turns):
+        records += prompt('next')
+        for m, uses in enumerate(messages):
+            mid = f'{name}-{t}-{m}'
+            records += assistant(mid, [call(f'{mid}-{n}', TERSE + tool, **arguments) for n, (tool, arguments) in enumerate(uses)])
+            for n in range(len(uses)):
+                records += answer(f'{mid}-{n}', 'A.cs  changedLines=1')
+    return records
+
+
+def check_habits(output):
+    expected = {
+        'an edit and its verification share one message': r'x add_member -> run_tests .*\[same message\]',
+        'two edits stay ordered': r'x edit_text -> add_member .*\[ordered\]',
+        'both forms of edit then verification are counted': r'two messages=15 one message=5\n',
+        'only assertions never re-added are lost': r'removing more assertions than they add=2 never re-added later=1 ',
+        'guards= is a missed list': r' workspace_status 2 calls guards= unused',
+        'gate paths= is a missed list': r' gate 2 calls paths= unused',
+        'xaml_validate paths= is a missed list': r' xaml_validate 2 calls paths= unused',
+        'resx_set files= is a missed list': r' resx_set 2 calls files= unused',
+        'delete_symbol symbolIds= is a missed list': r' delete_symbol 2 calls symbolIds= unused',
+    }
+    failures = [name for name, pattern in expected.items() if not re.search(pattern, output)]
+    if re.search(r' rerun_failed \d+ calls', output):
+        failures.append('a replay of the failure list was read as a missed tests=')
+    return failures
+
+
+def counters():
+    records = prompt('counters')
+    for n in range(2):
+        records += assistant(f'k-cf{n}', [call(f'k-cf{n}-0', TERSE + 'changed_files')]) + answer(f'k-cf{n}-0', '1 files')
+    records += assistant('k-edit', [call('k-edit-0', TERSE + 'edit_text', path='src/A.cs', oldText='int a;', newText='int b;')])
+    records += answer('k-edit-0', 'A.cs  changedLines=1')
+    records += assistant('k-cf2', [call('k-cf2-0', TERSE + 'changed_files')]) + answer('k-cf2-0', '1 files')
+    records += attachment(type='edited_text_file', filename='src/A.cs')
+    records += assistant('k-cf3', [call('k-cf3-0', TERSE + 'changed_files')]) + answer('k-cf3-0', '1 files')
+    records += assistant('k-find', [call(f'k-find-{n}', TERSE + 'find_files', glob=f'*.{n}') for n in range(3)])
+    for n in range(3):
+        records += answer(f'k-find-{n}', '1 files')
+    for n, project in enumerate(('UnitTests', 'E2ETests', 'E2ETests')):
+        records += assistant(f'k-run{n}', [call(f'k-run{n}-0', TERSE + 'run_tests', project=project)])
+        records += answer(f'k-run{n}-0', 'run_tests PASSED')
+    records += assistant('k-ask', [call('k-ask-0', 'AskUserQuestion', questions=['which one?'])])
+    records += answer('k-ask-0', 'the first one')
+    return records
+
+
+def check_counters(output):
+    expected = {
+        'a call repeated after a write or a watcher event is no duplicate': r'\n  changed_files +4x [^\n]*dup=1(?!\d)',
+        'concurrent calls of one message cost the longest of them': r'\n  find_files +3x [^\n]*tot= +0\.5m',
+        'a verification re-run is split by its arguments': r'same arguments n=1 [^\n]*different arguments n=1(?!\d)',
+    }
+    failures = [name for name, pattern in expected.items() if not re.search(pattern, output)]
+    ranked = output.partition('== tools ranked by TOTAL WALL TIME')[2].split('\n==')[0]
+    if 'find_files' not in ranked or 'AskUserQuestion' in ranked:
+        failures.append('a human answer was ranked as tool wall time')
+    return failures
+
+
+with tempfile.TemporaryDirectory() as root:
+    folder = os.path.join(root, 'projects', 'sample')
+    os.makedirs(folder)
+    with open(os.path.join(folder, 'one.jsonl'), 'w', encoding='utf-8') as handle:
+        handle.writelines(json.dumps(record) + '\n' for record in transcript())
+    command = [sys.executable, '-B', os.path.join(HERE, 'scan.py'), '1', '--root', os.path.join(root, 'projects')]
+    first = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    second = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    broken = check(first.stdout) if first.returncode == 0 else [first.stderr[-1500:]]
+    if '== TREND against' in first.stdout or '== TREND against' not in second.stdout:
+        broken.append('the second run compares itself with the first')
+    habits = os.path.join(root, 'habits')
+    os.makedirs(os.path.join(habits, 'sample'))
+    for n in range(5):
+        with open(os.path.join(habits, 'sample', f'{n}.jsonl'), 'w', encoding='utf-8') as handle:
+            handle.writelines(json.dumps(record) + '\n'
+                              for record in session(f's{n}', CYCLES + ([SINGLES, ASSERTIONS] if n == 0 else [])))
+    third = subprocess.run(command[:-1] + [habits, '--no-history'], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    broken += check_habits(third.stdout) if third.returncode == 0 else [third.stderr[-1500:]]
+    counted = os.path.join(root, 'counters')
+    os.makedirs(os.path.join(counted, 'sample'))
+    with open(os.path.join(counted, 'sample', 'one.jsonl'), 'w', encoding='utf-8') as handle:
+        handle.writelines(json.dumps(record) + '\n' for record in counters())
+    fourth = subprocess.run(command[:-1] + [counted, '--no-history'], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    broken += check_counters(fourth.stdout) if fourth.returncode == 0 else [fourth.stderr[-1500:]]
+    for name in broken:
+        print('FAILED', name)
+    print(f'{len(broken)} failed')
+    if broken and '--show' in sys.argv:
+        print(first.stdout)
+sys.exit(bool(broken))
