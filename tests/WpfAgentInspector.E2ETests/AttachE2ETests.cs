@@ -250,9 +250,11 @@ public sealed class AttachE2ETests(AppsFixture apps)
             var clicked = await apps.CallAsync("dialogs", Args.Of(("app", app), ("title", "Save"), ("action", "click"), ("button", "Save"), ("input", file)));
             var result = await apps.CallAsync("wait_for", Args.Of(("app", app), ("element", "#SaveAsButton"), ("property", "Content"), ("equals", "Saved " + file), ("timeoutMs", 10000)));
 
-            Assert.Contains("input: \"", listed, StringComparison.Ordinal);
-            Assert.StartsWith("clicked Save in ", clicked, StringComparison.Ordinal);
-            Assert.StartsWith("satisfied", result, StringComparison.Ordinal);
+            var seen = "listed:\n" + listed + "\nclicked: " + clicked + "\nafter: " + await apps.CallAsync("get_property", Args.Of(("app", app), ("element", "#SaveAsButton"), ("name", "Content"))) + "\ndialogs now:\n" + await apps.CallAsync("dialogs", Args.Of(("app", app)));
+
+            Assert.True(listed.Contains("input: \"", StringComparison.Ordinal), seen);
+            Assert.True(clicked.StartsWith("clicked Save in ", StringComparison.Ordinal), seen);
+            Assert.True(result.StartsWith("satisfied", StringComparison.Ordinal), seen);
         }
         finally
         {
@@ -295,7 +297,10 @@ public sealed class AttachE2ETests(AppsFixture apps)
         {
             var element = await apps.CallAsync("get_xaml", Args.Of(("app", processId.ToString(CultureInfo.InvariantCulture)), ("element", "#SaveButton")));
 
-            Assert.Matches(@"(?i)\nsource: mainwindow\.xaml:" + line.ToString(CultureInfo.InvariantCulture) + @":\d+ in WpfAgentInspector\.Sample\.Net11\n", element);
+            if (Repository.Configuration is "Debug")
+                Assert.Matches(@"(?i)\nsource: mainwindow\.xaml:" + line.ToString(CultureInfo.InvariantCulture) + @":\d+ in WpfAgentInspector\.Sample\.Net11\n", element);
+            else
+                Assert.Contains("\nsource: unknown - start the app with launch, which records XAML positions, and build it in Debug\n", element, StringComparison.Ordinal);
         }
         finally
         {
