@@ -124,7 +124,7 @@ internal static class TreeCommands
         if (root is UIElement element && !new Rect(element.RenderSize).Contains(local))
             return null;
 
-        if (VisualTreeHelper.HitTest(root, local)?.VisualHit is not { } hit)
+        if (TopmostHit(root, local) is not { } hit)
             return null;
 
         var target = parts ? hit : FirstOwned(hit);
@@ -193,4 +193,25 @@ internal static class TreeCommands
         if (FocusManager.GetFocusedElement(window) is { } logical)
             yield return "logical focus in " + Describe.Short(window) + ": " + Describe.Short(logical);
     }
+
+    private static DependencyObject? TopmostHit(Visual root, Point local)
+    {
+        DependencyObject? topmost = null;
+
+        VisualTreeHelper.HitTest(root, SkipInvisibleToTheMouse, result =>
+        {
+            topmost = result.VisualHit;
+
+            return HitTestResultBehavior.Stop;
+        }, new PointHitTestParameters(local));
+
+        return topmost;
+    }
+
+    private static HitTestFilterBehavior SkipInvisibleToTheMouse(DependencyObject candidate) => candidate switch
+    {
+        System.Windows.Documents.AdornerLayer => HitTestFilterBehavior.ContinueSkipSelfAndChildren,
+        UIElement { IsHitTestVisible: false } or UIElement { IsVisible: false } => HitTestFilterBehavior.ContinueSkipSelfAndChildren,
+        _ => HitTestFilterBehavior.Continue,
+    };
 }

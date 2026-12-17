@@ -127,7 +127,10 @@ public sealed class AttachE2ETests(AppsFixture apps)
 
             var app = process.Id.ToString(CultureInfo.InvariantCulture);
             var attached = await apps.CallAsync("attach", Args.Of(("app", app)));
+            var shown = await apps.CallAsync("wait_for", Args.Of(("app", app), ("element", "#ButtonRow"), ("timeoutMs", 30000)));
             var tree = await apps.CallAsync("get_tree", Args.Of(("app", app), ("element", "#ButtonRow")));
+
+            Assert.StartsWith("satisfied after ", shown, StringComparison.Ordinal);
 
             Assert.Contains("(injected the agent into .NET Framework win-x86)", attached, StringComparison.Ordinal);
             Assert.Contains("Button #SaveButton \"Save\"", tree, StringComparison.Ordinal);

@@ -14,7 +14,7 @@ public sealed class TreeCommandTests(WpfHost host)
 
         Assert.Matches(@"e\d+ TextBox #NameBox @NameInput ""[^""]*"" 200x\d+", tree);
         Assert.Matches(@"e\d+ Button #SaveButton ""Save""", tree);
-        Assert.StartsWith("1", tree.Split(' ')[0], StringComparison.Ordinal);
+        Assert.Matches(@"^\d+ nodes\n", tree);
     }
 
     [Fact]
@@ -112,6 +112,17 @@ public sealed class TreeCommandTests(WpfHost host)
         Assert.Contains("Button #SaveButton", hit.Split('\n')[0], StringComparison.Ordinal);
         Assert.Contains("in: ", hit, StringComparison.Ordinal);
         Assert.Contains("#ButtonRow", hit, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ElementAt_UnderAHighlight_AnswersTheElementNotTheAdorner()
+    {
+        await host.TextAsync("highlight", ("element", "#SaveButton"), ("seconds", "5"));
+
+        var hit = await host.TextAsync("element_at", ("element", "#SaveButton"), ("x", "5"), ("y", "5"));
+
+        Assert.Contains("Button #SaveButton", hit.Split('\n')[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("Adorner", hit, StringComparison.Ordinal);
     }
 
     [Fact]
