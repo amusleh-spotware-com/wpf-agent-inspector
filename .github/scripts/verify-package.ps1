@@ -2,11 +2,13 @@ param([Parameter(Mandatory)] [string] $PackageDirectory)
 
 $ErrorActionPreference = 'Stop'
 
-$package = Get-ChildItem $PackageDirectory -Filter 'WpfLens.*.nupkg' | Select-Object -First 1
+$source = (Resolve-Path $PackageDirectory).Path
+$package = Get-ChildItem $source -Filter 'WpfLens.*.nupkg' | Select-Object -First 1
 if (-not $package) { throw "no WpfLens package in $PackageDirectory" }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$entries = [IO.Compression.ZipFile]::OpenRead($package.FullName).Entries.FullName
+$archive = [IO.Compression.ZipFile]::OpenRead($package.FullName)
+try { $entries = $archive.Entries.FullName } finally { $archive.Dispose() }
 
 $expected = @(
     'agent/net462/WpfLens.Agent.dll',
@@ -27,7 +29,7 @@ $toolPath = Join-Path $env:RUNNER_TEMP 'wpflens-tool'
 
 Push-Location $env:RUNNER_TEMP
 try {
-    dotnet tool install --tool-path $toolPath WpfLens --add-source (Resolve-Path $PackageDirectory).Path --version $version
+    dotnet tool install --tool-path $toolPath WpfLens --add-source $source --version $version
     if ($LASTEXITCODE -ne 0) { throw 'dotnet tool install failed' }
 } finally {
     Pop-Location
