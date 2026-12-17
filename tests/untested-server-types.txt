@@ -23,7 +23,6 @@ RemoteHost
 ProcessModules
 StdHandles
 ThreadWait
-Win32
 TopWindow
 WindowScan
 ClientTarget

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using WpfAgentInspector.Server.Dialogs;
 using WpfAgentInspector.Server.Native;
@@ -38,6 +39,30 @@ public sealed class NativeDialogsTests
         Assert.Equal("clicked No in \"Unit confirm\"", await NativeDialogs.ClickAsync(dialog, "no", input: null, TestContext.Current.CancellationToken));
         Assert.Equal(MessageBoxResult.No, await answer.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         Assert.DoesNotContain(DialogScan.Children(dialog.Handle), static child => child.ClassName == "Button");
+    }
+
+    [Fact]
+    public async Task DialogInput_TypedIntoARealSaveFileDialog_IsTheFileNameItReturns()
+    {
+        var chosen = Path.Combine(Directory.CreateTempSubdirectory("wai-unit-save-").FullName, "typed.txt");
+        var result = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var owner = new Thread(() =>
+        {
+            var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Unit save", FileName = "default.txt" };
+
+            result.SetResult(dialog.ShowDialog() == true ? dialog.FileName : null);
+        });
+
+        owner.SetApartmentState(ApartmentState.STA);
+        owner.Start();
+
+        var shown = await ShownAsync("Unit save");
+        var input = Assert.IsType<ChildWindow>(shown.Input);
+
+        await DialogInput.TypeAsync(shown.Title, input.Handle, chosen, TestContext.Current.CancellationToken);
+        Assert.Equal(chosen, DialogInput.Read(input.Handle));
+        Assert.StartsWith("clicked Save", await NativeDialogs.ClickAsync(shown, "Save", input: null, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Equal(chosen, await result.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
     }
 
     private static async Task<NativeDialog> ShownAsync(string title)

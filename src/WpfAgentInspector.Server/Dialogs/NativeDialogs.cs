@@ -8,14 +8,6 @@ internal static class NativeDialogs
 {
     private const string DialogClass = "#32770";
     private const uint Command = 0x0111;
-    private const uint SetText = 0x000C;
-    private const uint GetText = 0x000D;
-    private const int TextCapacity = 1024;
-
-    private static readonly TimeSpan InputSettle = TimeSpan.FromSeconds(3);
-    private static readonly TimeSpan InputPoll = TimeSpan.FromMilliseconds(150);
-    private const uint AbortIfHung = 0x0002 | 0x0001;
-    private const uint InputDeadline = 2000;
     private const int FileNameCombo = 0x047C;
     private const int FileNameEdit = 0x0480;
 
@@ -45,7 +37,7 @@ internal static class NativeDialogs
             throw new ServerException("InvalidArgument", "'" + Plain(target.Text) + "' in \"" + dialog.Title + "\" is disabled", "fill what the dialog needs first (input= for a file name), then click it");
 
         if (input is not null && dialog.Input is { } edit)
-            await TypeAsync(dialog, edit, input, cancellationToken).ConfigureAwait(false);
+            await DialogInput.TypeAsync(dialog.Title, edit.Handle, input, cancellationToken).ConfigureAwait(false);
 
         Win32.PostMessage(dialog.Handle, Command, Win32.GetDlgCtrlID(target.Handle), target.Handle);
 
@@ -73,32 +65,4 @@ internal static class NativeDialogs
     }
 
     private static bool InEditableComboBox(ChildWindow edit) => DialogScan.ClassOf(Win32.GetParent(edit.Handle)) == "ComboBox";
-
-    private static async Task TypeAsync(NativeDialog dialog, ChildWindow edit, string input, CancellationToken cancellationToken)
-    {
-        var deadline = DateTime.UtcNow + InputSettle;
-        var held = 0;
-
-        while (held < 2)
-        {
-            if (DateTime.UtcNow > deadline)
-                throw new ServerException("DialogBusy", "\"" + dialog.Title + "\" did not keep the input within 3 s", "retry once the dialog has finished opening, or check the app with app_info");
-
-            if (Read(edit.Handle) == input)
-                held++;
-            else if (Win32.SendMessageTimeout(edit.Handle, SetText, 0, input, AbortIfHung, InputDeadline, out _) is 0)
-                throw new ServerException("DialogBusy", "\"" + dialog.Title + "\" did not take the input within 2 s - the app is not pumping messages", "retry, or check the app with app_info");
-            else
-                held = 0;
-
-            await Task.Delay(InputPoll, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private static unsafe string Read(nint edit)
-    {
-        var buffer = stackalloc char[TextCapacity];
-
-        return Win32.SendMessageTimeout(edit, GetText, TextCapacity, buffer, AbortIfHung, InputDeadline, out var copied) is 0 ? string.Empty : new string(buffer, 0, (int)copied);
-    }
 }
