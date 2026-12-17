@@ -35,7 +35,7 @@ public sealed class NativeDialogsTests
 
         Assert.Contains("Discard the changes?", dialog.Texts);
         Assert.Equal(["Yes", "No"], dialog.Buttons.Select(static button => NativeDialogs.Plain(button.Text)));
-        Assert.Equal("clicked No in \"Unit confirm\"", NativeDialogs.Click(dialog, "no", input: null));
+        Assert.Equal("clicked No in \"Unit confirm\"", await NativeDialogs.ClickAsync(dialog, "no", input: null, TestContext.Current.CancellationToken));
         Assert.Equal(MessageBoxResult.No, await answer.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         Assert.DoesNotContain(DialogScan.Children(dialog.Handle), static child => child.ClassName == "Button");
     }
