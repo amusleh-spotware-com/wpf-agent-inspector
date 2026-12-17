@@ -37,12 +37,17 @@ internal static class TreeCommands
             return CommandResult.Of(writer.Render(1));
         }
 
-        var roots = await UiRoots.AllAsync(arguments.Flag("hidden"), cancellationToken).ConfigureAwait(false);
+        var scan = await UiRoots.ScanAsync(arguments.Flag("hidden"), cancellationToken).ConfigureAwait(false);
 
-        foreach (var root in roots)
+        foreach (var root in scan.Roots)
             await Ui.RunAsync(root.Dispatcher, () => Written(writer, root.Visual, RootSuffix(root)), cancellationToken).ConfigureAwait(false);
 
-        return roots.Count is 0 ? throw AgentErrors.NoWindow() : CommandResult.Of(writer.Render(roots.Count));
+        return scan switch
+        {
+            { Roots.Count: 0, Busy: > 0 } => throw AgentErrors.UiBusy(),
+            { Roots.Count: 0 } => throw AgentErrors.NoWindow(),
+            _ => CommandResult.Of(writer.Render(scan.Roots.Count) + scan.Note),
+        };
     }
 
     private static bool Written(TreeWriter writer, object node, string? suffix)

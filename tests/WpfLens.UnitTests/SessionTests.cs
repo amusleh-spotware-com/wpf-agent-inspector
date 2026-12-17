@@ -66,6 +66,15 @@ public sealed class SessionTests
     public void ProcessMachine_PrefersTheReportedMachineOverTheNativeOne(ushort processMachine, ushort nativeMachine, ushort reported, string expected) =>
         Assert.Equal(expected, ProcessMachine.Map(processMachine, nativeMachine, reported).ToString());
 
+    [Theory]
+    [InlineData(0xC1230000u, "X64", false)]
+    [InlineData(0x7FFB0000u, "X64", false)]
+    [InlineData(0u, "X64", true)]
+    [InlineData(0x6F2A0000u, "X86", false)]
+    [InlineData(0xC0000005u, "X86", true)]
+    public void LoadFailed_ReadsTheTruncatedX64HandleAsSuccess(uint exitCode, string architecture, bool failed) =>
+        Assert.Equal(failed, Injector.LoadFailed(exitCode, Enum.Parse<TargetArchitecture>(architecture)));
+
     [Fact]
     public void CoreVersion_ReadsTheSharedFrameworkFolder() =>
         Assert.Equal("10.0.11", CoreRuntime.Version(@"C:\Program Files\dotnet\shared\Microsoft.NETCore.App\10.0.11\coreclr.dll"));

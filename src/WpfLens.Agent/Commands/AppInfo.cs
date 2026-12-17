@@ -13,14 +13,15 @@ internal static class AppInfo
         if (Application.Current is { } application)
             lines.Add(await Ui.RunAsync(application.Dispatcher, () => ApplicationLine(application), cancellationToken).ConfigureAwait(false));
 
-        var roots = await UiRoots.AllAsync(includeHidden: true, cancellationToken).ConfigureAwait(false);
+        var scan = await UiRoots.ScanAsync(includeHidden: true, cancellationToken).ConfigureAwait(false);
+        var roots = scan.Roots;
 
         lines.Add(roots.Count.ToString(CultureInfo.InvariantCulture) + " roots on " + roots.Select(static root => root.Dispatcher).Distinct().Count().ToString(CultureInfo.InvariantCulture) + " UI threads");
 
         foreach (var root in roots)
             lines.Add(await Ui.RunAsync(root.Dispatcher, () => Describe.Node(root.Visual) + TreeCommands.RootSuffix(root) + WindowState(root.Visual), cancellationToken).ConfigureAwait(false));
 
-        return CommandResult.Of(string.Join("\n", lines));
+        return CommandResult.Of(string.Join("\n", lines) + scan.Note);
     }
 
     private static string Header()

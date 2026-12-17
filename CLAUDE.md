@@ -144,7 +144,7 @@ newest tag. Use `/release`.
   needs `Aliases="agent"` on the agent reference and `extern alias agent;`.
 - **The bootstrap is published by the server build** (`WpfLensPublishBootstrap`, restore then publish per
   RID into `artifacts/boot/<rid>`). Locally only the RIDs whose MSVC libraries exist can link; CI passes
-  `WpfLensBootRids=win-x64;win-x86;win-arm64`.
+  `WpfLensBootRids=win-x64+win-x86+win-arm64` - `+`, because an escaped `%3B` stays one literal item (it broke the first CI run) and the MSBuild command line splits on commas.
 
 ## Definition of done
 

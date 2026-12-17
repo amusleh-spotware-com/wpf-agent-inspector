@@ -52,7 +52,7 @@ internal static class Injector
             ?? throw ServerErrors.AttachFailed("LoadLibraryW was not found in " + image, "report this Windows build");
         var code = await RunRemoteAsync(process, kernel32.Base + (nint)loadLibrary, boot).ConfigureAwait(false);
 
-        if (code is 0 or >= CrashStatus)
+        if (LoadFailed(code, target.Architecture))
             throw ServerErrors.AttachFailed("the app could not load the bootstrap " + boot + " (remote status 0x" + code.ToString("X8", CultureInfo.InvariantCulture) + ")", "check that the bootstrap matches the app's architecture (" + target.Rid + ")");
 
         return ProcessModules.Read(process).FirstOrDefault(module => module.Path.Equals(boot, StringComparison.OrdinalIgnoreCase))?.Base
@@ -108,6 +108,9 @@ internal static class Injector
     }
 
     private const uint CrashStatus = 0xC0000000;
+
+    public static bool LoadFailed(uint exitCode, TargetArchitecture architecture) =>
+        exitCode is 0 || (architecture is TargetArchitecture.X86 && exitCode >= CrashStatus);
 
     private sealed class ThreadNotStartedException(string message) : Exception(message);
 

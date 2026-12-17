@@ -17,7 +17,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TieredPGO>true</TieredPGO>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <WpfLensBootRids Condition="'$(WpfLensBootRids)' == ''">win-x64;win-x86</WpfLensBootRids>
+    <WpfLensBootRids Condition="'$(WpfLensBootRids)' == ''">win-x64+win-x86</WpfLensBootRids>
     <WpfLensAgentOutput>$(MSBuildThisFileDirectory)../WpfLens.Agent/bin/$(Configuration)/</WpfLensAgentOutput>
     <WpfLensBootOutput>$(MSBuildThisFileDirectory)../../artifacts/boot/</WpfLensBootOutput>
   </PropertyGroup>
@@ -36,7 +36,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <WpfLensBootRid Include="$(WpfLensBootRids)" />
+    <WpfLensBootRid Include="$([MSBuild]::Unescape($(WpfLensBootRids.Replace('+', '%3B'))))" />
     <WpfLensBootSource Include="../WpfLens.Boot/*.cs;../WpfLens.Boot/WpfLens.Boot.csproj" />
     <WpfLensAgentFramework Include="net462;net8.0-windows;net11.0-windows" />
   </ItemGroup>

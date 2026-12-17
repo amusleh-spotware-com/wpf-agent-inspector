@@ -11,13 +11,26 @@ internal sealed record UiRoot(Visual Visual, IntPtr Handle, bool Visible, Dispat
     public bool IsPopup => Visual.GetType().Name is "PopupRoot";
 }
 
+internal sealed record RootScan(IReadOnlyList<UiRoot> Roots, int Busy)
+{
+    public string Note => Busy is 0 ? string.Empty : "\n" + Busy.ToString(CultureInfo.InvariantCulture) + " root(s) skipped: their UI thread did not answer within 10 s";
+}
+
 internal static class UiRoots
 {
     public static async Task<IReadOnlyList<UiRoot>> AllAsync(bool includeHidden, CancellationToken cancellationToken)
     {
-        var snapshots = await Task.WhenAll(Sources().Select(source => RootOfAsync(source, cancellationToken))).ConfigureAwait(false);
+        var scan = await ScanAsync(includeHidden, cancellationToken).ConfigureAwait(false);
 
-        return [.. snapshots.OfType<UiRoot>().Where(root => includeHidden || root.Visible)];
+        return scan.Busy > 0 ? throw AgentErrors.UiBusy() : scan.Roots;
+    }
+
+    public static async Task<RootScan> ScanAsync(bool includeHidden, CancellationToken cancellationToken)
+    {
+        var outcomes = await Task.WhenAll(Sources().Select(source => RootOfAsync(source, cancellationToken))).ConfigureAwait(false);
+        var roots = outcomes.Select(static outcome => outcome.Root).OfType<UiRoot>().Where(root => includeHidden || root.Visible).ToList();
+
+        return new RootScan(roots, outcomes.Count(static outcome => outcome.Busy));
     }
 
     public static async Task<UiRoot> MainAsync(CancellationToken cancellationToken)
@@ -40,17 +53,27 @@ internal static class UiRoots
     private static PresentationSource[] Sources() =>
         [.. PresentationSource.CurrentSources.OfType<PresentationSource>().Where(static source => !source.IsDisposed)];
 
-    private static async Task<UiRoot?> RootOfAsync(PresentationSource source, CancellationToken cancellationToken)
+    private static async Task<RootOutcome> RootOfAsync(PresentationSource source, CancellationToken cancellationToken)
     {
         try
         {
-            return await Ui.RunAsync(source.Dispatcher, () => Snapshot(source), cancellationToken).ConfigureAwait(false);
+            return new RootOutcome(await Ui.RunAsync(source.Dispatcher, () => Snapshot(source), cancellationToken).ConfigureAwait(false), false);
         }
-        catch (Exception exception) when (exception is AgentException or TimeoutException)
+        catch (TimeoutException)
         {
-            return null;
+            return new RootOutcome(null, true);
+        }
+        catch (AgentException exception) when (exception.Code is "UiThreadBusy")
+        {
+            return new RootOutcome(null, true);
+        }
+        catch (AgentException)
+        {
+            return new RootOutcome(null, false);
         }
     }
+
+    private sealed record RootOutcome(UiRoot? Root, bool Busy);
 
     private static UiRoot? Snapshot(PresentationSource source)
     {

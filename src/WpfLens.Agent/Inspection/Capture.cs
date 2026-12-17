@@ -10,6 +10,7 @@ internal readonly record struct Snapshot(string Text, byte[] Png);
 internal static class Capture
 {
     private const double StandardDpi = 96;
+    private const int MaxPng = 32 * 1024 * 1024;
 
     public static Snapshot Png(object target, int maxSize)
     {
@@ -24,6 +25,9 @@ internal static class Capture
         var scale = Math.Min(1.0, maxSize / Math.Max(size.Width * dpi.DpiScaleX, size.Height * dpi.DpiScaleY));
         var bitmap = Render(subject, size, dpi.DpiScaleX * scale, dpi.DpiScaleY * scale, Background(visual));
         var png = Encode(bitmap);
+
+        if (png.Length > MaxPng)
+            throw AgentErrors.Failed(Texts.Invariant($"the PNG is {png.Length / (1024 * 1024)} MB, over the 32 MB reply limit"), "lower maxSize=, or capture a smaller element");
         var text = Texts.Invariant($"{Describe.Short(target)} {Texts.Integer(size.Width)}x{Texts.Integer(size.Height)} dip -> {bitmap.PixelWidth}x{bitmap.PixelHeight} px png {(png.Length + 1023) / 1024} KB");
 
         return new Snapshot(text, png);

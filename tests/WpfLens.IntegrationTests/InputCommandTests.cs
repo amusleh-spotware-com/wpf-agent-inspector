@@ -108,5 +108,27 @@ public sealed class InputCommandTests(WpfHost host)
         Assert.Contains("#NoSuchThing is gone", gone, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task WaitFor_Gone_WhileTheUiThreadIsBlocked_AnswersBusyInsteadOfGone()
+    {
+        var deadline = WpfLens.Agent.Hosting.Ui.Deadline;
+        var blocked = host.Dispatcher.InvokeAsync(static () => Thread.Sleep(1500));
+
+        WpfLens.Agent.Hosting.Ui.Deadline = TimeSpan.FromMilliseconds(200);
+
+        try
+        {
+            var reply = await host.SendAsync("wait_for", ("element", "#NoSuchThing"), ("gone", "true"), ("timeoutMs", "100"));
+
+            Assert.False(reply.Succeeded, reply.Text);
+            Assert.StartsWith("ERROR UiThreadBusy", reply.Text, StringComparison.Ordinal);
+        }
+        finally
+        {
+            WpfLens.Agent.Hosting.Ui.Deadline = deadline;
+            await blocked.Task;
+        }
+    }
+
     private static string Value(string detail) => detail.Split('\n')[1];
 }

@@ -4,7 +4,7 @@ namespace WpfLens.Agent.Hosting;
 
 internal static class Ui
 {
-    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(10);
+    public static TimeSpan Deadline { get; set; } = TimeSpan.FromSeconds(10);
 
     public static Task<T> RunAsync<T>(Dispatcher? dispatcher, Func<T> work, CancellationToken cancellationToken) =>
         RunAsync(dispatcher, work, DispatcherPriority.Send, cancellationToken);

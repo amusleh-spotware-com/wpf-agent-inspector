@@ -7,6 +7,8 @@ internal sealed class PipeHost : IDisposable
 {
     private const int ReplyCapacity = 1024;
 
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(250);
+
     private readonly string pipeName;
     private readonly CommandRouter router;
     private readonly CancellationTokenSource stopping = new();
@@ -45,13 +47,27 @@ internal sealed class PipeHost : IDisposable
             {
                 pipe?.Dispose();
 
-                if (stopping.IsCancellationRequested)
+                if (stopping.IsCancellationRequested || !await BackOffAsync().ConfigureAwait(false))
                     return;
 
                 continue;
             }
 
             _ = Task.Run(() => ServeAsync(pipe));
+        }
+    }
+
+    private async Task<bool> BackOffAsync()
+    {
+        try
+        {
+            await Task.Delay(RetryDelay, stopping.Token).ConfigureAwait(false);
+
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
     }
 

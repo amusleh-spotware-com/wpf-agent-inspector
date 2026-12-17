@@ -34,7 +34,7 @@ jobs:
         run: dotnet restore WpfLens.slnx
 
       - name: Build
-        run: dotnet build WpfLens.slnx --no-restore -c Release "-p:WpfLensBootRids=win-x64%3Bwin-x86%3Bwin-arm64"
+        run: dotnet build WpfLens.slnx --no-restore -c Release -p:WpfLensBootRids=win-x64+win-x86+win-arm64
 
       - name: Test
         run: dotnet test WpfLens.slnx --no-build -c Release --logger "trx;LogFileName=results.trx" --results-directory artifacts/test-results
@@ -45,7 +45,7 @@ jobs:
           dotnet format style WpfLens.slnx --verify-no-changes --severity info
 
       - name: Pack
-        run: dotnet pack src/WpfLens.Server/WpfLens.Server.csproj -c Release -o artifacts/nupkg "-p:WpfLensBootRids=win-x64%3Bwin-x86%3Bwin-arm64"
+        run: dotnet pack src/WpfLens.Server/WpfLens.Server.csproj -c Release -o artifacts/nupkg -p:WpfLensBootRids=win-x64+win-x86+win-arm64
 
       - name: Verify the package payload
         shell: pwsh
