@@ -33,6 +33,8 @@ All notable changes to this project are documented here. The format follows
 - **`install --guard` only reminds**, and removes the denying hook an older version registered; tools of other MCP servers are never denied. The reminder and the server instructions end with `audit_ui` and `assert`. Covered by `GuardAdviceTests` and `GuardHooksTests`.
 - **`guest` registers its logon task from XML**: a stopped server starts again within a minute, and the task no longer has a run-time limit or battery stop. Covered by `GuestTaskXmlTests`.
 - **An `Internal` error names the command and its arguments**; text, values, keys, passwords and tokens appear only as their length. Covered by `CallArgumentsTests` and `InternalErrorTests`.
+- **`find_elements`** reads `query=` as a selector (`#Name`, `@AutomationId`, `Type#Name`, `Type[n]`, `"exact text"`), tries several words one by one, and on no match says what was searched, how many matches are not visible, and the closest elements. Covered by `FindQueryTests`, `FindElementsCommandTests` and `FindElementsE2ETests`.
+- **`get_tree` and the change summary hide text-editor internals**; `parts=true` shows them. Covered by `TextEditorTreeTests`.
 
 ### Fixed
 

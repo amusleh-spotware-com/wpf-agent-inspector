@@ -48,8 +48,8 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 
 | Question | Tool |
 |---|---|
-| what is on screen | `get_tree` (visual; `tree=logical`, `tree=automation`, `parts=true` for template internals) |
-| where is X | `find_elements query=<word>` first (name, automation id, text or type), then `type= name= automationId= text= property= value=` |
+| what is on screen | `get_tree` (visual; `tree=logical`, `tree=automation`, `parts=true` for template and text-editor internals) |
+| where is X | `find_elements query=<word, phrase or selector>` first (`#Name`, `@AutomationId`, `Type#Name`, `Type[n]`, `"exact text"`; `*` after `#` and `@`), then `type= name= automationId= text= property= value=`; no match lists what was searched and the closest elements |
 | what is at this point | `element_at x= y=` or `mouse=true` |
 | what has focus | `get_focus` |
 | app summary, windows, UI threads | `app_info` |

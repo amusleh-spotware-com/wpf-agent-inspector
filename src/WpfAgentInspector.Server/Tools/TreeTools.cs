@@ -10,7 +10,7 @@ public static class TreeTools
     public static Task<string> AppInfo(AgentGateway gateway, [Description(Text.App)] string? app = null, CancellationToken cancellationToken = default) =>
         gateway.TextAsync(app, "app_info", new ToolArguments(), cancellationToken);
 
-    [McpServerTool(Name = "get_tree", ReadOnly = true), Description("The live element tree, one indented line per node: eN id, type, #Name, @AutomationId, text, actual size and flags (hidden, collapsed, disabled, focused). tree=visual (default) hides control-template internals unless parts=true; tree=logical follows the logical tree; tree=automation shows UI Automation peers with their control type and supported patterns. Covers every window, popup and UI thread. Use instead of a screenshot to see what is on screen.")]
+    [McpServerTool(Name = "get_tree", ReadOnly = true), Description("The live element tree, one indented line per node: eN id, type, #Name, @AutomationId, text, actual size and flags (hidden, collapsed, disabled, focused). tree=visual (default) hides control-template and text-editor internals unless parts=true; tree=logical follows the logical tree; tree=automation shows UI Automation peers with their control type and supported patterns. Covers every window, popup and UI thread. Use instead of a screenshot to see what is on screen.")]
     public static Task<string> GetTree(
         AgentGateway gateway,
         [Description(Text.App)] string? app = null,
@@ -18,16 +18,16 @@ public static class TreeTools
         [Description("visual (default), logical or automation.")] string? tree = null,
         [Description("Maximum depth below the root, default 12.")] int? depth = null,
         [Description("Maximum nodes, default 400.")] int? max = null,
-        [Description("Show control-template parts (borders, presenters) too.")] bool parts = false,
+        [Description("Show control-template parts (borders, presenters) and text-editor internals too.")] bool parts = false,
         [Description("Include invisible roots such as closed popups.")] bool hidden = false,
         CancellationToken cancellationToken = default) =>
         gateway.TextAsync(app, "get_tree", new ToolArguments().Add("element", element).Add("tree", tree).Add("depth", depth).Add("max", max).Add("parts", parts).Add("hidden", hidden), cancellationToken);
 
-    [McpServerTool(Name = "find_elements", ReadOnly = true), Description("Search the live tree: query (one word matched against name, automation id, displayed text and type - start here), type (base types match unless exact=true), name (x:Name, * wildcards), automationId, text (contains, case-insensitive), or a property=value predicate such as property=IsEnabled value=False. Answers each match with its eN id and parent. Use instead of walking get_tree by hand.")]
+    [McpServerTool(Name = "find_elements", ReadOnly = true), Description("Search the live tree: query (a word or phrase matched against name, automation id, displayed text and type, or a selector - start here), type (base types match unless exact=true), name (x:Name, * wildcards), automationId, text (contains, case-insensitive), or a property=value predicate such as property=IsEnabled value=False. Answers each match with its eN id and parent; no match answers what was searched and the closest elements. Use instead of walking get_tree by hand.")]
     public static Task<string> FindElements(
         AgentGateway gateway,
         [Description(Text.App)] string? app = null,
-        [Description("Contained, case-insensitive, in the element's name, automation id, displayed text or type name.")] string? query = null,
+        [Description("Contained, case-insensitive, in the element's name, automation id, displayed text or type name; several words that match nothing together are tried one by one. Also a selector: #Name or @AutomationId (* wildcards), Type#Name, Type[n] or \"exact text\".")] string? query = null,
         [Description("Type name, e.g. Button or TextBox.")] string? type = null,
         [Description("Match the type exactly instead of including derived types.")] bool exact = false,
         [Description("x:Name, with * wildcards.")] string? name = null,

@@ -13,7 +13,7 @@ internal static class TreeCommands
     public static void Register(CommandRouter router)
     {
         router.Add("get_tree", TreeAsync);
-        router.Add("find_elements", FindAsync);
+        router.Add("find_elements", FindElements.AnswerAsync);
         router.Add("element_at", ElementAtAsync);
         router.Add("get_focus", FocusAsync);
         router.Add("app_info", AppInfo.DescribeAsync);
@@ -59,33 +59,6 @@ internal static class TreeCommands
 
     public static string RootSuffix(UiRoot root) =>
         (root.IsPopup ? " popup" : string.Empty) + (root.Visible ? string.Empty : " invisible") + " thread=" + root.Dispatcher.Thread.ManagedThreadId.ToString(CultureInfo.InvariantCulture);
-
-    private static async Task<CommandResult> FindAsync(CommandArguments arguments, CancellationToken cancellationToken)
-    {
-        var filter = ElementFilter.From(arguments);
-        var limit = arguments.Integer("max", 50, 1, 2000);
-        var found = new List<string>();
-        var total = 0;
-
-        foreach (var scope in await ScopesAsync(arguments.Text("root"), cancellationToken).ConfigureAwait(false))
-        {
-            var (lines, count) = await Ui.OnAsync(scope, () => filter.Search(scope, limit - found.Count), cancellationToken).ConfigureAwait(false);
-
-            found.AddRange(lines);
-            total += count;
-        }
-
-        var summary = total > found.Count
-            ? found.Count.ToString(CultureInfo.InvariantCulture) + "/" + total.ToString(CultureInfo.InvariantCulture) + " elements truncated - narrow with type=, name=, text= or root="
-            : found.Count.ToString(CultureInfo.InvariantCulture) + " elements";
-
-        return CommandResult.Of(summary + (found.Count is 0 ? string.Empty : "\n" + string.Join("\n", found)));
-    }
-
-    private static async Task<IReadOnlyList<object>> ScopesAsync(string? root, CancellationToken cancellationToken) =>
-        root is { Length: > 0 }
-            ? [await ElementSelector.ResolveAsync(root, cancellationToken).ConfigureAwait(false)]
-            : (await UiRoots.AllAsync(includeHidden: true, cancellationToken).ConfigureAwait(false)).Select(static root => (object)root.Visual).ToList();
 
     private static async Task<CommandResult> ElementAtAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {

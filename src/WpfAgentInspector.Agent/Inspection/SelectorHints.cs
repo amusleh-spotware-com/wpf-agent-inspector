@@ -21,17 +21,25 @@ internal static partial class SelectorHints
     private static Regex WordBreak() => WordBreakRegex;
 #endif
 
-    public static async Task<IReadOnlyList<string>> NearestAsync(string selector, CancellationToken cancellationToken)
-    {
-        var tokens = Tokens(Needle(selector));
+    public static Task<IReadOnlyList<string>> NearestAsync(string selector, CancellationToken cancellationToken) =>
+        RankedAsync(Tokens(Needle(selector)), LabelOf, cancellationToken);
 
+    public static Task<IReadOnlyList<string>> NearestTypeAsync(string type, CancellationToken cancellationToken)
+    {
+        var name = Needle(type);
+
+        return RankedAsync(Tokens(name.Substring(name.LastIndexOf('.') + 1)), static node => node.GetType().Name, cancellationToken);
+    }
+
+    private static async Task<IReadOnlyList<string>> RankedAsync(List<string> tokens, Func<object, string> label, CancellationToken cancellationToken)
+    {
         if (tokens.Count is 0)
             return [];
 
         var labels = new List<string>();
 
         foreach (var root in (await UiRoots.ScanAsync(includeHidden: true, cancellationToken).ConfigureAwait(false)).Roots)
-            labels.AddRange(await Ui.RunAsync(root.Dispatcher, () => Score(root.Visual, tokens), cancellationToken).ConfigureAwait(false));
+            labels.AddRange(await Ui.RunAsync(root.Dispatcher, () => Score(root.Visual, tokens, label), cancellationToken).ConfigureAwait(false));
 
         return [.. labels.Distinct(StringComparer.Ordinal).Take(Shown)];
     }
@@ -50,7 +58,7 @@ internal static partial class SelectorHints
     private static List<string> Tokens(string text) =>
         [.. WordBreak().Split(text).Where(static word => word.Length >= MinimumToken).Select(static word => word.ToUpperInvariant()).Distinct(StringComparer.Ordinal)];
 
-    private static List<string> Score(object root, List<string> tokens)
+    private static List<string> Score(object root, List<string> tokens, Func<object, string> label)
     {
         var hints = new List<Hint>();
         var pending = new Stack<object>();
@@ -62,7 +70,7 @@ internal static partial class SelectorHints
         {
             var node = pending.Pop();
 
-            if (Matched(node, tokens) is var score && score >= needed)
+            if (Matched(label(node), tokens) is var score && score >= needed)
                 hints.Add(new Hint(score, node));
 
             ElementSelector.PushChildren(pending, node);
@@ -71,11 +79,14 @@ internal static partial class SelectorHints
         return [.. hints.OrderByDescending(static hint => hint.Score).Take(Shown).Select(static hint => Describe.Node(hint.Node))];
     }
 
-    private static int Matched(object node, List<string> tokens)
-    {
-        var label = (Describe.NameOf(node) + " " + Describe.AutomationIdOf(node) + " " + Texts.Clip(Texts.Of(node) ?? string.Empty, LabelLimit)).ToUpperInvariant();
+    private static string LabelOf(object node) =>
+        Describe.NameOf(node) + " " + Describe.AutomationIdOf(node) + " " + Texts.Clip(Texts.Of(node) ?? string.Empty, LabelLimit);
 
-        return tokens.Count(token => TextScan.ContainsOrdinal(label, token));
+    private static int Matched(string label, List<string> tokens)
+    {
+        var upper = label.ToUpperInvariant();
+
+        return tokens.Count(token => TextScan.ContainsOrdinal(upper, token));
     }
 
     private sealed record Hint(int Score, object Node);
