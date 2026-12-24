@@ -58,6 +58,7 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | why is the binding empty | `binding_errors`, then `get_property` on the bound property |
 | change a value live to try a fix | `set_property name= value=` (`clear=true` restores styles) |
 | which style, setter or trigger won | `get_styles` (triggers marked ACTIVE) |
+| how does it look hovered, pressed, focused or disabled | `force_state element= state=hover` (or a VisualState name; no `state=` lists them), then `screenshot` / `audit_ui`, then `clear=true` |
 | which resource and where it is defined | `get_resources key=` |
 | why is it cut off / misplaced / invisible | `get_layout` |
 | is the UI done - clipped text, elements past the window, invented colours, unnamed buttons | `audit_ui` (every visible window, or `element=`) - run it before saying UI work is finished |

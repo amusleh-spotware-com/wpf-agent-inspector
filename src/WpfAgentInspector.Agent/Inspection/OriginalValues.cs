@@ -13,8 +13,11 @@ internal static class OriginalValues
         var values = Store.GetOrCreateValue(owner);
 
         if (!values.ContainsKey(property))
-            values[property] = new Original(owner.ReadLocalValue(property), owner.GetValue(property));
+            values[property] = Capture(owner, property);
     }
+
+    public static Original Capture(DependencyObject owner, DependencyProperty property) =>
+        new(owner.ReadLocalValue(property), owner.GetValue(property));
 
     public static bool TryRestore(DependencyObject owner, DependencyProperty property)
     {
@@ -27,7 +30,7 @@ internal static class OriginalValues
         return true;
     }
 
-    private static void Restore(DependencyObject owner, DependencyProperty property, Original original)
+    public static void Restore(DependencyObject owner, DependencyProperty property, Original original)
     {
         switch (original.Local)
         {
@@ -61,7 +64,7 @@ internal static class OriginalValues
         _ => false,
     };
 
-    private sealed class Original(object local, object effective)
+    internal sealed class Original(object local, object effective)
     {
         public object Local { get; } = local;
 

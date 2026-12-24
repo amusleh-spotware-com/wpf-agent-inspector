@@ -93,6 +93,8 @@ Every `eN` is an id the next call takes: `get_styles element=e10`.
 - **`invoke_method`** calls a view-model method or executes a command; **`set_property`** tries a fix
   live before you change the XAML, and **`set_resource`** swaps a theme brush or colour so every
   DynamicResource user repaints at once.
+- **`force_state`** holds a control in hover, pressed, focused, disabled or any VisualState without the mouse, so its trigger
+  styles can be checked; `clear=true` puts it back.
 - **`diff=true`** on `interact` and `send_input` answers what the action changed in the window's tree.
 - **`wait_for`** waits for a state instead of sleeping; **`trace_events`** shows which routed events
   fired and who handled them.
@@ -192,7 +194,7 @@ you, and `call --url ... --save shot.png` writes it on your machine. Both server
 | **Apps** | `list_apps` · `attach` · `launch` · `detach` · `app_info` |
 | **Trees** - replaces screenshots | `get_tree` · `find_elements` · `element_at` · `get_focus` |
 | **Properties & bindings** | `get_properties` · `get_property` · `set_property` · `binding_errors` |
-| **Styles & resources** | `get_styles` · `get_resources` |
+| **Styles & resources** | `get_styles` · `get_resources` · `force_state` |
 | **Code** | `list_methods` · `invoke_method` |
 | **Visuals** | `screenshot` · `highlight` · `get_layout` · `get_xaml` · `audit_ui` |
 | **View model and theme** | `get_datacontext` · `set_resource` |

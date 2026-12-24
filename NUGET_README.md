@@ -28,7 +28,7 @@ workspaces and points the agent at the WpfAgentInspector call instead; `--skill`
 | Apps | `list_apps` · `attach` · `launch` · `detach` · `app_info` |
 | Trees | `get_tree` · `find_elements` · `element_at` · `get_focus` |
 | Properties & bindings | `get_properties` · `get_property` · `set_property` · `binding_errors` |
-| Styles & resources | `get_styles` · `get_resources` |
+| Styles & resources | `get_styles` · `get_resources` · `force_state` |
 | Code | `list_methods` · `invoke_method` |
 | Visuals | `screenshot` · `highlight` · `get_layout` · `get_xaml` · `audit_ui` |
 | View model and theme | `get_datacontext` · `set_resource` |

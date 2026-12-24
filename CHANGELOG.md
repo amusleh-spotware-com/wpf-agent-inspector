@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`force_state`** holds an element in hover, pressed, focused, disabled or a VisualState of its template without the mouse or keyboard focus, names the triggers that became ACTIVE, and restores it with `clear=true`. Covered by `ForceStateCommandTests` and `ForceStateE2ETests`.
 
 - **`trace_log source=http`**: the app's outgoing HttpClient requests with status and time, or why they failed. No headers, bodies or query values are recorded, and the app's requests are not changed. .NET 8 and later; .NET Framework answers `Unsupported`. Covered by `HttpLogCommandTests` and `TraceLog_SourceHttp_OnAnInjectedNet10App_ShowsTheRequestAnImageSends`.
 

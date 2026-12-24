@@ -19,6 +19,7 @@ internal sealed class CommandRouter
         TreeCommands.Register(router);
         PropertyCommands.Register(router);
         StyleCommands.Register(router);
+        ForceStateCommands.Register(router);
         MethodCommands.Register(router);
         EventCommands.Register(router);
         VisualCommands.Register(router);
