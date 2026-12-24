@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
 ### Added
 - **`record`** keeps the successful `interact`, `send_input`, `set_focus`, `set_property`, `invoke_method`, `wait_for` and `assert` calls as steps with selectors that survive a restart, replays them with a first-failure stop, and exports them as JSON or as an xUnit + FlaUI test. The text of password boxes, and of calls that name a password, secret or token, is left out; read an export before you commit it. Covered by `RecordingTests`, `SelectorCommandTests` and `RecordE2ETests`.
 - **`emulate`** sets window size, layout scale, culture, theme dictionary and longer texts on the running app, undone by `reset=true` or when the agent stops. High contrast is Windows-wide and not offered. Covered by `EmulateCommandTests` and `EmulateE2ETests`.
@@ -188,7 +190,8 @@ All notable changes to this project are documented here. The format follows
   `UPDATE wpf-agent-inspector X -> Y is available - run: dotnet tool update -g WpfAgentInspector`. Covered by
   `Serve_WithANewerRelease_AppendsTheUpdateNoticeToAToolAnswer`.
 
-[Unreleased]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.2.0...v0.3.0
