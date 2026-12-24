@@ -64,7 +64,7 @@ internal static class FolderEnding
     }
 
     private static List<RunningImage> Fresh(List<RunningImage> running, FolderScope scope, HashSet<int> seen) =>
-        [.. running.Where(image => image.ImagePath is { } path && scope.Contains(path) && seen.Add(image.ProcessId))];
+        [.. running.Where(image => image.ImagePath is { Length: > 0 } path && scope.Contains(path) && seen.Add(image.ProcessId))];
 
     private static List<RunningImage> Unreadable(FolderScope scope, List<RunningImage> running)
     {

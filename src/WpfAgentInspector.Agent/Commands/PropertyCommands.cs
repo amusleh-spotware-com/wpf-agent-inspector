@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Data;
-using WpfAgentInspector.Agent.Diagnostics;
 using WpfAgentInspector.Agent.Hosting;
 using WpfAgentInspector.Agent.Inspection;
 
@@ -15,7 +14,7 @@ internal static class PropertyCommands
         router.Add("get_properties", PropertiesAsync);
         router.Add("get_property", PropertyAsync);
         router.Add("set_property", SetAsync);
-        router.Add("binding_errors", BindingErrorsAsync);
+        router.Add("binding_errors", BindingErrorsCommand.RunAsync);
     }
 
     private static async Task<CommandResult> PropertiesAsync(CommandArguments arguments, CancellationToken cancellationToken)
@@ -43,10 +42,10 @@ internal static class PropertyCommands
         var target = await ElementSelector.ResolveOrMainAsync(arguments.Text("element"), cancellationToken).ConfigureAwait(false);
         var path = arguments.Required("name");
 
-        return CommandResult.Of(await Ui.OnAsync(target, () => Detail(target, path), cancellationToken).ConfigureAwait(false));
+        return CommandResult.Of(await Ui.OnAsync(target, () => Detail(target, path, arguments.Flag("explain")), cancellationToken).ConfigureAwait(false));
     }
 
-    private static string Detail(object target, string path)
+    private static string Detail(object target, string path, bool explain)
     {
         var value = MemberPath.Read(target, path);
         var lines = new List<string>
@@ -59,6 +58,9 @@ internal static class PropertyCommands
             lines.AddRange(DependencyDetail(owner, property));
 
         lines.AddRange(Delve(value.Value));
+
+        if (explain)
+            lines.AddRange(BindingExplanation.Lines(value));
 
         return string.Join("\n", lines);
     }
@@ -74,7 +76,7 @@ internal static class PropertyCommands
 
     private static IEnumerable<string> Delve(object? value)
     {
-        if (value is null or string || value.GetType().IsPrimitive || value is Enum or decimal || IsElement(value))
+        if (value is null || IsLeaf(value))
             yield break;
 
         var rows = PropertyRows.Collect(value).Where(static row => row.Source is "CLR" || !row.IsDefault).Take(DelveLimit).ToList();
@@ -88,7 +90,8 @@ internal static class PropertyCommands
             yield return "  " + row.Name + " = " + row.Value;
     }
 
-    private static bool IsElement(object value) => value is System.Windows.Media.Visual or FrameworkContentElement;
+    private static bool IsLeaf(object value) =>
+        value is string or Enum or decimal or System.Windows.Media.Visual or FrameworkContentElement || value.GetType().IsPrimitive;
 
     private static async Task<CommandResult> SetAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
@@ -170,55 +173,6 @@ internal static class PropertyCommands
 
         return inner.StartsWith("Path=", StringComparison.Ordinal) ? inner.Substring(5) : inner;
     }
-
-    private static async Task<CommandResult> BindingErrorsAsync(CommandArguments arguments, CancellationToken cancellationToken)
-    {
-        var lines = new List<string>();
-
-        foreach (var root in await UiRoots.AllAsync(includeHidden: true, cancellationToken).ConfigureAwait(false))
-            lines.AddRange(await Ui.RunAsync(root.Dispatcher, () => BrokenBindings(root.Visual), cancellationToken).ConfigureAwait(false));
-
-        var traced = TraceLog.Unique("System.Windows.Data Error", 50);
-        var header = lines.Count.ToString(CultureInfo.InvariantCulture) + " broken bindings in the live tree, " + traced.Count.ToString(CultureInfo.InvariantCulture) + " binding errors traced since the agent started";
-
-        return CommandResult.Of(string.Join("\n", new[] { header }.Concat(lines).Concat(traced)));
-    }
-
-    private static List<string> BrokenBindings(object root)
-    {
-        var broken = new List<string>();
-        var pending = new Stack<object>();
-
-        pending.Push(root);
-
-        while (pending.Count > 0)
-        {
-            var node = pending.Pop();
-
-            if (node is DependencyObject dependency)
-                broken.AddRange(Broken(dependency));
-
-            ElementSelector.PushChildren(pending, node);
-        }
-
-        return broken;
-    }
-
-    private static IEnumerable<string> Broken(DependencyObject node)
-    {
-        var locals = node.GetLocalValueEnumerator();
-
-        while (locals.MoveNext())
-        {
-            if (locals.Current.Value is BindingExpressionBase expression && Bindings.IsError(expression))
-                yield return Describe.Short(node) + " ." + DependencyProperties.DisplayName(locals.Current.Property, node) + "  " + Bindings.Summary(node, locals.Current.Property).Text.TrimStart() + Validation(node);
-        }
-    }
-
-    private static string Validation(DependencyObject node) =>
-        System.Windows.Controls.Validation.GetHasError(node)
-            ? "  validation: " + string.Join("; ", System.Windows.Controls.Validation.GetErrors(node).Select(static error => ValueText.Format(error.ErrorContent)))
-            : string.Empty;
 
     private static string Revert(object target, string name)
     {

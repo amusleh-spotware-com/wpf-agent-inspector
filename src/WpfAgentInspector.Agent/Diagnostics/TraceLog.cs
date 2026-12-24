@@ -65,13 +65,6 @@ internal static class TraceLog
             Entries.Clear();
     }
 
-    public static List<string> Unique(string fragment, int limit) =>
-        [.. Snapshot()
-            .Where(entry => Inspection.TextScan.ContainsOrdinal(entry.Text, fragment))
-            .GroupBy(static entry => entry.Text, StringComparer.Ordinal)
-            .Take(limit)
-            .Select(static group => "trace: " + group.Key + (group.Count() > 1 ? "  x" + group.Count().ToString(CultureInfo.InvariantCulture) : string.Empty))];
-
     private static void RefreshKeepingListeners()
     {
         var sources = new[] { PresentationTraceSources.DataBindingSource, PresentationTraceSources.ResourceDictionarySource, PresentationTraceSources.MarkupSource };

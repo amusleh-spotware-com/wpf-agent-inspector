@@ -57,7 +57,7 @@ internal static class MemberPath
         return value;
     }
 
-    private static PathValue Indexed(PathValue parent, string index)
+    public static PathValue Indexed(PathValue parent, string index)
     {
         var owner = parent.Value ?? throw Null(parent);
 

@@ -110,4 +110,14 @@ public sealed class FolderEndingTests
 
     private static Process StartIdle() =>
         Process.Start(new ProcessStartInfo("ping", ["-n", "60", "127.0.0.1"]) { UseShellExecute = false, CreateNoWindow = true }) ?? throw new InvalidOperationException("ping did not start");
+
+    [Fact]
+    public async Task PathOf_AnExitedProcessWhoseHandleIsStillOpen_SaysExitedInsteadOfUnreadable()
+    {
+        using var process = Process.Start(new ProcessStartInfo("ping", "127.0.0.1 -n 1") { UseShellExecute = false, CreateNoWindow = true }) ?? throw new InvalidOperationException("ping did not start");
+
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(ProcessImage.Exited, ProcessImage.PathOf(process.Id));
+    }
 }

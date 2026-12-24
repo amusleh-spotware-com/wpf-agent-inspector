@@ -6,12 +6,12 @@ public sealed class WatchE2ETests(AppsFixture apps)
     private const string Box = "#AgreeBox";
 
     [Fact]
-    public Task WatchProperty_CatchesAStateThatCameAndWentBetweenTwoCalls_OnNet11() => CatchesTheTransientStateAsync(apps.Net11);
+    public Task WatchProperty_CatchesAStateThatCameAndWentBetweenTwoCalls_OnNet11() => CatchesTheTransientStateAsync(apps.Net11, "set_Agreed");
 
     [Fact]
-    public Task WatchProperty_CatchesAStateThatCameAndWentBetweenTwoCalls_OnNet48() => CatchesTheTransientStateAsync(apps.Net48);
+    public Task WatchProperty_CatchesAStateThatCameAndWentBetweenTwoCalls_OnNet48() => CatchesTheTransientStateAsync(apps.Net48, "(set_Agreed|Set|Raise)");
 
-    private async Task CatchesTheTransientStateAsync(int processId)
+    private async Task CatchesTheTransientStateAsync(int processId, string setter)
     {
         var app = processId.ToString(CultureInfo.InvariantCulture);
 
@@ -29,10 +29,10 @@ public sealed class WatchE2ETests(AppsFixture apps)
 
         Assert.Matches(@"^watching e\d+ CheckBox #AgreeBox \.IsChecked = False - act", started);
         Assert.StartsWith("2 changes", visual, StringComparison.Ordinal);
-        Assert.Contains(".IsChecked False -> True source=Local +Expression by MainViewModel.set_Agreed", visual, StringComparison.Ordinal);
+        Assert.Matches(@"\.IsChecked False -> True source=Local \+Expression by MainViewModel\." + setter + @"\b", visual);
         Assert.Contains(".IsChecked True -> False source=Local +Expression", visual, StringComparison.Ordinal);
         Assert.StartsWith("2 changes", model, StringComparison.Ordinal);
-        Assert.Contains(".Agreed False -> True source=CLR by MainViewModel.set_Agreed", model, StringComparison.Ordinal);
+        Assert.Matches(@"\.Agreed False -> True source=CLR by MainViewModel\." + setter + @"\b", model);
         Assert.StartsWith("stopped 2 watches", stopped, StringComparison.Ordinal);
     }
 

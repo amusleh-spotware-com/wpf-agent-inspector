@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format follows
 
 - **`trace_log source=http`**: the app's outgoing HttpClient requests with status and time, or why they failed. No headers, bodies or query values are recorded, and the app's requests are not changed. .NET 8 and later; .NET Framework answers `Unsupported`. Covered by `HttpLogCommandTests` and `TraceLog_SourceHttp_OnAnInjectedNet10App_ShowsTheRequestAnImageSends`.
 - **`install --guard-strict`** also denies shell commands that capture the screen or drive a UI by script. Covered by `Install_GuardStrict_AddsTheDenyingHook_AndGuardRemovesIt`.
+- **`get_property explain=true`** walks a binding from its source hop by hop and marks the segment that is null, missing or throws. Covered by `BindingExplainTests`.
 
 
 ### Changed
@@ -35,6 +36,7 @@ All notable changes to this project are documented here. The format follows
 - **An `Internal` error names the command and its arguments**; text, values, keys, passwords and tokens appear only as their length. Covered by `CallArgumentsTests` and `InternalErrorTests`.
 - **`find_elements`** reads `query=` as a selector (`#Name`, `@AutomationId`, `Type#Name`, `Type[n]`, `"exact text"`), tries several words one by one, and on no match says what was searched, how many matches are not visible, and the closest elements. Covered by `FindQueryTests`, `FindElementsCommandTests` and `FindElementsE2ETests`.
 - **`get_tree` and the change summary hide text-editor internals**; `parts=true` shows them. Covered by `TextEditorTreeTests`.
+- **`binding_errors`** folds traced errors of one shape to the newest example with `xN`, does not repeat a listed live binding, and lists 30 lines by default; `max=` and `verbose=true` widen it. Covered by `TraceFoldTests` and `BindingErrorsFoldTests`.
 
 ### Fixed
 

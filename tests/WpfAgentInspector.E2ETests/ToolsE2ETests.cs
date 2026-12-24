@@ -77,6 +77,16 @@ public sealed partial class ToolsE2ETests(AppsFixture apps)
     }
 
     [Fact]
+    public async Task GetProperty_Explain_NamesTheMissingSegmentAndTheViewModelType()
+    {
+        var explained = await apps.Net11Async("get_property", Args.Of(("element", "#BrokenBinding"), ("name", "Text"), ("explain", true)));
+
+        Assert.Matches(@"  source: MainViewModel \(DataContext of e\d+ TextBlock #BrokenBinding\)\n", explained);
+        Assert.Contains("  .DoesNotExist - MainViewModel has no property 'DoesNotExist'", explained, StringComparison.Ordinal);
+        Assert.Contains("  <- stops here\n  target: .Text = \"\"", explained, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task SetProperty_ChangesTheLiveValue()
     {
         var set = await apps.Net11Async("set_property", Args.Of(("element", "#ClickCount"), ("name", "FontSize"), ("value", "20")));
@@ -89,11 +99,14 @@ public sealed partial class ToolsE2ETests(AppsFixture apps)
     [Fact]
     public async Task BindingErrors_FindTheBrokenBindingFromStartup()
     {
-        var errors = await apps.Net11Async("binding_errors", Args.Of());
+        var errors = await apps.Net11Async("binding_errors", Args.Of(("max", 5)));
+        var verbose = await apps.Net11Async("binding_errors", Args.Of(("verbose", true)));
 
         Assert.Contains("TextBlock #BrokenBinding .Text  +Binding(DoesNotExist PathError)", errors, StringComparison.Ordinal);
-        Assert.Contains("trace: System.Windows.Data Error: 40", errors, StringComparison.Ordinal);
-        Assert.Contains("DoesNotExist", errors, StringComparison.Ordinal);
+        Assert.Matches(@"^[^\n]* - not listed: [1-9]\d* traced for a live binding", errors);
+        Assert.DoesNotContain("BindingExpression:Path=DoesNotExist;", errors, StringComparison.Ordinal);
+        Assert.Contains("trace: System.Windows.Data Error: 40", verbose, StringComparison.Ordinal);
+        Assert.Contains("BindingExpression:Path=DoesNotExist;", verbose, StringComparison.Ordinal);
     }
 
     [Fact]

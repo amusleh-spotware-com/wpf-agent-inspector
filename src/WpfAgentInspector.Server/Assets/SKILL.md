@@ -55,7 +55,7 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | app summary, windows, UI threads | `app_info` |
 | every value and where it comes from | `get_properties` (`all=true`, `filter=`) |
 | one value in depth, its binding, delve into the view model | `get_property name=DataContext.Customer.Name` |
-| why is the binding empty | `binding_errors`, then `get_property` on the bound property |
+| why is the binding empty | `binding_errors` (alike traces fold to one `xN`; `max=`, `verbose=true` for all), then `get_property name=Text explain=true`: which path segment is null, missing or throws |
 | change a value live to try a fix | `set_property name= value=` (`clear=true` restores styles) |
 | which style, setter or trigger won | `get_styles` (triggers marked ACTIVE) |
 | how does it look hovered, pressed, focused or disabled | `force_state element= state=hover` (or a VisualState name; no `state=` lists them), then `screenshot` / `audit_ui`, then `clear=true` |

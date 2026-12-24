@@ -52,7 +52,7 @@ the UI the way assistive technology does. The answer is a fact from the object g
 | You ask | The guessing way | WpfAgentInspector |
 |---|---|---|
 | What is on screen? | a desktop screenshot, ~640 tokens for 800×600, read by eye | `get_tree` - every element with its id, name, text, size and state, ~300 tokens for the sample window |
-| Why is this label empty? | read the XAML, read the view model, guess | `binding_errors` names the broken binding and path; `get_property` shows source, status and resolved source |
+| Why is this label empty? | read the XAML, read the view model, guess | `binding_errors` names the broken binding and path; `get_property explain=true` walks the path and marks the segment that is null or missing |
 | Why is it red? | search the styles | `get_styles` lists the style, every setter, and each trigger marked **ACTIVE** or inactive |
 | Why is it cut off? | crop a screenshot | `get_layout` - sizes, margins, alignment, layout slot, "clipped" |
 | Is it done? | eyeball a screenshot | `audit_ui` - clipped text, elements past the window, colours in no theme dictionary, buttons with no accessible name, text below the WCAG contrast ratio |

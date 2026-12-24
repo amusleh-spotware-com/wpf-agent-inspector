@@ -144,7 +144,7 @@ internal static class Bindings
             yield return "  Path=" + (child.ParentBinding.Path?.Path ?? ".") + " Status=" + child.Status + " -> " + Resolved(child);
     }
 
-    private static string SourceOf(Binding binding) => binding switch
+    public static string SourceOf(Binding binding) => binding switch
     {
         { ElementName.Length: > 0 } => "ElementName=" + binding.ElementName,
         { RelativeSource: { } relative } => "RelativeSource=" + relative.Mode + (relative.AncestorType is { } ancestor ? " " + ancestor.Name : string.Empty),

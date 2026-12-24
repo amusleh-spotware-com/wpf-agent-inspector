@@ -1,20 +1,25 @@
+using System.Runtime.InteropServices;
+
 namespace WpfAgentInspector.Server.Native;
 
 internal static unsafe class ProcessImage
 {
+    public const string Exited = "";
+
     private const int PathCapacity = 4096;
+    private const int AccessDenied = 5;
 
     public static string? PathOf(int processId)
     {
         using var process = Win32.OpenProcess(Win32.LimitedQueryAccess, false, processId);
 
         if (process.IsInvalid)
-            return null;
+            return Marshal.GetLastPInvokeError() is AccessDenied ? null : Exited;
 
         var buffer = stackalloc char[PathCapacity];
         var length = (uint)PathCapacity;
 
-        return Win32.QueryFullProcessImageName(process, 0, buffer, ref length) ? new string(buffer, 0, (int)length) : null;
+        return Win32.QueryFullProcessImageName(process, 0, buffer, ref length) ? new string(buffer, 0, (int)length) : Exited;
     }
 
     public static int ParentOf(int processId)
