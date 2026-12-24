@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Threading;
-using WpfAgentInspector.Agent.Hosting;
 using WpfAgentInspector.Agent.Inspection;
 
 namespace WpfAgentInspector.Agent.Diagnostics;
@@ -29,6 +28,7 @@ internal sealed class PropertyWatch
         }
         catch
         {
+            ended = true;
             Detach();
 
             throw;
@@ -100,7 +100,12 @@ internal sealed class PropertyWatch
 
     private void Attach(object element)
     {
-        owners = [.. WatchedPath.Owners(Path).Select(owner => OwnerSource(element, owner)).OfType<ChangeSource>()];
+        foreach (var owner in WatchedPath.Owners(Path))
+        {
+            if (OwnerSource(element, owner) is { } attached)
+                owners.Add(attached);
+        }
+
         source = ChangeSource.Of(element, Path, OnChanged);
         last = source.Read().Text;
     }
@@ -130,7 +135,7 @@ internal sealed class PropertyWatch
         {
             return ChangeSource.Of(element, owner, _ => OnOwnerChanged(owner));
         }
-        catch (AgentException)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             return null;
         }
@@ -140,10 +145,10 @@ internal sealed class PropertyWatch
 
     private void OnOwnerChanged(string owner)
     {
-        var caller = AppFrames.Caller();
-
-        if (target.Target is not { } element)
+        if (ended || target.Target is not { } element)
             return;
+
+        var caller = AppFrames.Caller();
 
         if (element is DispatcherObject { Dispatcher: { } dispatcher } && !dispatcher.CheckAccess())
             _ = dispatcher.InvokeAsync(() => Follow(element, owner, caller), DispatcherPriority.Send);

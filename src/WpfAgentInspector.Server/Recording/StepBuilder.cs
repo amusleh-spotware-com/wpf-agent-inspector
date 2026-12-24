@@ -37,7 +37,8 @@ internal static class StepBuilder
 
     public static RecordedStep Build(RecordedStep call, ElementTarget target)
     {
-        var hidden = call.Arguments.Where(pair => Hides(call, pair, target.Secret)).Select(static pair => pair.Key).ToHashSet(StringComparer.Ordinal);
+        var isSecret = target.Secret || NamesASecret(call) || Names(target.Selector, SecretNames);
+        var hidden = call.Arguments.Where(pair => Hides(call, pair, isSecret)).Select(static pair => pair.Key).ToHashSet(StringComparer.Ordinal);
         var kept = call.Arguments
             .Where(static pair => pair.Key is not "diff")
             .Select(pair => KeyValuePair.Create(pair.Key, hidden.Contains(pair.Key) ? RecordedStep.Redacted : Stable(pair, target)))
@@ -67,18 +68,17 @@ internal static class StepBuilder
         ("send_input", "text") => secret,
         ("send_input", "keys") => secret && !OnlyNavigates(pair.Value),
         ("interact", "value") => secret && IsAction(call, "set-value"),
-        ("set_property", "value") or ("wait_for" or "assert", "equals") => NamesASecret(call),
-        ("invoke_method", "args") => NamesASecret(call) || SignsIn(call),
+        ("set_property", "value") or ("wait_for" or "assert", "equals") => secret,
+        ("invoke_method", "args") => secret || Names(call.Argument("method"), SignInNames),
         _ => false,
     };
 
     private static bool OnlyNavigates(string keys) => keys.Split(',', StringSplitOptions.TrimEntries).All(Navigation.Contains);
 
     private static bool NamesASecret(RecordedStep call) =>
-        NamingArguments.Any(name => call.Argument(name) is { } value && value.AsSpan().ContainsAny(SecretNames));
+        NamingArguments.Any(name => Names(call.Argument(name), SecretNames));
 
-    private static bool SignsIn(RecordedStep call) =>
-        call.Argument("method") is { } method && method.AsSpan().ContainsAny(SignInNames);
+    private static bool Names(string? value, SearchValues<string> words) => value.AsSpan().ContainsAny(words);
 
     private static bool IsAction(RecordedStep call, string action) =>
         call.Tool is "interact" && string.Equals(call.Argument("action"), action, StringComparison.OrdinalIgnoreCase);

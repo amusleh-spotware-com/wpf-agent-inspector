@@ -175,7 +175,8 @@ newest tag. Use `/release`.
 - **A target that builds other projects must skip `DesignTimeBuild`**, or `dotnet format` cannot load the project, prints
   `Required references did not load`, skips it and exits 0; `.github/scripts/verify-format.ps1` fails on that line.
 - **`DragDrop.DoDragDrop` blocks the UI thread until real mouse input arrives.** An in-app gesture that starts one is woken
-  by `DragLoopWaker` and cancelled by `DragDropGuard`; without it a test held the thread for 299 s.
+  by `DragLoopWaker` and cancelled by `DragDropGuard`; without it a test held the thread for 299 s. It posts Escape only to
+  OLE's own window (`CLIPBRDWNDCLASS`): posted to any captured window, it answered a dialog the user was pressing OK in with Cancel.
 
 - **A test that starts the server must isolate `CLAUDE_CONFIG_DIR` too**, not only `WPF_AGENT_INSPECTOR_HOME`
   (`ServerProcess.IsolatedEnvironment`): the start-up refresh rewrote the developer's real settings file.

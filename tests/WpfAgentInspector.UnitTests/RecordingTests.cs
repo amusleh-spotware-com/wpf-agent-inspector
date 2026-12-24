@@ -45,6 +45,13 @@ public sealed class RecordingTests
         Assert.DoesNotContain(typed, RecordingFile.Write(new RecordedFlow("App", null, [step])), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("send_input", "text", "hunter2", "#ApiToken")]
+    [InlineData("assert", "equals", "hunter2", "#PasswordText")]
+    [InlineData("set_property", "value", "hunter2", "@ClientSecret")]
+    public void Build_AnElementIdWhoseSelectorNamesASecret_HidesItsText(string tool, string argument, string typed, string selector) =>
+        Assert.Equal("<not recorded>", StepBuilder.Build(Call(tool, ("element", "e12"), (argument, typed)), new ElementTarget(false, selector)).Argument(argument));
+
     [Fact]
     public void Build_AnOrdinaryCheckOrCall_KeepsItsText()
     {

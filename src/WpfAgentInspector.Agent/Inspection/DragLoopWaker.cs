@@ -7,9 +7,8 @@ internal sealed class DragLoopWaker : IDisposable
     private const uint MouseMove = 0x0200;
     private const uint KeyDown = 0x0100;
     private const int Escape = 0x1B;
-    private const int MovesOrShowsAMenu = 0x1E;
     private const int ClassCapacity = 256;
-    private const string WpfWindowClass = "HwndWrapper[";
+    private const string OleDragWindowClass = "CLIPBRDWNDCLASS";
 
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(150);
 
@@ -32,13 +31,13 @@ internal sealed class DragLoopWaker : IDisposable
     }
 
     private static bool IsDragLoop(NativeMethods.GuiThreadInfo info) =>
-        info.Capture != IntPtr.Zero && (info.Flags & MovesOrShowsAMenu) is 0 && !IsWpfWindow(info.Capture) && !ModalDialogs.AnyOpen();
+        info.Capture != IntPtr.Zero && IsOleDragWindow(info.Capture);
 
-    private static bool IsWpfWindow(IntPtr window)
+    private static bool IsOleDragWindow(IntPtr window)
     {
         var name = new char[ClassCapacity];
         var length = NativeMethods.GetClassName(window, name, name.Length);
 
-        return new string(name, 0, length).StartsWith(WpfWindowClass, StringComparison.Ordinal);
+        return string.Equals(new string(name, 0, length), OleDragWindowClass, StringComparison.OrdinalIgnoreCase);
     }
 }

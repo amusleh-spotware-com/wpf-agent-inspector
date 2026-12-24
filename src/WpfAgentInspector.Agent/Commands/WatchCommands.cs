@@ -6,6 +6,8 @@ namespace WpfAgentInspector.Agent.Commands;
 
 internal static class WatchCommands
 {
+    private const string IndexNote = "\nnote: [index] follows the item that is there now, not a later one in its place";
+
     public static void Register(CommandRouter router) => router.Add("watch_property", WatchAsync);
 
     private static async Task<CommandResult> WatchAsync(CommandArguments arguments, CancellationToken cancellationToken) =>
@@ -27,7 +29,7 @@ internal static class WatchCommands
         var since = WatchLog.Last;
         var started = await Ui.OnAsync(target, () => PropertyWatches.Start(target, path).Render(), cancellationToken).ConfigureAwait(false);
 
-        return CommandResult.Of("watching " + started + " - act, then watch_property action=read" + (since > 0 ? " since=" + since.ToString(CultureInfo.InvariantCulture) : string.Empty));
+        return CommandResult.Of("watching " + started + " - act, then watch_property action=read" + (since > 0 ? " since=" + since.ToString(CultureInfo.InvariantCulture) : string.Empty) + (path.Any(static letter => letter is '[') ? IndexNote : string.Empty));
     }
 
     private static CommandResult Stopped(int count) =>

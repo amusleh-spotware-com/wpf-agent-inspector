@@ -39,9 +39,50 @@ public sealed class WatchedOwnerTests(WpfHost host)
         }
     }
 
+    [Fact]
+    public async Task WatchProperty_RefusedBecauseAGetterInThePathThrows_LeavesNoHandlerInTheApp()
+    {
+        var model = new Rows { Selected = new Row("Ready") };
+        var window = await host.ShowAsync("ThrowingOwner", () => new TextBlock { Name = "ThrowingBlock", DataContext = model });
+
+        try
+        {
+            var reply = await host.SendAsync("watch_property", ("action", "start"), ("element", "#ThrowingBlock"), ("name", "Selected.Broken.Status"));
+
+            Assert.False(reply.Succeeded, reply.Text);
+            Assert.False(model.IsObserved, "a refused watch left its handler on the view model");
+        }
+        finally
+        {
+            await host.CloseAsync(window);
+        }
+    }
+
+    [Fact]
+    public async Task WatchProperty_OnAnIndexedPath_SaysThatItFollowsTheItemOfNow()
+    {
+        var window = await host.ShowAsync("IndexedOwner", static () => new TextBlock { Name = "IndexedBlock", DataContext = new Rows { All = [new Row("Ready")] } });
+
+        try
+        {
+            var started = await host.TextAsync("watch_property", ("action", "start"), ("element", "#IndexedBlock"), ("name", "All[0].Status"));
+
+            Assert.EndsWith("\nnote: [index] follows the item that is there now, not a later one in its place", started, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await host.TextAsync("watch_property", ("action", "stop"));
+            await host.CloseAsync(window);
+        }
+    }
+
     private sealed class Rows : INotifyPropertyChanged
     {
         public event PropertyChangedEventHandler? PropertyChanged;
+
+        public bool IsObserved => PropertyChanged is not null;
+
+        public List<Row> All { get; init; } = [];
 
         public Row? Selected
         {
@@ -57,6 +98,8 @@ public sealed class WatchedOwnerTests(WpfHost host)
     private sealed class Row(string status) : INotifyPropertyChanged
     {
         public event PropertyChangedEventHandler? PropertyChanged;
+
+        public Row Broken => throw new InvalidOperationException("no row behind " + Status);
 
         public string Status
         {
