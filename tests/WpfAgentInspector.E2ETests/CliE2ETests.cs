@@ -186,4 +186,17 @@ public sealed class CliE2ETests
             AppsFixture.KillQuietly(processId);
         }
     }
+
+    [Fact]
+    public async Task Call_AnswersFromItsOwnProcess_WithoutStartingAServerChild()
+    {
+        var trace = Path.Combine(Repository.IsolatedDirectory("trace"), "host.txt");
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal) { ["COREHOST_TRACE"] = "1", ["COREHOST_TRACEFILE"] = trace };
+        var (exit, output) = await RunAsync(["call", "get_tree", "--json", "{\"app\":\"2147483646\"}"], string.Empty, environment);
+        var started = (await File.ReadAllLinesAsync(trace, TestContext.Current.CancellationToken)).Count(static line => line.StartsWith("--- Invoked dotnet ", StringComparison.Ordinal));
+
+        Assert.Equal(0, exit);
+        Assert.Equal("ERROR AttachFailed: pid 2147483646 is not running\nremedy: call list_apps for the running WPF apps" + Environment.NewLine, output);
+        Assert.Equal(1, started);
+    }
 }
