@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
@@ -18,7 +19,9 @@ internal sealed class AuditReport(int limit)
 
     public List<string> Unnamed { get; } = [];
 
-    public Dictionary<Color, List<string>> OffTheme { get; } = [];
+    public ColorReport Colors { get; } = new();
+
+    public ContrastReport Contrast { get; } = new();
 
     public void Add(List<string> findings, string line)
     {
@@ -26,31 +29,22 @@ internal sealed class AuditReport(int limit)
             findings.Add(line);
     }
 
-    public void AddColor(Color color, string use)
-    {
-        if (!OffTheme.TryGetValue(color, out var uses))
-            OffTheme[color] = uses = [];
-
-        uses.Add(use);
-    }
-
     public string Render()
     {
-        var uses = OffTheme.Values.Sum(static list => list.Count);
-        var header = Texts.Invariant($"audit_ui: {Clipped.Count} clipped text, {Outside.Count} outside the window, {OffTheme.Count} off-theme colours ({uses} uses), {Unnamed.Count} unnamed controls - {Checked} elements checked")
+        var colors = Colors.OffTheme();
+        var uses = colors.Sum(static pair => pair.Value.Uses);
+        var header = Texts.Invariant($"audit_ui: {Clipped.Count} clipped text, {Outside.Count} outside the window, {colors.Count} off-theme colours ({uses} uses), {Unnamed.Count} unnamed controls, {Contrast.Failures} low contrast - {Checked} elements checked")
             + (Truncated ? " - stopped at the element budget; pass element= to audit one part of the window" : string.Empty);
         var lines = new List<string> { header };
 
         Section(lines, "clipped text (the text needs more room than it has):", Clipped);
         Section(lines, "outside the window:", Outside);
-        Section(lines, "off-theme colours (in no resource dictionary of the app - use a theme resource):", [.. OffTheme.OrderByDescending(static pair => pair.Value.Count).Take(limit).Select(ColorLine)]);
+        Section(lines, "off-theme colours (in no resource dictionary of the app - use a theme resource):", [.. colors.Take(limit).Select(ColorReport.Line)]);
         Section(lines, "unnamed controls (no text, AutomationProperties.Name or ToolTip):", Unnamed);
+        lines.AddRange(Contrast.Lines(limit));
 
         return string.Join("\n", lines);
     }
-
-    private static string ColorLine(KeyValuePair<Color, List<string>> pair) =>
-        "  " + pair.Key.ToString(CultureInfo.InvariantCulture) + " x" + pair.Value.Count.ToString(CultureInfo.InvariantCulture) + ": " + string.Join(", ", pair.Value.Take(6)) + (pair.Value.Count > 6 ? ", ..." : string.Empty);
 
     private static void Section(List<string> lines, string title, List<string> findings)
     {
@@ -102,13 +96,16 @@ internal static class UiAudit
         if (element is TextBlock text && AuditChecks.ClippedText(text) is { } clipped)
             report.Add(report.Clipped, clipped);
 
+        if (element is TextBlock block)
+            ContrastAudit.Check(block, report.Contrast);
+
         if (window is not null && AuditChecks.Overflow(element, window) is { } outside)
             report.Add(report.Outside, outside);
 
         if (element is ButtonBase button && AuditChecks.IsUnnamed(button))
             report.Add(report.Unnamed, Describe.Node(button));
 
-        ColorAudit.CheckColors(element, palette, report);
+        ColorAudit.CheckColors(element, palette, report.Colors);
     }
 }
 
@@ -195,12 +192,17 @@ internal static class ColorAudit
     private static readonly DependencyProperty[] PanelBrushes = [Panel.BackgroundProperty];
     private static readonly DependencyProperty[] ShapeBrushes = [Shape.FillProperty, Shape.StrokeProperty];
 
-    public static void CheckColors(FrameworkElement element, ResourcePalette palette, AuditReport report)
+    public static void CheckColors(FrameworkElement element, ResourcePalette palette, ColorReport report)
     {
         foreach (var property in BrushesOf(element))
         {
-            if (OffTheme(element, property, palette) is SolidColorBrush brush)
-                report.AddColor(brush.Color, Handles.Label(element) + " " + element.GetType().Name + "." + property.Name + " " + DependencyPropertyHelper.GetValueSource(element, property).BaseValueSource);
+            if (element.GetValue(property) is not SolidColorBrush brush || palette.Contains(brush.Color))
+                continue;
+
+            if (IsBoundToData(element, property))
+                report.Learn(brush.Color);
+            else if (IsAuthored(element, property))
+                report.Add(brush.Color, element, property);
         }
     }
 
@@ -214,8 +216,11 @@ internal static class ColorAudit
         _ => [],
     };
 
-    private static SolidColorBrush? OffTheme(FrameworkElement element, DependencyProperty property, ResourcePalette palette) =>
-        element.GetValue(property) is SolidColorBrush brush && !palette.Contains(brush.Color) && IsAuthored(element, property) ? brush : null;
+    private static bool IsBoundToData(FrameworkElement element, DependencyProperty property) =>
+        BindingOperations.GetBindingExpressionBase(element, property) is { } expression && !PassesOnABrush(expression);
+
+    private static bool PassesOnABrush(BindingExpressionBase expression) =>
+        expression is BindingExpression { ResolvedSource: UIElement, ResolvedSourcePropertyName: "Background" or "Foreground" or "BorderBrush" or "Fill" or "Stroke" };
 
     private static bool IsAuthored(FrameworkElement element, DependencyProperty property)
     {

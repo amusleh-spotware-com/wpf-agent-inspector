@@ -6,7 +6,7 @@ namespace WpfAgentInspector.Server.Tools;
 [McpServerToolType]
 public static class AuditTools
 {
-    [McpServerTool(Name = "audit_ui", ReadOnly = true), Description("Check what a screenshot hides, before calling UI work done: clipped text (a TextBlock whose text needs more room than it has - long labels, translations), elements that extend past the window, off-theme colours (a brush whose colour is in no resource dictionary of the app - an invented colour instead of a theme resource) grouped by colour with every use, and buttons with no text, AutomationProperties.Name or ToolTip. Scans every visible window, or element= only.")]
+    [McpServerTool(Name = "audit_ui", ReadOnly = true), Description("Check what a screenshot hides, before calling UI work done: clipped text (a TextBlock whose text needs more room than it has - long labels, translations), elements that extend past the window, off-theme colours (a brush whose colour is in no resource dictionary of the app - an invented colour instead of a theme resource) grouped by colour with its uses - a colour that arrives through a data binding counts as a theme colour - buttons with no text, AutomationProperties.Name or ToolTip, and text contrast by WCAG 2.2 (4.5:1, large text 3:1) of every enabled TextBlock against the colour painted behind it: a pass is silent, a fail names both colours and the ratio, and needs review counts text on a gradient, image, effect or overlap. Scans every visible window, or element= only.")]
     public static Task<string> AuditUi(
         AgentGateway gateway,
         [Description(Text.App)] string? app = null,
