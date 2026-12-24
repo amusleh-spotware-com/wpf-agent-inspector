@@ -97,8 +97,11 @@ jobs:
           "ARM64 C++ build tools: $tools"
           "interactive session: $([Environment]::UserInteractive), OS architecture: $([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"
 
+      - name: Restore
+        run: dotnet restore WpfAgentInspector.slnx -p:WpfAgentInspectorBootRids=win-arm64
+
       - name: Build
-        run: dotnet build tests/WpfAgentInspector.E2ETests/WpfAgentInspector.E2ETests.csproj -c Release -p:WpfAgentInspectorBootRids=win-arm64
+        run: dotnet build tests/WpfAgentInspector.E2ETests/WpfAgentInspector.E2ETests.csproj --no-restore -c Release -p:WpfAgentInspectorBootRids=win-arm64
 
       - name: Launch and attach to a native arm64 app
         run: dotnet test tests/WpfAgentInspector.E2ETests/WpfAgentInspector.E2ETests.csproj --no-build -c Release --filter "FullyQualifiedName~NativeArchitectureE2ETests" --logger "console;verbosity=normal" --logger "trx;LogFileName=arm64.trx" --results-directory artifacts/test-results
