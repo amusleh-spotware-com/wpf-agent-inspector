@@ -9,9 +9,10 @@ internal static class LaunchConnection
     private static readonly TimeSpan LateSuccessor = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan ExplainedExit = TimeSpan.FromSeconds(2);
 
-    public static async Task<string> ConnectAsync(SessionRegistry sessions, LaunchedApp launched, TimeSpan timeout, CancellationToken cancellationToken)
+    public static async Task<string> ConnectAsync(SessionRegistry sessions, LaunchedApp launched, LaunchRequest request, CancellationToken cancellationToken)
     {
         var processId = launched.Process.Id;
+        var timeout = request.Timeout;
 
         await Launcher.WaitForAgentAsync(processId, launched.Mode.StartsWith("startup", StringComparison.Ordinal), timeout, cancellationToken).ConfigureAwait(false);
 
@@ -19,14 +20,15 @@ internal static class LaunchConnection
 
         await ReadyAsync(session, launched, timeout, cancellationToken).ConfigureAwait(false);
 
+        var shown = await LaunchWait.UntilShownAsync(session, launched, request.WaitFor, timeout, cancellationToken).ConfigureAwait(false);
         var summary = await session.Client.SendAsync("app_info", [], TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false);
 
-        return "launched " + session.Label + " (" + launched.Mode + ")\n" + summary.Text;
+        return "launched " + session.Label + " (" + launched.Mode + ")" + LaunchEnvironment.Describe(request.Variables) + shown + "\n" + summary.Text;
     }
 
-    public static async Task<string?> FollowAsync(SessionRegistry sessions, LaunchedApp launched, TimeSpan timeout, CancellationToken cancellationToken)
+    public static async Task<string?> FollowAsync(SessionRegistry sessions, LaunchedApp launched, LaunchRequest request, CancellationToken cancellationToken)
     {
-        var successor = Launcher.Relaunched(launched) ?? (await launched.HasExitedAsync().ConfigureAwait(false) ? await Launcher.SuccessorAsync(launched, SuccessorWindow(launched, timeout), cancellationToken).ConfigureAwait(false) : null);
+        var successor = Launcher.Relaunched(launched) ?? (await launched.HasExitedAsync().ConfigureAwait(false) ? await Launcher.SuccessorAsync(launched, SuccessorWindow(launched, request.Timeout), cancellationToken).ConfigureAwait(false) : null);
 
         if (successor is null && !launched.Process.HasExited)
             return null;
@@ -35,7 +37,7 @@ internal static class LaunchConnection
 
         await sessions.ForgetAsync(launched.Process.Id).ConfigureAwait(false);
 
-        var answer = await ConnectAsync(sessions, follow, timeout, cancellationToken).ConfigureAwait(false);
+        var answer = await ConnectAsync(sessions, follow, request, cancellationToken).ConfigureAwait(false);
         var firstLine = answer.IndexOf('\n', StringComparison.Ordinal);
 
         return answer.Insert(firstLine < 0 ? answer.Length : firstLine, RelaunchNote(launched.Process));

@@ -23,33 +23,40 @@ public static class AppTools
             return "attached " + session.Label + " (" + session.Mode + ")\n" + summary.Text;
         });
 
-    [McpServerTool(Name = "launch"), Description("Start a WPF app with the WpfAgentInspector agent already inside and wait for its first window: a .NET 8+ app gets the agent through DOTNET_STARTUP_HOOKS before Main runs, so binding errors from startup are captured; a .NET Framework app is injected once its window shows. Use after building, instead of starting the exe from Bash and taking screenshots.")]
+    [McpServerTool(Name = "launch"), Description("Start a WPF app with the WpfAgentInspector agent already inside and wait for its first window: a .NET 8+ app gets the agent through DOTNET_STARTUP_HOOKS before Main runs, so binding errors from startup are captured; a .NET Framework app is injected once its window shows. env= sets variables for the app, waitFor= returns only when that element is on screen (past a splash window or a login). Use after building, instead of starting the exe from Bash and taking screenshots.")]
     public static Task<string> Launch(
         AgentGateway gateway,
         [Description("Path to the built .exe, or a framework-dependent .dll.")] string path,
         [Description("Command-line arguments for the app.")] string[]? args = null,
         [Description("Working directory; default is the exe's folder.")] string? workingDirectory = null,
-        [Description("Seconds to wait for the first window, 5-300. Default 60.")] int timeoutSeconds = 60,
+        [Description("Seconds to wait for the first window - and for waitFor - 5-300. Default 60.")] int timeoutSeconds = 60,
+        [Description("Environment variables for the app, each NAME=value; NAME= removes one.")] string[]? env = null,
+        [Description("Element to wait for before answering, e.g. #LoginButton or @MainWindow_AId.")] string? waitFor = null,
         CancellationToken cancellationToken = default) =>
-        ToolBoundary.RunAsync(() => LaunchAsync(gateway.Sessions, new LaunchRequest(path, args ?? [], workingDirectory, TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 5, 300))), cancellationToken));
+        ToolBoundary.RunAsync(() => LaunchAsync(gateway.Sessions, new LaunchRequest(path, args ?? [], workingDirectory, TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 5, 300))) { Variables = LaunchEnvironment.Parse(env), WaitFor = waitFor }, cancellationToken));
 
-    [McpServerTool(Name = "detach"), Description("Disconnect from an app. stopAgent=true also stops its agent (other connected agents lose it too); close=true asks the app to close its main window (it may save state or prompt), kill=true ends the process - close or kill an app before rebuilding it, or the build cannot overwrite its exe.")]
+    [McpServerTool(Name = "detach"), Description("Disconnect from an app. stopAgent=true also stops its agent (other connected agents lose it too); close=true asks the app to close its main window (it may save state or prompt), kill=true ends the process - close or kill an app before rebuilding it, or the build cannot overwrite its exe. folder=<path> with kill=true ends every process whose exe is under that folder, helpers included; use instead of taskkill or Stop-Process.")]
     public static Task<string> Detach(
         AgentGateway gateway,
         [Description(Text.App)] string? app = null,
         [Description("Stop the in-app agent as well.")] bool stopAgent = false,
         [Description("Kill the app process.")] bool kill = false,
         [Description("Close the app's main window and wait up to 10 s for it to exit; with kill=true, kill it if it does not.")] bool close = false,
+        [Description("Full path of a build output or install folder; only with kill=true, without app=.")] string? folder = null,
         CancellationToken cancellationToken = default) =>
-        ToolBoundary.RunAsync(async () =>
+        ToolBoundary.RunAsync(() => folder is null
+            ? DetachAsync(gateway, app, new DetachRequest(stopAgent, kill, close), cancellationToken)
+            : FolderDetach.RunAsync(gateway.Sessions, folder, app, new DetachRequest(stopAgent, kill, close), cancellationToken));
+
+    private static async Task<string> DetachAsync(AgentGateway gateway, string? app, DetachRequest request, CancellationToken cancellationToken)
     {
-        if ((kill || close) && WouldGuess(gateway, app))
+        if ((request.Kill || request.Close) && WouldGuess(gateway, app))
             throw new ServerException("InvalidArgument", "detach close=true or kill=true needs app= - without it the call would end whichever app it guessed", "call list_apps and pass app=<pid>");
 
         var session = await gateway.Sessions.ResolveAsync(app, cancellationToken).ConfigureAwait(false);
 
-        return await gateway.Sessions.DetachAsync(session, new DetachRequest(stopAgent, kill, close), cancellationToken).ConfigureAwait(false);
-    });
+        return await gateway.Sessions.DetachAsync(session, request, cancellationToken).ConfigureAwait(false);
+    }
 
     private static async Task<string> LaunchAsync(SessionRegistry sessions, LaunchRequest request, CancellationToken cancellationToken)
     {
@@ -57,11 +64,11 @@ public static class AppTools
 
         try
         {
-            return await LaunchConnection.ConnectAsync(sessions, launched, request.Timeout, cancellationToken).ConfigureAwait(false);
+            return await LaunchConnection.ConnectAsync(sessions, launched, request, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (exception is not (OperationCanceledException or ServerException { Code: LaunchWait.FailedCode }))
         {
-            var followed = await LaunchConnection.FollowAsync(sessions, launched, request.Timeout, cancellationToken).ConfigureAwait(false);
+            var followed = await LaunchConnection.FollowAsync(sessions, launched, request, cancellationToken).ConfigureAwait(false);
 
             if (followed is null)
                 throw;

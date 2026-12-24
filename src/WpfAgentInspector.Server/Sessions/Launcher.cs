@@ -3,11 +3,15 @@ using System.Text.Json;
 
 namespace WpfAgentInspector.Server.Sessions;
 
-internal sealed record LaunchRequest(string Path, IReadOnlyList<string> Arguments, string? WorkingDirectory, TimeSpan Timeout);
+internal sealed record LaunchRequest(string Path, IReadOnlyList<string> Arguments, string? WorkingDirectory, TimeSpan Timeout)
+{
+    public IReadOnlyList<LaunchVariable> Variables { get; init; } = [];
+
+    public string? WaitFor { get; init; }
+}
 
 internal static class Launcher
 {
-    private const string StartupHooks = "DOTNET_STARTUP_HOOKS";
     private const string XamlSourceVariable = "ENABLE_XAML_DIAGNOSTICS_SOURCE_INFO";
 
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(100);
@@ -54,6 +58,7 @@ internal static class Launcher
             WorkingDirectory = request.WorkingDirectory ?? System.IO.Path.GetDirectoryName(path)!,
         };
 
+        LaunchEnvironment.Apply(start.Environment, request.Variables);
         start.Environment[XamlSourceVariable] = "1";
 
         if (isDll)
@@ -73,9 +78,6 @@ internal static class Launcher
         process.BeginErrorReadLine();
         process.StandardInput.Close();
     }
-
-    private static string Hooks(string? existing, string agent) =>
-        existing is { Length: > 0 } ? existing + System.IO.Path.PathSeparator + agent : agent;
 
     public static async Task<string?> CoreVersionAsync(string path, CancellationToken cancellationToken)
     {
@@ -112,7 +114,7 @@ internal static class Launcher
         var start = StartInfo(path, request);
 
         if (version is not null)
-            start.Environment[StartupHooks] = Hooks(start.Environment.TryGetValue(StartupHooks, out var existing) ? existing : null, await files.AgentAsync(AgentFiles.FrameworkForCore(version), cancellationToken).ConfigureAwait(false));
+            LaunchEnvironment.AddHook(start.Environment, await files.AgentAsync(AgentFiles.FrameworkForCore(version), cancellationToken).ConfigureAwait(false));
 
         return start;
     }
