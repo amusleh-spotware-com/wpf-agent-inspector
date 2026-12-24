@@ -72,6 +72,7 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | wait for the UI to change | `wait_for element= property= equals=` or `gone=true` - never sleep |
 | which routed events fired and who handled them | `trace_events action=start`, act, `trace_events action=read` |
 | binding/resource warnings, Trace output and exceptions | `trace_log` (`unique=true`; `filter=Exception` for unhandled and dispatcher exceptions, with their first frame) |
+| a list is empty: was it the HTTP call? | `trace_log source=http` (HttpClient requests: method, address without query values, status, time or the failure; .NET 8+) |
 | close the app before rebuilding it | `detach close=true` (graceful), `kill=true` (forced) - a running app locks its exe |
 | call a view-model method or command | `list_methods path=DataContext`, `invoke_method path=DataContext method=Save` |
 | prove a value, with evidence | `assert element= property= equals=` - PASS or FAIL with expected, actual and a screenshot on FAIL |

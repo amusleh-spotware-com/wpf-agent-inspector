@@ -73,6 +73,9 @@ internal static class AgentRuntime
     {
         TraceLog.Install();
         ExceptionLog.Install();
+#if NET
+        HttpCapture.Install();
+#endif
     }
 
     public static void Stop()
@@ -83,6 +86,9 @@ internal static class AgentRuntime
             host = null;
             ownership?.Dispose();
             ownership = null;
+#if NET
+            HttpCapture.Uninstall();
+#endif
             ExceptionLog.Uninstall();
             TraceLog.Uninstall();
             EventTrace.Disable();

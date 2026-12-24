@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`trace_log source=http`**: the app's outgoing HttpClient requests with status and time, or why they failed. No headers, bodies or query values are recorded, and the app's requests are not changed. .NET 8 and later; .NET Framework answers `Unsupported`. Covered by `HttpLogCommandTests` and `TraceLog_SourceHttp_OnAnInjectedNet10App_ShowsTheRequestAnImageSends`.
+
+
 ### Changed
 
 - **`wpf-agent-inspector call` answers from its own process** instead of starting a `serve` child for every call (`list_apps` 545 -> 387 ms). A one-shot `call` no longer refreshes a stale skill or guard registration; the next `serve` does. Covered by `Call_AnswersFromItsOwnProcess_WithoutStartingAServerChild` and `InProcessServerTests`.
