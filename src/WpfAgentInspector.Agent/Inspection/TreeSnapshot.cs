@@ -1,5 +1,3 @@
-using System.Windows;
-
 namespace WpfAgentInspector.Agent.Inspection;
 
 internal sealed record TreeCapture(List<string> Lines, bool Partial, object Root);
@@ -55,24 +53,4 @@ internal static class TreeSnapshot
 
         return missing;
     }
-
-    private static object RootOf(object target)
-    {
-        if (target is not DependencyObject node)
-            return target;
-
-        if (Window.GetWindow(node) is { } window)
-            return window;
-
-        while (TreeChildren.Parent(node) is { } parent)
-            node = parent;
-
-        return node;
-    }
-
-    public static async Task<TreeCapture?> BeforeAsync(bool wanted, object target, CancellationToken cancellationToken) =>
-        wanted ? await Hosting.Ui.OnAsync(target, () => Capture(RootOf(target)), cancellationToken).ConfigureAwait(false) : null;
-
-    public static async Task<string> ChangesAsync(TreeCapture? before, CancellationToken cancellationToken) =>
-        before is null ? string.Empty : "\n" + await Hosting.Ui.OnAsync(before.Root, () => Diff(before, Capture(before.Root)), cancellationToken).ConfigureAwait(false);
 }

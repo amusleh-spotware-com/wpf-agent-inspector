@@ -6,7 +6,7 @@ namespace WpfAgentInspector.Server.Tools;
 [McpServerToolType]
 public static class InputTools
 {
-    [McpServerTool(Name = "interact"), Description("Operate a control through UI Automation, the way assistive technology does - no mouse, no focus stealing, works while the app is in the background: action=click (invoke, toggle, select or expand, whichever it supports), toggle, expand, collapse, select, add-to-selection, remove-from-selection, scroll-into-view, set-value value=..., set-range value=..., scroll value=up|down|pageup|pagedown|left|right, close, maximize, minimize, restore, or patterns to list what it supports. Waits for the UI to settle and answers the element's new state; diff=true also lists what changed in the window's tree (+ added, - removed lines), so one call proves what the action did.")]
+    [McpServerTool(Name = "interact"), Description("Operate a control through UI Automation, the way assistive technology does - no mouse, no focus stealing, works while the app is in the background: action=click (invoke, toggle, select or expand, whichever it supports), toggle, expand, collapse, select, add-to-selection, remove-from-selection, scroll-into-view, set-value value=..., set-range value=..., scroll value=up|down|pageup|pagedown|left|right, close, maximize, minimize, restore, or patterns to list what it supports. Waits for the UI to settle and answers the element's new state and what the action did: opened: and closed: name each window or popup with its eN id, text: shows a changed text old -> new, changed: counts the rest or says nothing; diff=true lists every changed element (+ added, - removed).")]
     public static Task<string> Interact(
         AgentGateway gateway,
         [Description(Text.RequiredElement)] string element,
@@ -17,7 +17,7 @@ public static class InputTools
         CancellationToken cancellationToken = default) =>
         gateway.TextAsync(app, "interact", new ToolArguments().Add("element", element).Add("action", action).Add("value", value).Add("diff", diff), cancellationToken);
 
-    [McpServerTool(Name = "send_input"), Description("Type and press keys. mode=wpf (default) synthesizes input inside the app - text= becomes TextInput on the focused element, keys=Enter,Tab,Escape,Down raise key events, and a chord such as Ctrl+S runs the matching key binding - with no desktop and no focus stealing. mode=os sends real Windows input (SendInput) after activating the window, and also click=left|right|double on element. element= focuses that element first; diff=true also lists what changed in the window's tree.")]
+    [McpServerTool(Name = "send_input"), Description("Type and press keys. mode=wpf (default) synthesizes input inside the app - text= becomes TextInput on the focused element, keys=Enter,Tab,Escape,Down raise key events, and a chord such as Ctrl+S runs the matching key binding - with no desktop and no focus stealing. mode=os sends real Windows input (SendInput) after activating the window, and also click=left|right|double on element. element= focuses that element first. Answers the focused element and what the input did: opened: and closed: windows and popups with their eN ids, changed texts, and a count; diff=true lists every changed element.")]
     public static Task<string> SendInput(
         AgentGateway gateway,
         [Description(Text.App)] string? app = null,

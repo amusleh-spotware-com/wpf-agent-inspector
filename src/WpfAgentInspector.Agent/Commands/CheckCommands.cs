@@ -4,8 +4,10 @@ using WpfAgentInspector.Agent.Inspection;
 
 namespace WpfAgentInspector.Agent.Commands;
 
-internal sealed class StoredSnapshot(List<string> lines, bool partial, WeakReference root)
+internal sealed class StoredSnapshot(List<string> lines, bool partial, WeakReference root, KnownRoots windows)
 {
+    public KnownRoots Windows { get; } = windows;
+
     public List<string> Lines { get; } = lines;
 
     public bool Partial { get; } = partial;
@@ -79,7 +81,7 @@ internal static class CheckCommands
         var target = await ElementSelector.ResolveOrMainAsync(element, cancellationToken).ConfigureAwait(false);
         var capture = await Ui.OnAsync(target, () => TreeSnapshot.Capture(target), cancellationToken).ConfigureAwait(false);
 
-        Snapshots[name] = new StoredSnapshot(capture.Lines, capture.Partial, new WeakReference(capture.Root));
+        Snapshots[name] = new StoredSnapshot(capture.Lines, capture.Partial, new WeakReference(capture.Root), await WindowsAsync(cancellationToken).ConfigureAwait(false));
 
         return CommandResult.Of("snapshot '" + name + "' of " + await Ui.OnAsync(target, () => Describe.Short(target), cancellationToken).ConfigureAwait(false) + " - " + capture.Lines.Count.ToString(CultureInfo.InvariantCulture) + " nodes" + (capture.Partial ? " (partial)" : string.Empty));
     }
@@ -89,7 +91,12 @@ internal static class CheckCommands
         var stored = Snapshots.TryGetValue(name, out var found) ? found : throw AgentErrors.Failed("no snapshot named '" + name + "'", "take one first with snapshot action=take name=" + name);
         var root = stored.Root.Target ?? throw AgentErrors.Failed("the element snapshot '" + name + "' was taken of is gone", "take a new snapshot of an element that is still open");
         var before = new TreeCapture(stored.Lines, stored.Partial, root);
+        var windows = await WindowsAsync(cancellationToken).ConfigureAwait(false);
+        var tree = await Ui.OnAsync(root, () => TreeSnapshot.Diff(before, TreeSnapshot.Capture(root)), cancellationToken).ConfigureAwait(false);
 
-        return CommandResult.Of("against snapshot '" + name + "':\n" + await Ui.OnAsync(root, () => TreeSnapshot.Diff(before, TreeSnapshot.Capture(root)), cancellationToken).ConfigureAwait(false));
+        return CommandResult.Of(string.Join("\n", ["against snapshot '" + name + "':", .. stored.Windows.ChangesTo(windows), tree + ChangeText.Missed(Math.Max(stored.Windows.Skipped, windows.Skipped))]));
     }
+
+    private static async Task<KnownRoots> WindowsAsync(CancellationToken cancellationToken) =>
+        (await RootReader.ReadAsync(null, 1, null, cancellationToken).ConfigureAwait(false)).Known();
 }

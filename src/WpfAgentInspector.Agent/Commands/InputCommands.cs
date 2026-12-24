@@ -28,7 +28,7 @@ internal static class InputCommands
         var target = await ElementSelector.ResolveAsync(selector, cancellationToken).ConfigureAwait(false);
         var action = (arguments.Text("action") ?? "click").ToLowerInvariant();
         var value = arguments.Text("value");
-        var before = await TreeSnapshot.BeforeAsync(arguments.Flag("diff"), target, cancellationToken).ConfigureAwait(false);
+        var before = action is "patterns" ? null : await ActionEffect.BeforeAsync(target, arguments.Flag("diff"), cancellationToken).ConfigureAwait(false);
 
         if (await Ui.WatchAsync(target, () => Patterns.Apply(target, action, value), ModalDialogs.AnyOpen, cancellationToken).ConfigureAwait(false) is not { } done)
             return CommandResult.Of(action + " " + selector + ModalNote);
@@ -37,8 +37,11 @@ internal static class InputCommands
 
         var state = await Ui.OnAsync(target, () => Describe.Node(target) + Patterns.State(target), cancellationToken).ConfigureAwait(false);
 
-        return CommandResult.Of(done + "\nnow: " + state + await TreeSnapshot.ChangesAsync(before, cancellationToken).ConfigureAwait(false) + (ModalDialogs.AnyOpen() ? "\nthe app opened a modal dialog - call dialogs to read and answer it" : string.Empty));
+        return CommandResult.Of(done + "\nnow: " + state + await EffectAsync(before, cancellationToken).ConfigureAwait(false));
     }
+
+    private static async Task<string> EffectAsync(ActionEffect? before, CancellationToken cancellationToken) =>
+        (before is null ? string.Empty : await before.AfterAsync(cancellationToken).ConfigureAwait(false)) + (ModalDialogs.AnyOpen() ? "\nthe app opened a modal dialog - call dialogs to read and answer it" : string.Empty);
 
     private static async Task<CommandResult> SendAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
@@ -49,14 +52,14 @@ internal static class InputCommands
         if (request is { Text: null, Keys: null, Click: null })
             throw AgentErrors.Failed("send_input needs text=, keys= or click=", "pass what to type, which keys to press, or a mouse click");
 
-        var before = await TreeSnapshot.BeforeAsync(arguments.Flag("diff"), target, cancellationToken).ConfigureAwait(false);
+        var before = await ActionEffect.BeforeAsync(target, arguments.Flag("diff"), cancellationToken).ConfigureAwait(false);
         var steps = await Ui.OnAsync(target, () => os ? SendOs(target, request) : SendWpf(target, request), cancellationToken).ConfigureAwait(false);
 
         await Ui.SettleAfterAsync(DispatcherOf(target), os ? OsInputLatency : TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
 
         var focused = await Ui.OnAsync(target, static () => Keyboard.FocusedElement is { } element ? Describe.Node(element) : "nothing", cancellationToken).ConfigureAwait(false);
 
-        return CommandResult.Of(string.Join("; ", steps) + (os ? " (os)" : " (wpf)") + "\nfocus: " + focused + await TreeSnapshot.ChangesAsync(before, cancellationToken).ConfigureAwait(false));
+        return CommandResult.Of(string.Join("; ", steps) + (os ? " (os)" : " (wpf)") + "\nfocus: " + focused + await EffectAsync(before, cancellationToken).ConfigureAwait(false));
     }
 
     private static List<string> SendWpf(object target, InputRequest request)
