@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace WpfAgentInspector.Agent.Inspection;
 
 internal static class Tokens
