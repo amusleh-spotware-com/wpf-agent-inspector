@@ -1,13 +1,17 @@
 using System.Windows;
 using System.Windows.Threading;
+using WpfAgentInspector.Agent.Hosting;
 using WpfAgentInspector.Agent.Inspection;
 
 namespace WpfAgentInspector.Agent.Diagnostics;
 
 internal sealed class PropertyWatch
 {
+    private const string Unreadable = "not readable";
+
     private readonly WeakReference target;
     private readonly string label;
+    private List<ChangeSource> owners = [];
     private ChangeSource? source;
     private string last = "null";
     private volatile bool ended;
@@ -18,7 +22,17 @@ internal sealed class PropertyWatch
         label = Describe.Short(element) + " ." + path;
         Element = Handles.Label(element);
         Path = path;
-        Attach(element);
+
+        try
+        {
+            Attach(element);
+        }
+        catch
+        {
+            Detach();
+
+            throw;
+        }
     }
 
     public string Element { get; }
@@ -60,8 +74,7 @@ internal sealed class PropertyWatch
 
     private void Release()
     {
-        source?.Detach();
-        source = null;
+        Detach();
 
         switch (target.Target)
         {
@@ -75,8 +88,19 @@ internal sealed class PropertyWatch
         }
     }
 
+    private void Detach()
+    {
+        foreach (var attached in owners)
+            attached.Detach();
+
+        owners = [];
+        source?.Detach();
+        source = null;
+    }
+
     private void Attach(object element)
     {
+        owners = [.. WatchedPath.Owners(Path).Select(owner => OwnerSource(element, owner)).OfType<ChangeSource>()];
         source = ChangeSource.Of(element, Path, OnChanged);
         last = source.Read().Text;
     }
@@ -100,24 +124,53 @@ internal sealed class PropertyWatch
         }
     }
 
-    private void OnContextChanged(object sender, DependencyPropertyChangedEventArgs arguments)
+    private ChangeSource? OwnerSource(object element, string owner)
+    {
+        try
+        {
+            return ChangeSource.Of(element, owner, _ => OnOwnerChanged(owner));
+        }
+        catch (AgentException)
+        {
+            return null;
+        }
+    }
+
+    private void OnContextChanged(object sender, DependencyPropertyChangedEventArgs arguments) => OnOwnerChanged(WatchedPath.Context);
+
+    private void OnOwnerChanged(string owner)
+    {
+        var caller = AppFrames.Caller();
+
+        if (target.Target is not { } element)
+            return;
+
+        if (element is DispatcherObject { Dispatcher: { } dispatcher } && !dispatcher.CheckAccess())
+            _ = dispatcher.InvokeAsync(() => Follow(element, owner, caller), DispatcherPriority.Send);
+        else
+            Follow(element, owner, caller);
+    }
+
+    private void Follow(object element, string owner, string caller)
     {
         if (ended)
             return;
 
-        source?.Detach();
-        source = null;
+        var before = last;
+
+        Detach();
 
         try
         {
-            var before = last;
+            Attach(element);
 
-            Attach(sender);
-            Log(before + " -> " + last + " source=new DataContext by " + AppFrames.Caller());
+            if (before != last)
+                Log(before + " -> " + last + " source=new " + owner + " by " + caller);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            Log("lost until the next DataContext: " + exception.Message);
+            last = Unreadable;
+            Log("lost until " + owner + " changes again: " + exception.Message);
         }
     }
 

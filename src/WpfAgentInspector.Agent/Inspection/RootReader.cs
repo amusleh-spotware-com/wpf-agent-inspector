@@ -15,24 +15,21 @@ internal static class RootReader
 
     public static async Task<UiCapture> ReadAsync(PresentationSource? first, int limit, UiCapture? earlier, CancellationToken cancellationToken)
     {
-        var roots = new List<RootCapture>();
-        var skipped = 0;
+        var reads = new List<RootRead>();
         var left = limit;
 
         foreach (var source in Sources(first))
         {
-            var read = await TryReadAsync(source, Math.Max(1, left), earlier, cancellationToken).ConfigureAwait(false);
+            var read = reads.Find(known => ReferenceEquals(known.Silent, source.Dispatcher)) ?? await TryReadAsync(source, Math.Max(1, left), earlier, cancellationToken).ConfigureAwait(false);
 
-            skipped += read.Skipped ? 1 : 0;
-
-            if (read.Root is not { } root)
-                continue;
-
-            roots.Add(root);
-            left -= root.Nodes.Count;
+            reads.Add(read);
+            left -= read.Root?.Nodes.Count ?? 0;
         }
 
-        return new UiCapture(roots, skipped);
+        return new UiCapture([.. reads.Select(static read => read.Root).OfType<RootCapture>()], reads.Count(static read => read.Skipped))
+        {
+            Hidden = [.. reads.Select(static read => read.Hidden).OfType<object>()],
+        };
     }
 
     private static PresentationSource[] Sources(PresentationSource? first) =>
@@ -47,23 +44,26 @@ internal static class RootReader
 
         try
         {
-            return new RootRead(await Ui.RunAsync(source.Dispatcher, () => Read(source, limit, earlier), patience.Token).ConfigureAwait(false), false);
+            return await Ui.RunAsync(source.Dispatcher, () => Read(source, limit, earlier), patience.Token).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
         {
-            return new RootRead(null, source.Dispatcher is { HasShutdownStarted: false });
+            return new RootRead { Skipped = source.Dispatcher is { HasShutdownStarted: false }, Silent = exception is OperationCanceledException or TimeoutException ? source.Dispatcher : null };
         }
     }
 
-    private static RootCapture? Read(PresentationSource source, int limit, UiCapture? earlier)
+    private static RootRead Read(PresentationSource source, int limit, UiCapture? earlier)
     {
-        if (source.IsDisposed || source.RootVisual is not { } root || !IsShown(source, root))
-            return null;
+        if (source.IsDisposed || source.RootVisual is not { } root || IsClosingPopup(root))
+            return new RootRead();
+
+        if (!IsShown(source))
+            return new RootRead { Hidden = root as Window };
 
         var nodes = new List<ElementState>();
         var whole = Walk(root, nodes, earlier?.Find(root) is { Cut: true } ? 1 : limit);
 
-        return new RootCapture(root, nodes, !whole);
+        return new RootRead { Root = new RootCapture(root, nodes, !whole) };
     }
 
     private static bool Walk(Visual root, List<ElementState> nodes, int limit)
@@ -93,8 +93,7 @@ internal static class RootReader
     private static bool IsFocusMark(DependencyObject node) =>
         node is Adorner && node.GetType().Name is "CaretElement" or "FocusVisualAdorner";
 
-    private static bool IsShown(PresentationSource source, Visual root) =>
-        (source is not HwndSource window || NativeMethods.IsWindowVisible(window.Handle)) && !IsClosingPopup(root);
+    private static bool IsShown(PresentationSource source) => source is not HwndSource window || NativeMethods.IsWindowVisible(window.Handle);
 
     private static bool IsClosingPopup(Visual root)
     {
@@ -110,5 +109,14 @@ internal static class RootReader
         return false;
     }
 
-    private sealed record RootRead(RootCapture? Root, bool Skipped);
+    private sealed record RootRead
+    {
+        public RootCapture? Root { get; init; }
+
+        public object? Hidden { get; init; }
+
+        public bool Skipped { get; init; }
+
+        public System.Windows.Threading.Dispatcher? Silent { get; init; }
+    }
 }

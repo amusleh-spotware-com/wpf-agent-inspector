@@ -33,6 +33,9 @@ public sealed class RecordingTests
     [InlineData("set_property", "value", "hunter2", "name", "Password")]
     [InlineData("assert", "equals", "hunter2", "property", "DataContext.UserPassword")]
     [InlineData("invoke_method", "args", "hunter2", "method", "SetPassword")]
+    [InlineData("invoke_method", "args", "alice\u001Fhunter2", "method", "SignIn")]
+    [InlineData("assert", "equals", "hunter2", "element", "#PasswordText")]
+    [InlineData("set_property", "value", "hunter2", "path", "DataContext.ApiToken")]
     public void Build_PasswordText_IsNeverKept(string tool, string argument, string typed, string context, string contextValue)
     {
         var step = StepBuilder.Build(Call(tool, (context, contextValue), (argument, typed)), Password);
@@ -40,6 +43,16 @@ public sealed class RecordingTests
         Assert.Equal("<not recorded>", step.Argument(argument));
         Assert.Equal("the password text was not recorded", step.Blocker);
         Assert.DoesNotContain(typed, RecordingFile.Write(new RecordedFlow("App", null, [step])), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Build_AnOrdinaryCheckOrCall_KeepsItsText()
+    {
+        var check = StepBuilder.Build(Call("assert", ("element", "#Status"), ("property", "Text"), ("equals", "Saved")), ElementTarget.Plain);
+        var call = StepBuilder.Build(Call("invoke_method", ("method", "Refresh"), ("args", "all")), ElementTarget.Plain);
+
+        Assert.Equal(("Saved", null), (check.Argument("equals"), check.Blocker));
+        Assert.Equal(("all", null), (call.Argument("args"), call.Blocker));
     }
 
     [Fact]

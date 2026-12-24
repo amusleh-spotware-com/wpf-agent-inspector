@@ -41,7 +41,7 @@ public sealed class ActionEffectTextTests
         var compact = StateDiff.Between(Captured(before), Captured(after), full: false);
         var full = StateDiff.Between(Captured(before), Captured(after), full: true);
 
-        Assert.Equal("changed: nothing", ChangeText.Compact(new UiChange([], compact, 0)));
+        Assert.Equal("changed: nothing in windows, texts, sizes or visibility", ChangeText.Compact(new UiChange([], compact, 0)));
         Assert.Matches(@"^changed: \+1 -1\n- e\d+ Object ""same""\n\+ e\d+ Object ""same"" focused$", ChangeText.Full(new UiChange([], full, 0)));
         Assert.True(full.OnlyFocus);
     }
@@ -56,6 +56,27 @@ public sealed class ActionEffectTextTests
         Assert.StartsWith("changed: nothing seen - a window with more than 3000 elements", ChangeText.Compact(new UiChange([], cut, 0)), StringComparison.Ordinal);
         Assert.StartsWith("changed: nothing seen - 2 window(s) or popup(s) not compared", ChangeText.Compact(new UiChange([], whole, 2)), StringComparison.Ordinal);
         Assert.Equal("opened: e1\nchanged: nothing else", ChangeText.Compact(new UiChange(["opened: e1"], whole, 0)));
+    }
+
+    [Fact]
+    public void Compact_WhenTheActedOnElementChangedItsState_LeadsWithItAndIsNotQuiet()
+    {
+        var states = States(1, "same");
+        var change = new UiChange([.. Enumerable.Range(1, 7).Select(static index => "opened: e" + index.ToString(CultureInfo.InvariantCulture))], StateDiff.Between(Captured(states), Captured(states), full: false), 0) { State = "state: toggle=Off -> toggle=On" };
+        var lines = ChangeText.Compact(change).Split('\n');
+
+        Assert.False((change with { Roots = [] }).Quiet);
+        Assert.Equal(["state: toggle=Off -> toggle=On", "opened: e1", "opened: e2", "opened: e3", "and 4 more windows or popups opened or closed (diff=true lists them)", "changed: nothing else"], lines);
+    }
+
+    [Fact]
+    public void ChangesTo_AWindowThatIsOnlyHidden_IsNotCalledClosed()
+    {
+        var shown = Captured(States(1, "tray")).Known();
+        var hidden = (new UiCapture([], 0) { Hidden = [Root] }).Known();
+
+        Assert.StartsWith("hidden: e", Assert.Single(shown.ChangesTo(hidden)), StringComparison.Ordinal);
+        Assert.StartsWith("shown: e", Assert.Single(hidden.ChangesTo(shown)), StringComparison.Ordinal);
     }
 
     [Fact]

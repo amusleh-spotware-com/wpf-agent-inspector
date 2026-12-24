@@ -93,6 +93,7 @@ internal static class AgentRuntime
             TraceLog.Uninstall();
             EventTrace.Disable();
             _ = Inspection.Emulation.ReleaseAsync();
+            Inspection.ForcedStates.ReleaseAll();
             PropertyWatches.Stop(null, null);
         }
     }

@@ -108,6 +108,14 @@ public sealed class FolderEndingTests
         Assert.Equal("ended 7 App\nnot checked, access denied: 8 Helper - named like an exe in that folder; end it from an elevated shell", FolderEnding.Report(scope, ["ended 7 App"], [new RunningImage(8, "Helper", null)]));
     }
 
+    [Fact]
+    public void StillRunning_NamesOnlyAProcessOfTheFolderThatStartedAfterTheLastRound()
+    {
+        List<RunningImage> running = [new(7, "App", @"C:\app\App.exe"), new(8, "App", @"C:\app\App.exe"), new(9, "Other", @"C:\other\Other.exe")];
+
+        Assert.Equal(["still running 8 App: something starts it again after every kill"], FolderEnding.StillRunning(running, new FolderScope(@"C:\app", [@"C:\app"]), [7]));
+    }
+
     private static Process StartIdle() =>
         Process.Start(new ProcessStartInfo("ping", ["-n", "60", "127.0.0.1"]) { UseShellExecute = false, CreateNoWindow = true }) ?? throw new InvalidOperationException("ping did not start");
 

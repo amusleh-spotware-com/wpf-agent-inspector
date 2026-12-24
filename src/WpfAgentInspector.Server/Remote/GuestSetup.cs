@@ -13,16 +13,10 @@ internal static class GuestSetup
     public static async Task<string> RunAsync(GuestRequest request, CancellationToken cancellationToken)
     {
         var tokenFile = RemoteToken.DefaultFile();
-        var tooLong = request.Remove ? null : GuestSteps.TooLong(GuestSteps.ServeCommand(GuestSteps.LogonTask(request.Port, tokenFile, request.RunLevel)));
-
-        if (tooLong is not null && !request.DryRun)
-            return "ERROR " + tooLong;
-
         var tokenWrittenBeforeTheTaskStarts = request.Remove ? null : await RemoteToken.ResolveAsync(null, tokenFile, cancellationToken).ConfigureAwait(false);
-        var warning = tooLong is null ? [] : (string[])["warning: " + tooLong];
         var steps = await StepsAsync(request, tokenFile, cancellationToken).ConfigureAwait(false);
 
-        return string.Join('\n', warning.Concat(steps).Concat(tokenWrittenBeforeTheTaskStarts is null ? [] : HostCommands(request.Port, tokenWrittenBeforeTheTaskStarts)));
+        return string.Join('\n', steps.Concat(tokenWrittenBeforeTheTaskStarts is null ? [] : HostCommands(request.Port, tokenWrittenBeforeTheTaskStarts)));
     }
 
     private static IEnumerable<string> HostCommands(int port, string token) =>

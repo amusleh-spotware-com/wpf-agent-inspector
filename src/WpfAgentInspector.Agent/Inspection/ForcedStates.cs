@@ -11,6 +11,7 @@ internal static class ForcedStates
     private const string AlreadyChanged = " (real input or the app had already changed it)";
 
     private static readonly ConditionalWeakTable<DependencyObject, Stack<ForcedState>> Store = new();
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<WeakReference<FrameworkElement>> Forced = new();
 
     public static string BuiltIn(FrameworkElement element, string state) =>
         state is BuiltInStates.Disabled ? Disable(element) : string.Join(", ", BuiltInStates.Keys(element, state).Select(key => Set(element, key)));
@@ -43,8 +44,36 @@ internal static class ForcedStates
         return restored;
     }
 
-    private static void Remember(FrameworkElement element, string name, Func<string> undo) =>
-        Store.GetOrCreateValue(element).Push(new ForcedState(name, undo));
+    public static void ReleaseAll()
+    {
+        while (Forced.TryDequeue(out var reference))
+        {
+            if (reference.TryGetTarget(out var element))
+                _ = element.Dispatcher.InvokeAsync(() => TryRestore(element));
+        }
+    }
+
+    private static void TryRestore(FrameworkElement element)
+    {
+        try
+        {
+            Restore(element);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            System.Diagnostics.Trace.WriteLine("WpfAgentInspector could not restore a forced state: " + exception.Message);
+        }
+    }
+
+    private static void Remember(FrameworkElement element, string name, Func<string> undo)
+    {
+        var states = Store.GetOrCreateValue(element);
+
+        if (states.Count is 0)
+            Forced.Enqueue(new WeakReference<FrameworkElement>(element));
+
+        states.Push(new ForcedState(name, undo));
+    }
 
     private static string Set(FrameworkElement element, DependencyPropertyKey key)
     {

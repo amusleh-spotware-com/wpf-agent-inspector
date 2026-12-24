@@ -34,7 +34,7 @@ public sealed class WindowActionCommandTests(WpfHost host)
         isAllowed = true;
         await host.CloseAsync(window);
 
-        Assert.Matches(@"^close e\d+ Window #KeepMe\nstill open - its Closing handler cancelled the close\nchanged: nothing$", answer);
+        Assert.Matches(@"^close e\d+ Window #KeepMe\nstill open - its Closing handler cancelled the close\nchanged: nothing in windows, texts, sizes or visibility$", answer);
     }
 
     [Fact]

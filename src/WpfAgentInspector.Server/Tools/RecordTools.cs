@@ -8,7 +8,7 @@ namespace WpfAgentInspector.Server.Tools;
 [McpServerToolType]
 public static class RecordTools
 {
-    [McpServerTool(Name = "record"), Description("Turn what you just did in the app into a repeatable test instead of writing one by hand. action=start, then operate the app: every successful interact, send_input, set_focus, set_property, invoke_method, wait_for and passing assert becomes a step, with eN ids replaced by selectors that survive a restart and password text left out. action=read lists the steps, action=stop ends recording. action=replay runs them again, also in a freshly launched app, stops at the first failure and answers PASS n steps or FAIL step k of n. action=export path= writes them as json (replay it later with path=) or format=xunit, a self-contained xUnit + FlaUI test.")]
+    [McpServerTool(Name = "record"), Description("Turn what you just did in the app into a repeatable test instead of writing one by hand. action=start, then operate the app: every successful interact, send_input, set_focus, set_property, invoke_method, wait_for and passing assert becomes a step, with eN ids replaced by selectors that survive a restart and the text of password boxes, and of calls that name a password, secret or token, left out - read an export before you commit it. action=read lists the steps, action=stop ends recording. action=replay runs them again, also in a freshly launched app, stops at the first failure and answers PASS n steps or FAIL step k of n. action=export path= writes them as json (replay it later with path=) or format=xunit, a self-contained xUnit + FlaUI test.")]
     public static Task<string> Record(
         AgentGateway gateway,
         [Description(Text.App)] string? app = null,

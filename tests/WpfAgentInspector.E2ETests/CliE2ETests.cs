@@ -119,6 +119,15 @@ public sealed class CliE2ETests
     }
 
     [Fact]
+    public async Task Call_RecordStart_IsRefusedBecauseTheProcessEndsWithTheCall()
+    {
+        var (exit, output) = await RunAsync(["call", "record", "--json", "{\"action\":\"start\"}"], string.Empty, []);
+
+        Assert.Equal(2, exit);
+        Assert.StartsWith("ERROR InvalidArgument: 'call' runs one tool and exits", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Version_PrintsTheInformationalVersion()
     {
         var (exit, output) = await RunAsync(["--version"], string.Empty, []);
@@ -131,7 +140,11 @@ public sealed class CliE2ETests
     public async Task Serve_WithANewerRelease_AppendsTheUpdateNoticeToAToolAnswer()
     {
         using var listener = RedirectTo("v99.0.0", out var url);
-        var environment = new Dictionary<string, string>(StringComparer.Ordinal) { ["WPF_AGENT_INSPECTOR_HOME"] = Repository.IsolatedDirectory("home"), ["WPF_AGENT_INSPECTOR_UPDATE_URL"] = url };
+        var environment = ServerProcess.IsolatedEnvironment();
+
+        environment.Remove("WPF_AGENT_INSPECTOR_UPDATE");
+        environment["WPF_AGENT_INSPECTOR_UPDATE_URL"] = url;
+
         await using var server = await ServerProcess.StartAsync(environment, TestContext.Current.CancellationToken);
         var answers = new List<string>();
 
@@ -169,7 +182,8 @@ public sealed class CliE2ETests
         var command = "chcp 437 >nul & dotnet " + string.Join(' ', ((string[])[Repository.Server, .. arguments]).Select(static argument => "\"" + argument.Replace("\"", "\\\"", StringComparison.Ordinal) + "\""));
         var start = new ProcessStartInfo("cmd", "/d /s /c \"" + command + "\"") { RedirectStandardOutput = true, UseShellExecute = false, StandardOutputEncoding = System.Text.Encoding.UTF8 };
 
-        start.Environment["WPF_AGENT_INSPECTOR_UPDATE"] = "0";
+        foreach (var (name, value) in ServerProcess.IsolatedEnvironment())
+            start.Environment[name] = value;
 
         using var process = Process.Start(start) ?? throw new InvalidOperationException("cmd did not start");
         var output = await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);

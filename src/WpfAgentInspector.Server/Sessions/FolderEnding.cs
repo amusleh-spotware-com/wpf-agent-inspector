@@ -23,6 +23,8 @@ internal static class FolderEnding
             running = RunningImage.All();
         }
 
+        lines.AddRange(StillRunning(running, scope, seen));
+
         return Report(scope, lines, Unreadable(scope, [.. running.Where(image => !seen.Contains(image.ProcessId))]));
     }
 
@@ -65,6 +67,9 @@ internal static class FolderEnding
 
     private static List<RunningImage> Fresh(List<RunningImage> running, FolderScope scope, HashSet<int> seen) =>
         [.. running.Where(image => image.ImagePath is { Length: > 0 } path && scope.Contains(path) && seen.Add(image.ProcessId))];
+
+    internal static IEnumerable<string> StillRunning(List<RunningImage> running, FolderScope scope, HashSet<int> seen) =>
+        Fresh(running, scope, seen).Select(static image => "still running " + image.Label + ": something starts it again after every kill");
 
     private static List<RunningImage> Unreadable(FolderScope scope, List<RunningImage> running)
     {

@@ -43,9 +43,6 @@ public sealed class RemoteTokenTests
         Assert.Equal(@"schtasks /Create /F /TN WpfAgentInspector /XML C:\t\logon-task.xml", steps[2]);
         Assert.Equal(Environment.UserDomainName + "\\" + Environment.UserName, task.User);
         Assert.EndsWith("serve --http http://0.0.0.0:5590 --token-file \"C:\\t\\remote.token\"", task.Arguments, StringComparison.Ordinal);
-        Assert.Equal("\"" + task.Command + "\" " + task.Arguments, GuestSteps.ServeCommand(task));
-        Assert.Null(GuestSteps.TooLong(new string('x', 261)));
-        Assert.StartsWith("the logon task command is 262 characters", GuestSteps.TooLong(new string('x', 262)), StringComparison.Ordinal);
     }
 
     [Fact]

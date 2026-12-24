@@ -65,6 +65,8 @@ public sealed class ContrastAuditTests(WpfHost host)
     [Theory]
     [InlineData("gradient", "LinearGradientBrush behind it")]
     [InlineData("overlap", "another element between it and its background")]
+    [InlineData("nested", "another element between it and its background")]
+    [InlineData("drawn", "another element between it and its background")]
     [InlineData("effect", "effect")]
     [InlineData("runs", "runs with their own colours")]
     public async Task AuditUi_ABackgroundItCannotProve_NeedsReviewAndIsNotAFailure(string scene, string doubt)
@@ -73,6 +75,15 @@ public sealed class ContrastAuditTests(WpfHost host)
 
         Assert.Contains(", 0 low contrast - ", report, StringComparison.Ordinal);
         Assert.Matches(@"\ncontrast needs review: 1 texts [^\n]*: e\d+ TextBlock #Doubtful ""[^""]*"" \(" + doubt + @"\)$", report);
+    }
+
+    [Fact]
+    public async Task AuditUi_ANestedElementThatPaintsNothingOrPaintsElsewhere_LeavesTheRatioProven()
+    {
+        var report = await AuditAsync("ClearWindow", static () => new Grid { Children = { new Grid { Children = { new Border { Background = Brushes.Transparent }, new Rectangle { Fill = Brushes.Black, Width = 5, Height = 5, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom } } }, new TextBlock { Name = "Clear", Text = "Clear", Foreground = Solid(Color.FromRgb(0x99, 0x99, 0x99)), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top } } });
+
+        Assert.Contains(", 1 low contrast - ", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("needs review", report, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -157,6 +168,8 @@ public sealed class ContrastAuditTests(WpfHost host)
     {
         "gradient" => new Border { Background = new LinearGradientBrush(Colors.White, Colors.Black, 0), Child = block },
         "overlap" => new Grid { Children = { new Ellipse { Fill = Brushes.Black }, block } },
+        "nested" => new Grid { Children = { new Grid { Children = { new Rectangle { Fill = Brushes.Black } } }, block } },
+        "drawn" => new Grid { Children = { new Viewbox { Stretch = Stretch.Fill, Child = new Canvas { Width = 10, Height = 10, Background = Brushes.Black } }, block } },
         "effect" => new Border { Effect = new System.Windows.Media.Effects.BlurEffect(), Child = block },
         _ => WithOwnRun(block),
     };

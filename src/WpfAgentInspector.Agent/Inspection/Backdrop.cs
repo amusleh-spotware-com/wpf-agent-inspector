@@ -71,6 +71,7 @@ internal static class BackdropLayers
 internal static class SiblingLayers
 {
     private const int SiblingLimit = 256;
+    private const string Overlap = "another element between it and its background";
 
     public static Backdrop Under(TextBlock block, DependencyObject node, Backdrop seen)
     {
@@ -91,11 +92,18 @@ internal static class SiblingLayers
 
         for (var index = position - 1; index >= 0 && result.IsOpen; index--)
         {
-            if (VisualTreeHelper.GetChild(panel, index) is UIElement sibling && Paints(sibling))
-                result = Layered(sibling, area, result);
+            if (VisualTreeHelper.GetChild(panel, index) is UIElement { IsVisible: true, Opacity: > 0 } sibling)
+                result = Behind(sibling, panel, area, result);
         }
 
         return result;
+    }
+
+    private static Backdrop Behind(UIElement sibling, Panel panel, Rect area, Backdrop seen)
+    {
+        var own = NestedPaint.PaintsItself(sibling) ? Layered(sibling, area, seen) : seen;
+
+        return own.IsOpen && NestedPaint.Covers(sibling, panel, area) ? own.Doubted(Overlap) : own;
     }
 
     private static int IndexOf(Panel panel, DependencyObject node)
@@ -121,7 +129,7 @@ internal static class SiblingLayers
 
         return SolidFill(sibling) is { } brush && Rect.Inflate(bounds, 1, 1).Contains(area)
             ? seen.On(Paint.Of(brush).Faded(sibling.Opacity))
-            : seen.Doubted("another element between it and its background");
+            : seen.Doubted(Overlap);
     }
 
     private static SolidColorBrush? SolidFill(UIElement sibling) => sibling is { Effect: null, OpacityMask: null, RenderTransform.Value.IsIdentity: true }
@@ -132,16 +140,4 @@ internal static class SiblingLayers
             _ => null,
         }
         : null;
-
-    private static bool Paints(UIElement sibling) => sibling is { IsVisible: true, Opacity: > 0 } && sibling switch
-    {
-        Image or MediaElement => true,
-        Shape shape => Shows(shape.Fill),
-        Border border => Shows(border.Background),
-        Panel panel => Shows(panel.Background),
-        Control control => Shows(control.Background),
-        _ => false,
-    };
-
-    private static bool Shows(Brush? brush) => brush is { Opacity: > 0 } and not SolidColorBrush { Color.A: 0 };
 }

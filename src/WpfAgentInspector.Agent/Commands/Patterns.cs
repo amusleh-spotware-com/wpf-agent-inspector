@@ -45,28 +45,13 @@ internal static class Patterns
 
     public static string State(object target)
     {
-        var parts = new List<string>();
-        var peer = PeerOf(target);
+        var state = PatternState.Of(target);
+        var value = PeerOf(target)?.GetPattern(PatternInterface.Value) is IValueProvider valued ? " value=" + Texts.Quote(valued.Value ?? string.Empty, 60) : string.Empty;
 
-        if (target is Window window)
-            parts.Add("state=" + window.WindowState);
-
-        if (peer?.GetPattern(PatternInterface.Toggle) is IToggleProvider toggle)
-            parts.Add("toggle=" + toggle.ToggleState);
-
-        if (peer?.GetPattern(PatternInterface.ExpandCollapse) is IExpandCollapseProvider expand)
-            parts.Add("expand=" + expand.ExpandCollapseState);
-
-        if (peer?.GetPattern(PatternInterface.SelectionItem) is ISelectionItemProvider selection)
-            parts.Add("selected=" + selection.IsSelected);
-
-        if (peer?.GetPattern(PatternInterface.Value) is IValueProvider valued)
-            parts.Add("value=" + Texts.Quote(valued.Value ?? string.Empty, 60));
-
-        return parts.Count is 0 ? string.Empty : " " + string.Join(" ", parts);
+        return (state.Length > 0 ? " " + state : string.Empty) + value;
     }
 
-    private static AutomationPeer? PeerOf(object target) => TreeWriter.ItemPeerOf(target) ?? TreeWriter.PeerOf(target);
+    private static AutomationPeer? PeerOf(object target) => PatternState.PeerOf(target);
 
     private static string Click(object target) => PeerOf(target) switch
     {

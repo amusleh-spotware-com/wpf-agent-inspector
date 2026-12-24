@@ -112,8 +112,14 @@ public sealed class InputCommandTests(WpfHost host)
     public async Task WaitFor_Gone_WhileTheUiThreadIsBlocked_AnswersBusyInsteadOfGone()
     {
         var deadline = WpfAgentInspector.Agent.Hosting.Ui.Deadline;
-        var blocked = host.Dispatcher.InvokeAsync(static () => Thread.Sleep(1500));
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var blocked = host.Dispatcher.InvokeAsync(() =>
+        {
+            entered.SetResult();
+            Thread.Sleep(1500);
+        });
 
+        await entered.Task;
         WpfAgentInspector.Agent.Hosting.Ui.Deadline = TimeSpan.FromMilliseconds(200);
 
         try

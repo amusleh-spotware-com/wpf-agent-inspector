@@ -6,6 +6,7 @@ namespace WpfAgentInspector.Agent.Inspection;
 internal static class AreaOwners
 {
     private const double EdgeSlack = 1;
+    private const int NodeLimit = 20_000;
 
     public static IReadOnlyList<string> Of(object target, Visual subject, IReadOnlyList<Rect> areas)
     {
@@ -14,7 +15,7 @@ internal static class AreaOwners
 
         pending.Push(new Candidate(subject, 1));
 
-        while (pending.Count > 0)
+        for (var visited = 0; pending.Count > 0 && visited < NodeLimit; visited++)
         {
             var candidate = pending.Pop();
 

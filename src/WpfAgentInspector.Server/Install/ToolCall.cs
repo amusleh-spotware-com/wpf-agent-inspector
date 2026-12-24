@@ -17,6 +17,13 @@ internal static class ToolCall
             return InvalidArguments;
         }
 
+        if (request.Url is null or "" && StartsARecording(request.Tool, arguments.Values))
+        {
+            await output.WriteLineAsync(NothingToRecord.AsMemory(), cancellationToken).ConfigureAwait(false);
+
+            return InvalidArguments;
+        }
+
         return request.Url is { Length: > 0 }
             ? await RemoteOnceAsync(request, arguments.Values, output, cancellationToken).ConfigureAwait(false)
             : await ServeOnceAsync(request, arguments.Values, output, cancellationToken).ConfigureAwait(false);
@@ -62,6 +69,12 @@ internal static class ToolCall
 
     private static string InvalidJson(string reason) =>
             "ERROR InvalidArgument: --json is not a JSON object (" + reason + ")\nremedy: pass the arguments as one JSON object, e.g. --json '{\"app\":\"MyApp\"}' - in PowerShell write the quotes as \\\" or use a here-string";
+
+    private static bool StartsARecording(string tool, Dictionary<string, object?> arguments) =>
+        tool is "record" && arguments.GetValueOrDefault("action") is JsonElement { ValueKind: JsonValueKind.String } action && "start".Equals(action.GetString(), StringComparison.OrdinalIgnoreCase);
+
+    private const string NothingToRecord =
+        "ERROR InvalidArgument: 'call' runs one tool and exits, so there is nothing it could record\nremedy: record through a running MCP server (wpf-agent-inspector serve); 'call record' can still replay an exported file with action=replay path=<file>.json";
 
     private const int InvalidArguments = 2;
 

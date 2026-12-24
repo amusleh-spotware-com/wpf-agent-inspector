@@ -6,7 +6,6 @@ internal static class GuestSteps
 {
     public const string TaskName = "WpfAgentInspector";
 
-    private const int TaskCommandLimit = 261;
     private const string Netsh = "netsh";
     private const string Schtasks = "schtasks";
     private const string TaskFlag = "/TN";
@@ -41,12 +40,6 @@ internal static class GuestSteps
 
         return new(Environment.UserDomainName + "\\" + Environment.UserName, runLevel, host, tool + "serve --http http://0.0.0.0:" + port.ToString(CultureInfo.InvariantCulture) + " --token-file " + Quote(tokenFile));
     }
-
-    public static string ServeCommand(GuestTask task) => Quote(task.Command) + " " + task.Arguments;
-
-    public static string? TooLong(string command) => command.Length <= TaskCommandLimit
-        ? null
-        : "the logon task command is " + command.Length.ToString(CultureInfo.InvariantCulture) + " characters, schtasks accepts " + TaskCommandLimit.ToString(CultureInfo.InvariantCulture) + ": " + command + "\nremedy: install the tool with dotnet tool install -g (a short shim path), or set WPF_AGENT_INSPECTOR_HOME to a short folder for the token file";
 
     public static string Render(GuestStep step) => step.Program + " " + string.Join(' ', step.Arguments.Select(static argument => argument.Contains(' ', StringComparison.Ordinal) ? Quote(argument) : argument));
 

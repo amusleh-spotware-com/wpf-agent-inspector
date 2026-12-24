@@ -125,6 +125,58 @@ public sealed partial class SessionCommandTests(WpfHost host)
         }
     }
 
+    [Fact]
+    public async Task Shutdown_UndoesTheEmulatedSize_TheForcedState_AndTheWatches()
+    {
+        var button = new TaskCompletionSource<System.Windows.Controls.Button>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var window = await host.ShowAsync("LeftBehind", () =>
+        {
+            var forced = new System.Windows.Controls.Button { Name = "LeftDisabled", Content = "mine" };
+
+            button.SetResult(forced);
+
+            return forced;
+        });
+
+        try
+        {
+            await host.TextAsync("emulate", ("element", "#LeftBehind"), ("width", "600"));
+            await host.TextAsync("force_state", ("element", "#LeftDisabled"), ("state", "disabled"));
+            await host.TextAsync("watch_property", ("action", "start"), ("element", "#LeftDisabled"), ("name", "Content"));
+
+            var forced = await button.Task;
+            var during = await host.RunAsync(() => (window.ActualWidth, forced.IsEnabled));
+
+            await host.TextAsync("shutdown");
+            await TraceLogUninstalledAsync();
+
+            var after = await RestoredAsync(() => (window.ActualWidth, forced.IsEnabled), (420, true));
+
+            Assert.Equal((600, false), during);
+            Assert.Equal((420, true), after);
+            Assert.Empty(PropertyWatches.Matching(null, null));
+        }
+        finally
+        {
+            TraceLog.Install();
+            await host.CloseAsync(window);
+        }
+    }
+
+    private async Task<T> RestoredAsync<T>(Func<T> read, T expected)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        var now = await host.RunAsync(read);
+
+        while (!EqualityComparer<T>.Default.Equals(now, expected) && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            now = await host.RunAsync(read);
+        }
+
+        return now;
+    }
+
     private static bool AgentListensToBindingTraces() =>
         System.Diagnostics.PresentationTraceSources.DataBindingSource.Listeners.Cast<System.Diagnostics.TraceListener>().Any(static listener => listener.GetType().Name is "RingListener");
 

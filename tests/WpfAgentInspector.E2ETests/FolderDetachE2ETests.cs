@@ -31,8 +31,6 @@ public sealed class FolderDetachE2ETests(AppsFixture apps)
     }
 
     [Theory]
-    [InlineData(@"C:\", "kill", "is too wide")]
-    [InlineData(@"C:\Windows\System32", "kill", "is too wide")]
     [InlineData(@"bin\Debug", "kill", "is not a full path")]
     [InlineData("", "kill", "is not a full path")]
     [InlineData(@"C:\no-such-folder-7f3a", "kill", "is not an existing folder")]

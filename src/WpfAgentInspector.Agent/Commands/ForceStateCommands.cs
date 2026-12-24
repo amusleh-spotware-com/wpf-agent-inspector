@@ -38,7 +38,7 @@ internal static class ForceStateCommands
         List<string> lines = ["forced " + name + " on " + Describe.Short(element) + ": " + change];
 
         lines.AddRange(fired.Count > 0 ? fired : ["0 triggers became ACTIVE", .. groups.Select(static group => group.Line())]);
-        lines.Add("it stays until clear=true or until real input changes it");
+        lines.Add(string.Equals(name, BuiltInStates.Disabled, StringComparison.OrdinalIgnoreCase) ? "it stays until clear=true" : "it stays until clear=true or until real input changes it");
         lines.Add("next: screenshot or audit_ui element=" + Handles.Label(element));
 
         return string.Join("\n", lines);

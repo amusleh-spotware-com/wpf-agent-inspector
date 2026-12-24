@@ -12,7 +12,7 @@ dotnet run -c Release --project benchmarks/WpfAgentInspector.Benchmarks -- --fil
 | Class | Covers |
 |---|---|
 | `ProtocolBenchmarks` | pipe frames: request encode/decode, a 200-line tree reply, a 100 KB screenshot reply |
-| `TreeDiffBenchmarks` | `diff=true` and `snapshot action=diff` on 300 and 3000 nodes |
+| `TreeDiffBenchmarks` | `diff=true`, `snapshot action=diff` and the default change summary on 300 and 3000 nodes |
 | `ValueTextBenchmarks` | value formatting behind every property answer |
 | `ServerBenchmarks` | the guard hook decision and the unknown-argument check run on every call |
 
@@ -30,3 +30,15 @@ budget in `tests/WpfAgentInspector.UnitTests/AllocationBudgetTests.cs` - those b
 | `TreeDiff.Diff` 300 nodes | 43.5 us, 109 KB | 16.4 us, 20 KB |
 | `ArgumentCheckKnown` | 205 ns, 672 B | 85 ns, 0 B |
 | screenshot reply (100 KB PNG) | 103 KB copied per reply | head only: the PNG is written straight to the pipe |
+
+## Measured (2026-12-24, 0.5.0 against the next release, `--job Short`, on a busy machine)
+
+The times are inside each other's error bars; the allocations are exact.
+
+| Benchmark | 0.5.0 | Next |
+|---|---|---|
+| `GuardPreToolUse` | 1022 ns, 400 B | 933 ns, 408 B |
+| `GuardPreToolUseNamingALibrary` | not measured | 2250 ns, 2504 B |
+| `ArgumentCheckKnown` | 140 ns, 32 B | 169 ns, 32 B |
+| `TreeDiff.Diff` 3000 nodes | 299 us, 189 KB | 256 us, 189 KB |
+| `TreeDiff.ActionEffect` 3000 nodes | new | 204 us, 105 KB |

@@ -23,6 +23,8 @@ public sealed class ServerProcess : IAsyncDisposable
 
     public static async Task<ServerProcess> StartAsync(IReadOnlyDictionary<string, string> environment, CancellationToken cancellationToken)
     {
+        Assert.Contains("CLAUDE_CONFIG_DIR", environment);
+
         var process = Process.Start(StartInfo(environment)) ?? throw new InvalidOperationException("the server did not start");
 
         try

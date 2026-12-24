@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Frozen;
 using WpfAgentInspector.Protocol;
 
@@ -21,7 +22,9 @@ internal static class StepBuilder
 
     private static readonly FrozenSet<string> Tools = FrozenSet.Create(StringComparer.Ordinal, "interact", "send_input", "set_focus", "set_property", "invoke_method", "wait_for", "assert");
     private static readonly FrozenSet<string> Navigation = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "Enter", "Return", "Tab", "Shift+Tab", "Escape", "Esc");
-    private static readonly string[] MemberArguments = ["property", "name", "method"];
+    private static readonly string[] NamingArguments = ["element", "path", "property", "name", "method"];
+    private static readonly SearchValues<string> SecretNames = SearchValues.Create(["password", "passwd", "pwd", "passphrase", "passcode", "secret", "token", "credential", "apikey"], StringComparison.OrdinalIgnoreCase);
+    private static readonly SearchValues<string> SignInNames = SearchValues.Create(["signin", "login", "logon", "authenticate"], StringComparison.OrdinalIgnoreCase);
 
     public static bool IsRecordable(string tool) => Tools.Contains(tool);
 
@@ -64,14 +67,18 @@ internal static class StepBuilder
         ("send_input", "text") => secret,
         ("send_input", "keys") => secret && !OnlyNavigates(pair.Value),
         ("interact", "value") => secret && IsAction(call, "set-value"),
-        ("set_property", "value") or ("wait_for" or "assert", "equals") or ("invoke_method", "args") => NamesAPassword(call),
+        ("set_property", "value") or ("wait_for" or "assert", "equals") => NamesASecret(call),
+        ("invoke_method", "args") => NamesASecret(call) || SignsIn(call),
         _ => false,
     };
 
     private static bool OnlyNavigates(string keys) => keys.Split(',', StringSplitOptions.TrimEntries).All(Navigation.Contains);
 
-    private static bool NamesAPassword(RecordedStep call) =>
-        MemberArguments.Any(name => call.Argument(name)?.Contains("password", StringComparison.OrdinalIgnoreCase) is true);
+    private static bool NamesASecret(RecordedStep call) =>
+        NamingArguments.Any(name => call.Argument(name) is { } value && value.AsSpan().ContainsAny(SecretNames));
+
+    private static bool SignsIn(RecordedStep call) =>
+        call.Argument("method") is { } method && method.AsSpan().ContainsAny(SignInNames);
 
     private static bool IsAction(RecordedStep call, string action) =>
         call.Tool is "interact" && string.Equals(call.Argument("action"), action, StringComparison.OrdinalIgnoreCase);

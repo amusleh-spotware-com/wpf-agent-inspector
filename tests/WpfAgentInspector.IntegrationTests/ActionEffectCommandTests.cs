@@ -101,7 +101,7 @@ public sealed partial class ActionEffectCommandTests(WpfHost host)
             var answer = await host.TextAsync("interact", ("element", "#Idle"));
             var patterns = await host.TextAsync("interact", ("element", "#Idle"), ("action", "patterns"));
 
-            Assert.Matches(@"^invoke e\d+ Button #Idle\nnow: [^\n]*\nchanged: nothing$", answer);
+            Assert.Matches(@"^invoke e\d+ Button #Idle\nnow: [^\n]*\nchanged: nothing in windows, texts, sizes or visibility$", answer);
             Assert.DoesNotContain("changed:", patterns, StringComparison.Ordinal);
         }
         finally
@@ -119,7 +119,7 @@ public sealed partial class ActionEffectCommandTests(WpfHost host)
         {
             var answer = await host.TextAsync("send_input", ("element", "#EffectBox"), ("keys", "F5"));
 
-            Assert.EndsWith("\nchanged: nothing", answer, StringComparison.Ordinal);
+            Assert.EndsWith("\nchanged: nothing in windows, texts, sizes or visibility", answer, StringComparison.Ordinal);
         }
         finally
         {

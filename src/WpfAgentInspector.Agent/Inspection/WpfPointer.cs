@@ -12,7 +12,10 @@ internal static class WpfPointer
     private const string RealMouse = " with mouse events raised in the app - handlers that read the mouse position or button state see the real mouse; use mode=os for those";
     private const string Cancelled = " - the app started a drag-and-drop, which follows the real mouse, so it was cancelled; use mode=os";
 
-    public static string Send(object target, PointerGesture gesture, DragDestination? destination)
+    public static string Send(object target, PointerGesture gesture, DragDestination? destination) =>
+        RaisedGesture.Run(() => Raise(target, gesture, destination));
+
+    private static string Raise(object target, PointerGesture gesture, DragDestination? destination)
     {
         var element = PointerTarget.ElementOf(target);
         var source = PointerTarget.HitOf(element);

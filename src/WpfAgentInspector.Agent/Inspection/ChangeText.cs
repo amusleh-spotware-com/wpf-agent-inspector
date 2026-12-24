@@ -2,7 +2,9 @@ namespace WpfAgentInspector.Agent.Inspection;
 
 internal sealed record UiChange(List<string> Roots, StateDiff Tree, int Skipped)
 {
-    public bool Quiet => Roots.Count is 0 && Tree.OnlyFocus && Skipped is 0;
+    public string? State { get; init; }
+
+    public bool Quiet => State is null && Roots.Count is 0 && Tree.OnlyFocus && Skipped is 0;
 }
 
 internal static class ChangeText
@@ -16,8 +18,9 @@ internal static class ChangeText
 
     public static string Compact(UiChange change)
     {
-        var lines = Capped(change.Roots);
+        var lines = Acted(change);
 
+        lines.AddRange(Capped(change.Roots, MaxLines - lines.Count));
         lines.AddRange(change.Tree.Texts.Take(Math.Min(MaxTexts, MaxLines - 1 - lines.Count)).Select(Text));
         lines.Add(Count(change) + (change.Tree.Nothing ? string.Empty : " (diff=true lists them)") + CutNote(change.Tree) + Missed(change.Skipped));
 
@@ -26,7 +29,7 @@ internal static class ChangeText
 
     public static string Full(UiChange change)
     {
-        var lines = new List<string>(change.Roots) { Count(change) + Missed(change.Skipped) };
+        List<string> lines = [.. Acted(change), .. change.Roots, Count(change) + Missed(change.Skipped)];
 
         lines.AddRange(change.Tree.Removed.Take(Shown).Select(static state => "- " + state.Line()));
         lines.AddRange(change.Tree.Added.Take(Shown).Select(static state => "+ " + state.Line()));
@@ -40,15 +43,17 @@ internal static class ChangeText
     public static string Missed(int skipped) =>
         skipped is 0 ? string.Empty : " - " + Number(skipped) + " window(s) or popup(s) not compared: their UI thread did not answer within 2 s";
 
-    private static List<string> Capped(List<string> roots) =>
-        roots.Count < MaxLines ? [.. roots] : [.. roots.Take(MaxLines - 2), "and " + Number(roots.Count - MaxLines + 2) + " more windows or popups opened or closed (diff=true lists them)"];
+    private static List<string> Acted(UiChange change) => change.State is { } state ? [state] : [];
+
+    private static List<string> Capped(List<string> roots, int room) =>
+        roots.Count < room ? roots : [.. roots.Take(room - 2), "and " + Number(roots.Count - room + 2) + " more windows or popups opened or closed (diff=true lists them)"];
 
     private static string Count(UiChange change) => change switch
     {
         { Tree.Nothing: false } => "changed: +" + Number(change.Tree.Added.Count) + " -" + Number(change.Tree.Removed.Count),
         { Skipped: > 0 } or { Tree.Cut: true } => "changed: nothing seen",
-        { Roots.Count: > 0 } => "changed: nothing else",
-        _ => "changed: nothing",
+        { Roots.Count: > 0 } or { State: not null } => "changed: nothing else",
+        _ => "changed: nothing in windows, texts, sizes or visibility",
     };
 
     private static string CutNote(StateDiff tree) =>

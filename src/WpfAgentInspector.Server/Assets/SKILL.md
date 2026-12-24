@@ -85,7 +85,7 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | call a view-model method or command | `list_methods path=DataContext`, `invoke_method path=DataContext method=Save` |
 | prove a value, with evidence | `assert element= property= equals=` - PASS or FAIL with expected, actual and a screenshot on FAIL |
 | what changed across several actions | `snapshot action=take`, act, `snapshot action=diff` |
-| turn what you just did into a repeatable test | `record action=start`, operate and assert, `record action=stop`, then `action=replay` (PASS n steps, or FAIL at the first failing one) or `action=export path= format=json` / `xunit`; password text is never recorded |
+| turn what you just did into a repeatable test | `record action=start`, operate and assert, `record action=stop`, then `action=replay` (PASS n steps, or FAIL at the first failing one) or `action=export path= format=json` / `xunit`; the text of password boxes and of calls that name a password, secret or token is left out - still read an export before you commit it |
 | a MessageBox or file dialog is open (`interact` says so) | `dialogs`, then `dialogs action=click button=No` (`input=` types a file name first) |
 | undo a live edit | `set_property name= revert=true` - restores the exact original, binding included |
 | which XAML line made this element | `get_xaml element=` - its `source:` line names file, line and column when the app was started with `launch` |
@@ -113,7 +113,7 @@ the declared name next time. Hyphens, underscores and case in `action=`, `click=
 ## An app in a VM
 
 A second server, usually `wpf-agent-inspector-vm`, drives apps inside a VM (`wpf-agent-inspector bundle` on the host,
-then `guest.cmd` in the VM set it up; `doctor --remote <url> --token <t>` checks it; if the server is missing from Claude Code, `doctor` names the file it read and what to do). Use it whenever the app runs in the VM - the developer keeps their own mouse and screen. Its `launch
+then `guest.cmd` in the VM set it up; `doctor --remote <url> --token <t>` checks it). Use it whenever the app runs in the VM - the developer keeps their own mouse and screen. Its `launch
 path=` is a path inside the VM, `screenshot` returns the image to you (a `path=` would save inside the VM), and an
 AppExited or AttachFailed answer describes the VM's process, not the host's. The VM server starts again within a minute
 if it stops; `guest --remove` stops it for good. Say in your report which server
@@ -124,7 +124,7 @@ answered.
 1. **Facts before pixels.** `get_tree`, `find_elements` and `get_properties` cost a fraction of a
    screenshot and cannot be misread. Use `screenshot` to judge visual design, not to read text.
 2. **Act, then verify the state.** `interact` and `send_input` answer the element's new state and what changed:
-   `opened:` / `closed:` windows and popups with their eN ids, up to three changed texts and `changed: +N -M`;
+   `state:` old -> new, `opened:` / `closed:` / `hidden:` / `shown:` windows and popups with their eN ids, up to three changed texts and `changed: +N -M`;
    `diff=true` lists every changed element. Follow up with `get_property` or `wait_for` only for what is not there. A disabled button names the command that disabled it.
 3. **Audit before you call it done.** `audit_ui` catches what a screenshot hides: a translated label that
    no longer fits, a colour that is in no theme dictionary, a button a screen reader cannot name.
