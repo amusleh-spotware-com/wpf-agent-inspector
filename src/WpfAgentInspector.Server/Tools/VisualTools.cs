@@ -7,18 +7,19 @@ namespace WpfAgentInspector.Server.Tools;
 [McpServerToolType]
 public static class VisualTools
 {
-    [McpServerTool(Name = "screenshot", ReadOnly = true), Description("Render one element or window to PNG from inside the app - exact pixels of that element only, no desktop, no overlapping windows, works while the app is behind others. Answers the image, or saves it with path= and answers only the line. Prefer get_tree / get_properties for facts; use this to judge visuals.")]
+    [McpServerTool(Name = "screenshot", ReadOnly = true), Description("Render one element or window to PNG from inside the app - exact pixels of that element only, no desktop, no overlapping windows, works while the app is behind others. Answers the image, or saves it with path= and answers only the line. compare=<png an earlier path= saved> answers what changed since: same, or the changed percentage, each changed area with the element in it, and the picture with those areas outlined - instead of judging two pictures by eye. Prefer get_tree / get_properties for facts; use this to judge visuals.")]
     public static async Task<CallToolResult> Screenshot(
         AgentGateway gateway,
         [Description(Text.App)] string? app = null,
         [Description(Text.Element)] string? element = null,
-        [Description("Longest side in pixels, default 1600.")] int? maxSize = null,
-        [Description("Save the PNG to this file instead of returning it.")] string? path = null,
+        [Description("Longest side in pixels, default 1600. Not used with compare=, which draws at the baseline's scale.")] int? maxSize = null,
+        [Description("Save the PNG to this file instead of returning it. With compare=, only when something changed.")] string? path = null,
+        [Description("Baseline PNG saved by an earlier screenshot path= of the same element. A pixel counts as changed when a colour channel moved by more than 8 of 255.")] string? compare = null,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            var reply = await gateway.SendAsync(app, "screenshot", new ToolArguments().Add("element", element).Add("maxSize", maxSize), cancellationToken).ConfigureAwait(false);
+            var reply = await gateway.SendAsync(app, "screenshot", new ToolArguments().Add("element", element).Add("maxSize", maxSize).Add("compare", Baseline(compare, path)), cancellationToken).ConfigureAwait(false);
 
             if (!reply.Succeeded || reply.Binary is null)
                 return Result(reply.Text);
@@ -59,6 +60,18 @@ public static class VisualTools
         [Description("Character limit, default 8000.")] int? maxChars = null,
         CancellationToken cancellationToken = default) =>
         gateway.TextAsync(app, "get_xaml", new ToolArguments().Add("element", element).Add("template", template).Add("maxChars", maxChars), cancellationToken);
+
+    private static string? Baseline(string? compare, string? path)
+    {
+        if (compare is not { Length: > 0 })
+            return null;
+
+        var baseline = Path.GetFullPath(compare);
+
+        return path is { Length: > 0 } && string.Equals(Path.GetFullPath(path), baseline, StringComparison.OrdinalIgnoreCase)
+            ? throw ServerErrors.OverwritesBaseline(baseline)
+            : baseline;
+    }
 
     private static async Task<string> SaveAsync(string path, byte[] png, CancellationToken cancellationToken)
     {

@@ -31,7 +31,9 @@ internal sealed class CommandRouter
         AuditCommands.Register(router);
         DataContextCommands.Register(router);
         ResourceCommands.Register(router);
+        EmulateCommands.Register(router);
         CheckCommands.Register(router);
+        SelectorCommands.Register(router);
 
         return router;
     }

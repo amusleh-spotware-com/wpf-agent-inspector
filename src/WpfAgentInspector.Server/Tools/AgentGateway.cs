@@ -1,4 +1,5 @@
 using WpfAgentInspector.Protocol;
+using WpfAgentInspector.Server.Recording;
 using WpfAgentInspector.Server.Sessions;
 using WpfAgentInspector.Server.Updates;
 
@@ -10,6 +11,8 @@ public sealed class AgentGateway
 
     public SessionRegistry Sessions { get; }
 
+    internal Recordings Recordings { get; } = new();
+
     public Task<string> TextAsync(string? app, string command, ToolArguments arguments, CancellationToken cancellationToken) =>
         ToolBoundary.RunAsync(async () => (await SendAsync(app, command, arguments, cancellationToken).ConfigureAwait(false)).Text);
 
@@ -17,6 +20,16 @@ public sealed class AgentGateway
     {
         var session = await Sessions.ResolveAsync(app, cancellationToken).ConfigureAwait(false);
 
+        return Recordings.Running(session.ProcessId) is { } recording
+            ? await SendRecordedAsync(recording, session, new RecordedStep(command, arguments.Pairs, null), cancellationToken).ConfigureAwait(false)
+            : await DeliverAsync(session, command, arguments, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal Task<AgentReply> SendStepAsync(AppSession session, RecordedStep step, CancellationToken cancellationToken) =>
+        DeliverAsync(session, step.Tool, step.Arguments.Aggregate(new ToolArguments(), static (arguments, pair) => arguments.Add(pair.Key, pair.Value)), cancellationToken);
+
+    private async Task<AgentReply> DeliverAsync(AppSession session, string command, ToolArguments arguments, CancellationToken cancellationToken)
+    {
         try
         {
             return await session.Client.SendAsync(command, arguments.Pairs, CallDeadline.For(arguments), cancellationToken).ConfigureAwait(false);
@@ -39,6 +52,21 @@ public sealed class AgentGateway
             return await retried.Client.SendAsync(command, arguments.Pairs, CallDeadline.For(arguments), cancellationToken).ConfigureAwait(false);
         }
     }
+
+    private async Task<AgentReply> SendRecordedAsync(AppRecording recording, AppSession session, RecordedStep call, CancellationToken cancellationToken)
+    {
+        var records = StepBuilder.Records(call);
+        var target = records && StepBuilder.NeedsTarget(call) ? await TargetAsync(session, call, cancellationToken).ConfigureAwait(false) : ElementTarget.Plain;
+        var reply = await SendStepAsync(session, call, cancellationToken).ConfigureAwait(false);
+
+        if (records && StepBuilder.Succeeded(reply))
+            recording.Add(StepBuilder.Build(call, target));
+
+        return reply;
+    }
+
+    private async Task<ElementTarget> TargetAsync(AppSession session, RecordedStep call, CancellationToken cancellationToken) =>
+        ElementTarget.Parse(await DeliverAsync(session, "stable_selector", new ToolArguments().Add("element", call.Argument("element")), cancellationToken).ConfigureAwait(false));
 }
 
 internal static class ToolBoundary

@@ -8,22 +8,22 @@ description: Use whenever you build, change, debug or verify a WPF app (XAML, vi
 WpfAgentInspector puts an agent inside the running WPF app. It answers from the live object graph - the same
 objects WPF renders - so an answer is a fact, not a guess from pixels.
 
-## 🚫 HARD GATE - check WPF UI work with WpfAgentInspector, never with pixels
+## 🚫 HARD GATE - check WPF UI work with WpfAgentInspector, before pixels
 
 Before saying a WPF change works, look at it in the running app with these tools. A build that
 succeeds says nothing about what the user sees: a binding can fail silently, a style can lose to a
 local value, a control can be collapsed, clipped or behind another one.
 
-Forbidden for a WPF app, and denied by the WpfAgentInspector guard when it is installed: screen captures
-(`CopyFromScreen`, `PrintWindow`, snipping tools, `pyautogui`, computer-use screenshot tools) and
-UI-automation scripts (`System.Windows.Automation`, `UIAutomationClient`, FlaUI, pywinauto,
-WinAppDriver). WpfAgentInspector answers the same questions exactly and faster.
+Prefer these tools to screen captures and UI-automation scripts for a WPF app: they answer the same questions
+exactly and faster. Before calling UI work done, run `audit_ui` and one `assert` per criterion a user can see. The
+guard hooks only remind; `install --guard-strict` also denies shell commands that capture the screen.
 
 ## Start
 
 | Situation | Call |
 |---|---|
 | you just built the app | `launch path=<bin/.../App.exe>` - the agent is inside before `Main` runs (.NET 8+), or injected at the first window (.NET Framework) |
+| the app needs environment variables, or shows a splash or login first | `launch path= env=["NAME=value"] waitFor=#MainElement` - answers only when that element is on screen; `NAME=` removes a variable |
 | the app is already running | `attach app=<pid, process name or window title>` - or just call any tool: every tool auto-attaches when one WPF app runs |
 | which apps are there | `list_apps` |
 | done with an app you launched | `detach kill=true` |
@@ -61,11 +61,13 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | how does it look hovered, pressed, focused or disabled | `force_state element= state=hover` (or a VisualState name; no `state=` lists them), then `screenshot` / `audit_ui`, then `clear=true` |
 | which resource and where it is defined | `get_resources key=` |
 | why is it cut off / misplaced / invisible | `get_layout` |
-| is the UI done - clipped text, elements past the window, invented colours, unnamed buttons | `audit_ui` (every visible window, or `element=`) - run it before saying UI work is finished |
+| is the UI done - clipped text, elements past the window, invented colours, unnamed buttons, low text contrast | `audit_ui` (every visible window, or `element=`) - run it before saying UI work is finished |
 | the view model behind an element, its values and each command's CanExecute | `get_datacontext element=` |
 | try a theme or resource change live (brush, colour, size, style) | `set_resource key= value=` - DynamicResource users repaint at once; a XAML `value` is parsed inside the app and can create any type, so pass only markup you wrote |
+| does it hold at another size, scale, language, theme or with longer texts | `emulate width= height= scale= culture= theme= replace= text=`, then `audit_ui`, then `emulate reset=true` - scale is a layout scale, not a DPI change; text already read from resx keeps its language until its view is created again |
 | the runtime markup | `get_xaml` (`template=true` for the control template) |
 | what it looks like | `screenshot element=` (or `path=` to save the PNG for a ticket or a PR instead of returning it) |
+| what changed since an earlier picture | `screenshot element= path=before.png`, change the UI, then `screenshot element= compare=before.png` - `same`, or the changed %, each area with its element, and the picture outlined |
 | point it out to a human | `highlight element=` |
 | click, toggle, select, expand, set a value | `interact element= action=` - UI Automation, no mouse, no focus stealing |
 | type text, press keys, Ctrl+S | `send_input text= keys=` (`mode=os` for real Windows input and `click=`) |
@@ -77,9 +79,11 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | is the app slow, janky or frozen | `ui_health` (`seconds=1..10`) while another call drives it; the last line is the verdict |
 | a list is empty: was it the HTTP call? | `trace_log source=http` (HttpClient requests: method, address without query values, status, time or the failure; .NET 8+) |
 | close the app before rebuilding it | `detach close=true` (graceful), `kill=true` (forced) - a running app locks its exe |
+| free a build folder that several processes lock | `detach folder=<bin folder> kill=true` - ends every process whose exe is under it, helpers included |
 | call a view-model method or command | `list_methods path=DataContext`, `invoke_method path=DataContext method=Save` |
 | prove a value, with evidence | `assert element= property= equals=` - PASS or FAIL with expected, actual and a screenshot on FAIL |
 | what changed across several actions | `snapshot action=take`, act, `snapshot action=diff` |
+| turn what you just did into a repeatable test | `record action=start`, operate and assert, `record action=stop`, then `action=replay` (PASS n steps, or FAIL at the first failing one) or `action=export path= format=json` / `xunit`; password text is never recorded |
 | a MessageBox or file dialog is open (`interact` says so) | `dialogs`, then `dialogs action=click button=No` (`input=` types a file name first) |
 | undo a live edit | `set_property name= revert=true` - restores the exact original, binding included |
 | which XAML line made this element | `get_xaml element=` - its `source:` line names file, line and column when the app was started with `launch` |
@@ -101,7 +105,8 @@ the declared name next time. A number outside its range ends the answer with `ti
   says so on its first line - use that pid, not the one you started.
 - **Elevated apps** (started through an admin helper) can only be inspected by a server at the same level - in a VM
   run `guest` with the default `--run-level highest`.
-- **`audit_ui` findings are leads, not verdicts**: confirm a clipped label with `screenshot` before editing XAML.
+- **`audit_ui` findings are leads, not verdicts**: confirm a clipped label with `screenshot` before editing XAML. A low
+  contrast line is computed from the live brushes; "needs review" means a gradient, image, effect or overlap lies behind the text.
 
 ## An app in a VM
 
@@ -115,9 +120,9 @@ answered.
 
 1. **Facts before pixels.** `get_tree`, `find_elements` and `get_properties` cost a fraction of a
    screenshot and cannot be misread. Use `screenshot` to judge visual design, not to read text.
-2. **Act, then verify the state.** `interact` and `send_input` answer the element's new state, and
-   `diff=true` adds every element the action added or removed; follow up with `get_property` or
-   `wait_for` instead of assuming the click worked. A disabled button names the command that disabled it.
+2. **Act, then verify the state.** `interact` and `send_input` answer the element's new state and what changed:
+   `opened:` / `closed:` windows and popups with their eN ids, up to three changed texts and `changed: +N -M`;
+   `diff=true` lists every changed element. Follow up with `get_property` or `wait_for` only for what is not there. A disabled button names the command that disabled it.
 3. **Audit before you call it done.** `audit_ui` catches what a screenshot hides: a translated label that
    no longer fits, a colour that is in no theme dictionary, a button a screen reader cannot name.
 4. **Fix the cause, then re-check live.** `set_property` proves a fix in seconds; then change the

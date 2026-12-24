@@ -55,7 +55,8 @@ the UI the way assistive technology does. The answer is a fact from the object g
 | Why is this label empty? | read the XAML, read the view model, guess | `binding_errors` names the broken binding and path; `get_property` shows source, status and resolved source |
 | Why is it red? | search the styles | `get_styles` lists the style, every setter, and each trigger marked **ACTIVE** or inactive |
 | Why is it cut off? | crop a screenshot | `get_layout` - sizes, margins, alignment, layout slot, "clipped" |
-| Is it done? | eyeball a screenshot | `audit_ui` - clipped text, elements past the window, colours in no theme dictionary, buttons with no accessible name |
+| Is it done? | eyeball a screenshot | `audit_ui` - clipped text, elements past the window, colours in no theme dictionary, buttons with no accessible name, text below the WCAG contrast ratio |
+| Did my change move anything else? | compare two screenshots by eye | `screenshot compare=before.png` - changed %, each changed area and the element in it |
 | What does the view model say? | read the code, guess the state | `get_datacontext` - the view model's type, every property's live value, each command's CanExecute |
 | What does it look like? | capture the desktop, overlapping windows included | `screenshot element=#Card` - exactly that element, rendered by WPF, even behind other windows |
 
@@ -95,11 +96,14 @@ Every `eN` is an id the next call takes: `get_styles element=e10`.
   DynamicResource user repaints at once.
 - **`force_state`** holds a control in hover, pressed, focused, disabled or any VisualState without the mouse, so its trigger
   styles can be checked; `clear=true` puts it back.
-- **`diff=true`** on `interact` and `send_input` answers what the action changed in the window's tree.
+- **What the action did** - `interact` and `send_input` name opened and closed windows and popups, changed texts and a
+  count; `diff=true` lists every element.
+- **`emulate`** shows the running app at another size, scale, culture or theme, or with longer texts; `reset=true` puts it back.
+- **`record`** turns what the agent did into steps it can replay, or into an xUnit + FlaUI test for your suite.
 - **`wait_for`** waits for a state instead of sleeping; **`trace_events`** shows which routed events
   fired and who handled them.
 - **`assert`** answers PASS or FAIL with the expected and actual value, and a screenshot of the element on
-  FAIL; **`snapshot`** remembers a tree, and `action=diff` lists what changed across several actions.
+  FAIL; **`snapshot`** remembers a tree, and `action=diff` lists what changed across several actions and which windows opened.
 - **`dialogs`** lists and answers a MessageBox or file dialog - which blocks the app's UI thread, so every
   other tool would wait - and `interact` says at once when a click opened one.
 - **`set_property revert=true`** undoes a live edit exactly, binding or resource reference included, and
@@ -114,7 +118,8 @@ Every `eN` is an id the next call takes: `get_styles element=e10`.
   C++ - that joins the app's own runtime: CoreCLR through `hostfxr`, the .NET Framework CLR through
   `ICLRRuntimeHost`. x64 and x86.
 - **Or launch it.** `launch path=<exe>` starts a .NET 8+ app with the agent loaded by
-  `DOTNET_STARTUP_HOOKS` before `Main`, so startup binding errors are captured too.
+  `DOTNET_STARTUP_HOOKS` before `Main`, so startup binding errors are captured too. `env=` sets variables and
+  `waitFor=` waits past a splash window; `detach folder=<bin> kill=true` frees a build folder afterwards.
 - **Many agents, many apps.** Each app serves a named pipe; several agents can attach to one app and
   one agent can attach to several apps at once.
 - **Every window and UI thread.** Popups, context menus and windows on secondary UI threads are
@@ -124,11 +129,11 @@ Every `eN` is an id the next call takes: `get_styles element=e10`.
 
 ## 🛡️ Stays on the rails
 
-- **The guard.** `wpf-agent-inspector install --guard` adds Claude Code hooks: screen captures (`CopyFromScreen`,
-  `pyautogui`, computer-use screenshot tools) and UI-automation scripts (`System.Windows.Automation`,
-  FlaUI, pywinauto) are denied in a WPF workspace, and the denial names the WpfAgentInspector call to make instead.
-- **The nudge.** After a `.xaml` edit or a `dotnet build`/`run` in a WPF workspace, the agent is
-  reminded to verify the change in the live app.
+- **The guard.** `wpf-agent-inspector install --guard` adds Claude Code hooks that remind and deny nothing. `--guard-strict`
+  also denies shell commands that capture the screen or drive a UI by script in a WPF workspace; tools of other MCP
+  servers are never denied.
+- **The nudge.** After a XAML edit or a real `dotnet build`/`run`, the agent is reminded to check the live app and to
+  finish with `audit_ui` and `assert`.
 - **The skill.** `wpf-agent-inspector install --skill` teaches the agent which tool answers which question.
 - **Updates.** WpfAgentInspector checks for a new release at most once a day and says so in a tool answer;
   `WPF_AGENT_INSPECTOR_UPDATE=0` turns that off.
@@ -197,9 +202,9 @@ you, and `call --url ... --save shot.png` writes it on your machine. Both server
 | **Styles & resources** | `get_styles` · `get_resources` · `force_state` |
 | **Code** | `list_methods` · `invoke_method` |
 | **Visuals** | `screenshot` · `highlight` · `get_layout` · `get_xaml` · `audit_ui` |
-| **View model and theme** | `get_datacontext` · `set_resource` |
+| **View model and theme** | `get_datacontext` · `set_resource` · `emulate` |
 | **Input** - replaces UI-automation scripts | `interact` · `send_input` · `set_focus` · `wait_for` |
-| **Checks** - prove a change | `assert` · `snapshot` |
+| **Checks** - prove a change | `assert` · `snapshot` · `record` |
 | **Dialogs** - MessageBox, file dialogs | `dialogs` |
 | **Diagnostics** | `watch_property` · `ui_health` · `trace_events` · `trace_log` (`source=http` lists the app's HttpClient requests, never headers, bodies or query values) |
 

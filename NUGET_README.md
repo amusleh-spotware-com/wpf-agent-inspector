@@ -18,8 +18,8 @@ wpf-agent-inspector install --skill --guard
 ```
 
 Restart your agent. It works with Claude Code, Cursor, VS Code, Windsurf and any MCP client over stdio.
-`wpf-agent-inspector doctor` checks the setup. `--guard` denies screen captures and UI-automation scripts in WPF
-workspaces and points the agent at the WpfAgentInspector call instead; `--skill` teaches the agent the tools.
+`wpf-agent-inspector doctor` checks the setup. `--guard` reminds the agent to check UI changes in the live app
+(`--guard-strict` also denies screen-capture commands); `--skill` teaches the agent the tools.
 
 ## Tools
 
@@ -30,10 +30,10 @@ workspaces and points the agent at the WpfAgentInspector call instead; `--skill`
 | Properties & bindings | `get_properties` · `get_property` · `set_property` · `binding_errors` |
 | Styles & resources | `get_styles` · `get_resources` · `force_state` |
 | Code | `list_methods` · `invoke_method` |
-| Visuals | `screenshot` · `highlight` · `get_layout` · `get_xaml` · `audit_ui` |
-| View model and theme | `get_datacontext` · `set_resource` |
+| Visuals | `screenshot` (`compare=` diffs against a saved PNG) · `highlight` · `get_layout` · `get_xaml` · `audit_ui` |
+| View model and theme | `get_datacontext` · `set_resource` · `emulate` |
 | Input | `interact` · `send_input` · `set_focus` · `wait_for` |
-| Checks | `assert` · `snapshot` |
+| Checks | `assert` · `snapshot` · `record` |
 | Dialogs | `dialogs` |
 | Diagnostics | `watch_property` · `ui_health` · `trace_events` · `trace_log` (`source=http`: the app's HttpClient requests) |
 

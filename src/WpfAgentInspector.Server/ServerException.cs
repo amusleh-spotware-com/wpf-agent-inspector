@@ -28,6 +28,9 @@ internal static class ServerErrors
     public static ServerException AgentLost(int processId) =>
         new("AgentLost", "the connection to pid " + processId.ToString(CultureInfo.InvariantCulture) + " closed - the app exited or its agent stopped", "call list_apps, then attach again");
 
+    public static ServerException OverwritesBaseline(string path) =>
+        new("InvalidArgument", "path= and compare= are the same file, so the baseline '" + path + "' would be overwritten", "pass another path=, or drop it to get the picture back");
+
     public static ServerException Launch(string message, string remedy) => new("LaunchFailed", message, remedy);
 
     public static ServerException AppExited(int processId, int exitCode, string output) =>

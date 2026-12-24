@@ -8,12 +8,19 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`record`** keeps the successful `interact`, `send_input`, `set_focus`, `set_property`, `invoke_method`, `wait_for` and `assert` calls as steps with selectors that survive a restart, replays them with a first-failure stop, and exports them as JSON or as an xUnit + FlaUI test. Password text is left out. Covered by `RecordingTests`, `SelectorCommandTests` and `RecordE2ETests`.
+- **`emulate`** sets window size, layout scale, culture, theme dictionary and longer texts on the running app, undone by `reset=true` or when the agent stops. High contrast is Windows-wide and not offered. Covered by `EmulateCommandTests` and `EmulateE2ETests`.
+- **`screenshot compare=<png>`** compares the element with a picture an earlier `path=` saved: `same`, or the changed percentage, up to 10 changed areas with the element in each, and the picture with the areas outlined. Covered by `PixelDifferenceTests`, `ScreenshotComparisonTests` and `ScreenshotCompareE2ETests`.
+- **`audit_ui` checks text contrast** (WCAG 2.2: 4.5:1, large text 3:1) of every enabled TextBlock against the colour painted behind it; what it cannot prove is counted as needs review. Covered by `ContrastTests`, `ContrastAuditTests` and `ContrastE2ETests`.
+- **`launch`** takes `env=["NAME=value"]` (`NAME=` removes one; values are never printed) and `waitFor=<selector>`, which answers only when that element is on screen, also after a splash window or a relaunch. Covered by `LaunchOptionsTests` and `LaunchOptionsE2ETests`.
+- **`detach folder=<path> kill=true`** ends every process whose exe is under that folder, one line each; drive roots, the Windows folder and folders holding Program Files or the user profile are refused. Covered by `FolderEndingTests` and `FolderDetachE2ETests`.
 - **`watch_property`** records every change of a dependency or view-model property: old and new value, value source and the app method that made it. Covered by `WatchCommandTests` and `WatchE2ETests`.
 - **`ui_health`** samples input latency, frame rate, visual elements, memory, collections and handles, ends with a verdict, and answers even while the UI thread is blocked. Covered by `HealthVerdictTests`, `HealthCommandTests` and `HealthE2ETests`.
 - **`get_properties filter=`** accepts a comma-separated list. Covered by `ArgumentNoteTests`.
 - **`force_state`** holds an element in hover, pressed, focused, disabled or a VisualState of its template without the mouse or keyboard focus, names the triggers that became ACTIVE, and restores it with `clear=true`. Covered by `ForceStateCommandTests` and `ForceStateE2ETests`.
 
 - **`trace_log source=http`**: the app's outgoing HttpClient requests with status and time, or why they failed. No headers, bodies or query values are recorded, and the app's requests are not changed. .NET 8 and later; .NET Framework answers `Unsupported`. Covered by `HttpLogCommandTests` and `TraceLog_SourceHttp_OnAnInjectedNet10App_ShowsTheRequestAnImageSends`.
+- **`install --guard-strict`** also denies shell commands that capture the screen or drive a UI by script. Covered by `Install_GuardStrict_AddsTheDenyingHook_AndGuardRemovesIt`.
 
 
 ### Changed
@@ -21,10 +28,17 @@ All notable changes to this project are documented here. The format follows
 - **`wpf-agent-inspector call` answers from its own process** instead of starting a `serve` child for every call (`list_apps` 545 -> 387 ms). A one-shot `call` no longer refreshes a stale skill or guard registration; the next `serve` does. Covered by `Call_AnswersFromItsOwnProcess_WithoutStartingAServerChild` and `InProcessServerTests`.
 - **An argument name only one declared argument can mean** (`root`/`element`, `limit`/`max`, `timeout_ms`) is bound, and the answer ends with `read root= as element=`; other refusals name the closest argument. Covered by `ArgumentAliasesTests` and `ArgumentAliasE2ETests`.
 - **`wait_for`** waits up to 300000 ms (was 60000).
+- **`interact` and `send_input` answer a change summary by default**, at most six lines: opened and closed windows and popups with their ids, changed texts and a count. Covered by `ActionEffectTextTests`, `ActionEffectCommandTests` and `ActionEffectE2ETests`.
+- **`audit_ui`** counts a colour that arrives through a data binding as a theme colour, and folds repeats from one control template to one use with `xN`. Covered by `ContrastAuditTests`.
+- **`install --guard` only reminds**, and removes the denying hook an older version registered; tools of other MCP servers are never denied. The reminder and the server instructions end with `audit_ui` and `assert`. Covered by `GuardAdviceTests` and `GuardHooksTests`.
 
 ### Fixed
 
 - **A number outside its range is no longer changed silently**; the answer ends with `capped at` or `raised to`. Covered by `ArgumentLimitTests` and `ArgumentNoteTests`.
+- **`diff=true` and `snapshot action=diff`** name windows and popups that opened or closed, on every UI thread, instead of answering that nothing changed. Covered by `ActionEffectCommandTests`.
+- **`screenshot maxSize=`** no longer returns a picture one pixel over the limit.
+- **A server start no longer puts back a guard hook the user removed.** Covered by `Refresh_WithOnlyTheReminders_AddsNoDenyingHook_AndCountsAsCurrent`.
+- **The guard judges what a command runs, not its text**: test code, notes and searches that only name a UI library pass, and read-only tools no longer trigger the reminder. Covered by `GuardAdviceTests`, `ShellScannerTests` and `ShellIntentTests`.
 
 ## [0.5.0] - 2026-12-17
 

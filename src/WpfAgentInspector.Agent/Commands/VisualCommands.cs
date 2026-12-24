@@ -18,7 +18,11 @@ internal static class VisualCommands
     private static async Task<CommandResult> ScreenshotAsync(CommandArguments arguments, CancellationToken cancellationToken)
     {
         var target = await ElementSelector.ResolveOrMainAsync(arguments.Text("element"), cancellationToken).ConfigureAwait(false);
-        var maxSize = arguments.Integer("maxSize", 1600, 16, 4096);
+
+        if (arguments.Text("compare") is { Length: > 0 } baseline)
+            return await ScreenshotComparison.RunAsync(target, baseline, cancellationToken).ConfigureAwait(false);
+
+        var maxSize = arguments.Integer("maxSize", 1600, 16, Capture.LongestSide);
         var snapshot = await Ui.OnAsync(target, () => Capture.Png(target, maxSize), cancellationToken).ConfigureAwait(false);
 
         return new CommandResult(snapshot.Text, snapshot.Png);
