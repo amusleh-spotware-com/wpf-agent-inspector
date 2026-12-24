@@ -72,17 +72,23 @@ internal static class CommandLine
             var secret = result.GetValue(tokenFile) is { Length: > 0 } file ? (await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false)).Trim() : result.GetValue(token);
             var target = new RegistrationTarget(result.GetValue(name) ?? (url is null ? ClientRegistrar.ServerName : RemoteCommands.RemoteName), url, secret);
 
-            Console.WriteLine(await ClientRegistrar.RegisterAsync(result.GetValue(client), target, cancellationToken).ConfigureAwait(false));
+            var answer = await ClientRegistrar.RegisterAsync(result.GetValue(client), target, Tools(), cancellationToken).ConfigureAwait(false);
+
+            Console.WriteLine(answer.Text);
 
             if (result.GetValue(skill))
                 Console.WriteLine(await ClientRegistrar.InstallSkillAsync(cancellationToken).ConfigureAwait(false));
 
             if (result.GetValue(guard) || result.GetValue(strict))
                 Console.WriteLine(await ClientRegistrar.InstallGuardAsync(result.GetValue(strict), cancellationToken).ConfigureAwait(false));
+
+            return answer.ExitCode;
         });
 
         return install;
     }
+
+    private static InstallTools Tools() => InstallTools.FromPath(Environment.GetEnvironmentVariable("PATH"));
 
     private static Command Uninstall()
     {
@@ -91,7 +97,13 @@ internal static class CommandLine
         var uninstall = new Command("uninstall", "Remove WpfAgentInspector from your MCP clients and remove its hooks.") { client, name };
 
         uninstall.SetAction(async (result, cancellationToken) =>
-            Console.WriteLine(await ClientRegistrar.UnregisterAsync(result.GetValue(client), result.GetValue(name) ?? ClientRegistrar.ServerName, cancellationToken).ConfigureAwait(false)));
+        {
+            var answer = await ClientRegistrar.UnregisterAsync(result.GetValue(client), result.GetValue(name) ?? ClientRegistrar.ServerName, Tools(), cancellationToken).ConfigureAwait(false);
+
+            Console.WriteLine(answer.Text);
+
+            return answer.ExitCode;
+        });
 
         return uninstall;
     }

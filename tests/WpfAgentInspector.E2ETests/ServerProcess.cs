@@ -43,6 +43,7 @@ public sealed class ServerProcess : IAsyncDisposable
     {
         ["WPF_AGENT_INSPECTOR_UPDATE"] = "0",
         ["WPF_AGENT_INSPECTOR_HOME"] = Repository.IsolatedDirectory("home"),
+        ["CLAUDE_CONFIG_DIR"] = Repository.IsolatedDirectory("claude"),
     };
 
     public async Task<CallToolResult> CallRawAsync(string tool, Dictionary<string, object?> arguments, CancellationToken cancellationToken) =>

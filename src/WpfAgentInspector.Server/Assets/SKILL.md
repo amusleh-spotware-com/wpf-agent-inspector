@@ -113,7 +113,7 @@ the declared name next time. Hyphens, underscores and case in `action=`, `click=
 ## An app in a VM
 
 A second server, usually `wpf-agent-inspector-vm`, drives apps inside a VM (`wpf-agent-inspector bundle` on the host,
-then `guest.cmd` in the VM set it up; `doctor --remote <url> --token <t>` checks it). Use it whenever the app runs in the VM - the developer keeps their own mouse and screen. Its `launch
+then `guest.cmd` in the VM set it up; `doctor --remote <url> --token <t>` checks it; if the server is missing from Claude Code, `doctor` names the file it read and what to do). Use it whenever the app runs in the VM - the developer keeps their own mouse and screen. Its `launch
 path=` is a path inside the VM, `screenshot` returns the image to you (a `path=` would save inside the VM), and an
 AppExited or AttachFailed answer describes the VM's process, not the host's. The VM server starts again within a minute
 if it stops; `guest --remove` stops it for good. Say in your report which server

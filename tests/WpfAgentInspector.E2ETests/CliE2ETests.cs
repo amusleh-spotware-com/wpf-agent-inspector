@@ -40,6 +40,35 @@ public sealed class CliE2ETests
     }
 
     [Fact]
+    public async Task Install_WithClaudeOnPath_RegistersThroughTheCli_AndUninstallRemovesItTheSameWay()
+    {
+        var claude = Repository.IsolatedDirectory("claude-cli");
+        var config = Path.Combine(claude, ".claude.json");
+        var fake = await FakeClaude.CreateAsync(TestContext.Current.CancellationToken);
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal) { ["CLAUDE_CONFIG_DIR"] = claude, ["WPF_AGENT_INSPECTOR_HOME"] = Repository.IsolatedDirectory("home-cli"), ["PATH"] = fake.Path };
+        var (installed, registered) = await RunAsync(["install", "--client", "claude-code"], string.Empty, environment);
+        var (_, doctor) = await RunAsync(["doctor"], string.Empty, environment);
+        var (uninstalled, removed) = await RunAsync(["uninstall", "--client", "claude-code"], string.Empty, environment);
+
+        Assert.Equal((0, 0), (installed, uninstalled));
+        Assert.Equal("registered claude-code -> " + config + " (through claude mcp add)" + Environment.NewLine, registered);
+        Assert.Contains("client claude-code Registered  " + config, doctor, StringComparison.Ordinal);
+        Assert.Equal("removed wpf-agent-inspector from claude-code (through claude mcp remove)" + Environment.NewLine, removed);
+        Assert.Equal(["mcp add --scope user wpf-agent-inspector -- wpf-agent-inspector serve", "mcp remove --scope user wpf-agent-inspector"], await fake.CallsAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Doctor_WithoutAnEntry_NamesTheFileItReadAndTheAdvice()
+    {
+        var claude = Repository.IsolatedDirectory("claude-missing");
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal) { ["CLAUDE_CONFIG_DIR"] = claude, ["WPF_AGENT_INSPECTOR_HOME"] = Repository.IsolatedDirectory("home-missing") };
+        var (_, output) = await RunAsync(["doctor"], string.Empty, environment);
+
+        Assert.Contains("client claude-code NotFound  " + Path.Combine(claude, ".claude.json"), output, StringComparison.Ordinal);
+        Assert.Contains("close every Claude Code session and run install once more", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Install_GuardStrict_AddsTheDenyingHook_AndGuardRemovesIt()
     {
         var claude = Repository.IsolatedDirectory("claude-strict");
@@ -160,6 +189,8 @@ public sealed class CliE2ETests
             start.ArgumentList.Add(argument);
 
         start.Environment["WPF_AGENT_INSPECTOR_UPDATE"] = "0";
+        start.Environment["PATH"] = FakeClaude.PathWithoutClaude();
+        start.Environment["CLAUDE_CONFIG_DIR"] = Repository.IsolatedDirectory("claude-default");
 
         foreach (var (name, value) in environment)
             start.Environment[name] = value;

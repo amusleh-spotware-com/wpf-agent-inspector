@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using WpfAgentInspector.Server.Updates;
 
@@ -19,42 +18,30 @@ internal sealed record AssetState(bool SkillInstalled, bool SkillCurrent, bool G
 internal static class ClientRegistrar
 {
     public const string ServerName = "wpf-agent-inspector";
-    private const string ClaudeCode = "claude-code";
 
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+    private const string MissingEntry =
+        "\n  this file has no " + ServerName + " entry - run: wpf-agent-inspector install. If install did write it, a running session removed it again: close every Claude Code session and run install once more";
 
     public static IReadOnlyList<ClientTarget> Known() =>
     [
-        new(ClaudeCode, Path.Combine(ClaudeConfigDirectory() ?? UpdateSettings.Home(), ".claude.json")),
+        new(EntryWriter.ClaudeCode, Path.Combine(ClaudeConfigDirectory() ?? UpdateSettings.Home(), ".claude.json")),
         new("cursor", Path.Combine(UpdateSettings.Home(), ".cursor", "mcp.json")),
         new("vscode", Path.Combine(RoamingAppData(), "Code", "User", "mcp.json"), "servers"),
         new("windsurf", Path.Combine(UpdateSettings.Home(), ".codeium", "windsurf", "mcp_config.json")),
     ];
 
-    public static async Task<string> RegisterAsync(string? client, RegistrationTarget registration, CancellationToken cancellationToken)
+    public static async Task<InstallAnswer> RegisterAsync(string? client, RegistrationTarget registration, InstallTools tools, CancellationToken cancellationToken) =>
+        registration is { Url: not null, Token: null or "" }
+            ? new("--remote needs --token: the remote server answers 401 to every request without it", 0)
+            : await ChangeAsync(client, target => Added(target, registration), tools, cancellationToken).ConfigureAwait(false);
+
+    public static async Task<InstallAnswer> UnregisterAsync(string? client, string name, InstallTools tools, CancellationToken cancellationToken)
     {
-        if (registration is { Url: not null, Token: null or "" })
-            return "--remote needs --token: the remote server answers 401 to every request without it";
+        var answer = await ChangeAsync(client, _ => new(name, null), tools, cancellationToken).ConfigureAwait(false);
 
-        var lines = new List<string>();
-
-        foreach (var target in Select(client))
-            lines.Add(await ApplyAsync(target, registration, cancellationToken).ConfigureAwait(false));
-
-        return lines.Count is 0 ? "no MCP clients matched" : string.Join('\n', lines);
-    }
-
-    public static async Task<string> UnregisterAsync(string? client, string name, CancellationToken cancellationToken)
-    {
-        var lines = new List<string>();
-
-        foreach (var target in Select(client))
-            lines.Add(await RemoveAsync(target, name, cancellationToken).ConfigureAwait(false));
-
-        if (name == ServerName && await RemoveGuardAsync(cancellationToken).ConfigureAwait(false) is { } guard)
-            lines.Add(guard);
-
-        return lines.Count is 0 ? "no MCP clients matched" : string.Join('\n', lines);
+        return name == ServerName && await RemoveGuardAsync(cancellationToken).ConfigureAwait(false) is { } guard
+            ? answer with { Text = answer.Text + "\n" + guard }
+            : answer;
     }
 
     public static async Task<string> InstallSkillAsync(CancellationToken cancellationToken)
@@ -70,22 +57,30 @@ internal static class ClientRegistrar
     public static async Task<string> InstallGuardAsync(bool strict, CancellationToken cancellationToken)
     {
         var target = SettingsPath();
-        var existing = await LoadAsync(target, cancellationToken).ConfigureAwait(false);
+        var existing = await JsonFile.LoadAsync(target, cancellationToken).ConfigureAwait(false);
 
         if (existing is null && File.Exists(target))
             return "skipped guard hooks (not valid JSON, left untouched: " + target + ")";
 
-        await SaveAsync(target, GuardHooks.Installed(existing ?? [], strict), cancellationToken).ConfigureAwait(false);
+        await JsonFile.SaveAsync(target, GuardHooks.Installed(existing ?? [], strict), cancellationToken).ConfigureAwait(false);
 
         return "installed " + GuardHooks.Outcome(existing, strict) + " -> " + target;
     }
 
-    public static async Task<ClientState> StateAsync(ClientTarget target, CancellationToken cancellationToken)
+    public static async Task<string> DescribeAsync(ClientTarget target, CancellationToken cancellationToken)
+    {
+        var state = await StateAsync(target, cancellationToken).ConfigureAwait(false);
+
+        return "client " + target.Name + " " + state + "  " + target.ConfigPath
+            + (target.Name is EntryWriter.ClaudeCode && state is ClientState.NotFound or ClientState.NotRegistered ? MissingEntry : string.Empty);
+    }
+
+    private static async Task<ClientState> StateAsync(ClientTarget target, CancellationToken cancellationToken)
     {
         if (!File.Exists(target.ConfigPath))
             return ClientState.NotFound;
 
-        return await LoadAsync(target.ConfigPath, cancellationToken).ConfigureAwait(false) switch
+        return await JsonFile.LoadAsync(target.ConfigPath, cancellationToken).ConfigureAwait(false) switch
         {
             null => ClientState.Invalid,
             var root when root[target.ServersKey] is JsonObject servers && servers.ContainsKey(ServerName) => ClientState.Registered,
@@ -97,7 +92,7 @@ internal static class ClientRegistrar
     {
         var skill = SkillPath();
         var installed = File.Exists(skill);
-        var settings = await LoadAsync(SettingsPath(), cancellationToken).ConfigureAwait(false);
+        var settings = await JsonFile.LoadAsync(SettingsPath(), cancellationToken).ConfigureAwait(false);
         var current = installed && string.Equals(await File.ReadAllTextAsync(skill, cancellationToken).ConfigureAwait(false), SkillAsset.Read(), StringComparison.Ordinal);
 
         return new AssetState(installed, current, GuardHooks.IsPresent(settings), settings is not null && GuardHooks.IsCurrent(settings), GuardHooks.IsStrict(settings));
@@ -126,42 +121,27 @@ internal static class ClientRegistrar
             ? Known().Where(target => target.Name.Equals(client, StringComparison.OrdinalIgnoreCase))
             : Known().Where(static target => File.Exists(target.ConfigPath) || Directory.Exists(Path.GetDirectoryName(target.ConfigPath)));
 
-    private static async Task<string> ApplyAsync(ClientTarget target, RegistrationTarget registration, CancellationToken cancellationToken)
+    private static EntryChange Added(ClientTarget target, RegistrationTarget registration) =>
+        new(registration.Name, registration.Url is { } url ? ServerEntries.Remote(target.Name, url, registration.Token!) : ServerEntries.Local(), registration.Url);
+
+    private static async Task<InstallAnswer> ChangeAsync(string? client, Func<ClientTarget, EntryChange> change, InstallTools tools, CancellationToken cancellationToken)
     {
-        var root = File.Exists(target.ConfigPath) ? await LoadAsync(target.ConfigPath, cancellationToken).ConfigureAwait(false) : [];
+        var writes = new List<EntryWriter.EntryWrite>();
 
-        if (root is null)
-            return "skipped " + target.Name + " (not valid JSON: " + target.ConfigPath + ")";
+        foreach (var target in Select(client))
+            writes.Add(await EntryWriter.WriteAsync(target, change(target), tools, cancellationToken).ConfigureAwait(false));
 
-        if (root[target.ServersKey] is not JsonObject servers)
-            root[target.ServersKey] = servers = [];
-
-        servers[registration.Name] = registration.Url is { } url ? ServerEntries.Remote(target.Name, url, registration.Token!) : ServerEntries.Local();
-        await SaveAsync(target.ConfigPath, root, cancellationToken).ConfigureAwait(false);
-
-        return registration.Url is null
-            ? "registered " + target.Name + " -> " + target.ConfigPath
-            : "registered " + registration.Name + " (" + registration.Url + ") with " + target.Name + " -> " + target.ConfigPath;
-    }
-
-    private static async Task<string> RemoveAsync(ClientTarget target, string name, CancellationToken cancellationToken)
-    {
-        if (await LoadAsync(target.ConfigPath, cancellationToken).ConfigureAwait(false) is not { } root || root[target.ServersKey] is not JsonObject servers || !servers.Remove(name))
-            return "skipped " + target.Name + " (not registered)";
-
-        await SaveAsync(target.ConfigPath, root, cancellationToken).ConfigureAwait(false);
-
-        return "removed " + name + " from " + target.Name;
+        return await EntryWriter.ConfirmAsync(writes, tools.Settle, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<string?> RemoveGuardAsync(CancellationToken cancellationToken)
     {
         var path = SettingsPath();
 
-        if (await LoadAsync(path, cancellationToken).ConfigureAwait(false) is not { } root || !GuardHooks.IsPresent(root))
+        if (await JsonFile.LoadAsync(path, cancellationToken).ConfigureAwait(false) is not { } root || !GuardHooks.IsPresent(root))
             return null;
 
-        await SaveAsync(path, GuardHooks.Uninstalled(root), cancellationToken).ConfigureAwait(false);
+        await JsonFile.SaveAsync(path, GuardHooks.Uninstalled(root), cancellationToken).ConfigureAwait(false);
 
         return "removed guard hooks from " + path;
     }
@@ -170,37 +150,12 @@ internal static class ClientRegistrar
     {
         var path = SettingsPath();
 
-        if (await LoadAsync(path, cancellationToken).ConfigureAwait(false) is not { } root)
+        if (await JsonFile.LoadAsync(path, cancellationToken).ConfigureAwait(false) is not { } root)
             return "skipped guard hooks (cannot read " + path + ")";
 
-        await SaveAsync(path, GuardHooks.Refreshed(root), cancellationToken).ConfigureAwait(false);
+        await JsonFile.SaveAsync(path, GuardHooks.Refreshed(root), cancellationToken).ConfigureAwait(false);
 
         return "refreshed " + GuardHooks.Outcome(root, GuardHooks.IsStrict(root)) + " -> " + path;
-    }
-
-    private static async Task<JsonObject?> LoadAsync(string path, CancellationToken cancellationToken)
-    {
-        if (!File.Exists(path))
-            return null;
-
-        try
-        {
-            return JsonNode.Parse(await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false)) as JsonObject;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private static async Task SaveAsync(string path, JsonObject root, CancellationToken cancellationToken)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-
-        var staging = path + ".wpf-agent-inspector.tmp";
-
-        await File.WriteAllTextAsync(staging, root.ToJsonString(Indented), cancellationToken).ConfigureAwait(false);
-        File.Move(staging, path, overwrite: true);
     }
 
     private static string RoamingAppData() =>

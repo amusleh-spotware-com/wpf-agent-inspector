@@ -21,7 +21,7 @@ internal static class Doctor
         lines.AddRange(Rids.Select(rid => Check("bootstrap " + rid, files.SourceBoot(rid))));
 
         foreach (var client in ClientRegistrar.Known())
-            lines.Add("client " + client.Name + " " + await ClientRegistrar.StateAsync(client, cancellationToken).ConfigureAwait(false) + "  " + client.ConfigPath);
+            lines.Add(await ClientRegistrar.DescribeAsync(client, cancellationToken).ConfigureAwait(false));
 
         var assets = await ClientRegistrar.AssetsAsync(cancellationToken).ConfigureAwait(false);
 

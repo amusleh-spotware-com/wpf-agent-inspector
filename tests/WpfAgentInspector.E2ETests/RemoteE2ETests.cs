@@ -163,6 +163,7 @@ public sealed class RemoteE2ETests(AppsFixture apps) : IAsyncLifetime
 
         Directory.CreateDirectory(claude);
         environment["CLAUDE_CONFIG_DIR"] = claude;
+        environment["PATH"] = FakeClaude.PathWithoutClaude();
 
         await CliAsync(["install", "--client", "claude-code"], environment);
 

@@ -177,6 +177,8 @@ newest tag. Use `/release`.
 - **`DragDrop.DoDragDrop` blocks the UI thread until real mouse input arrives.** An in-app gesture that starts one is woken
   by `DragLoopWaker` and cancelled by `DragDropGuard`; without it a test held the thread for 299 s.
 
+- **A test that starts the server must isolate `CLAUDE_CONFIG_DIR` too**, not only `WPF_AGENT_INSPECTOR_HOME`
+  (`ServerProcess.IsolatedEnvironment`): the start-up refresh rewrote the developer's real settings file.
 - **An empty `app=` picks an app.** A shell variable holding a pid that came back empty made `detach kill=true` end
   a cTrader nobody attached; `detach close/kill` now refuses without `app=`, but check the variable anyway.
 - **The cold first start of a freshly built app is slow**, and an agent's `hello` can miss its 10 s deadline;

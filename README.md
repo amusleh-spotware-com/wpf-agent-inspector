@@ -150,7 +150,8 @@ wpf-agent-inspector install --skill --guard
 
 Restart your agent, build your WPF app and ask it to check the UI. It works with Claude Code, Cursor,
 VS Code, Windsurf and any MCP client over stdio. The tool runs on the .NET 11 runtime, on Windows.
-`wpf-agent-inspector doctor` checks the setup.
+`wpf-agent-inspector doctor` checks the setup. `install` registers Claude Code through its own `claude mcp add` when
+`claude` is on PATH, reads the entry back, and exits 1 if a running session removed it again.
 
 <details>
 <summary>Manual MCP setup, building from source</summary>

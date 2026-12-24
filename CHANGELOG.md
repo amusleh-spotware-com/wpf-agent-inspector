@@ -50,6 +50,7 @@ All notable changes to this project are documented here. The format follows
 - **The guard judges what a command runs, not its text**: test code, notes and searches that only name a UI library pass, and read-only tools no longer trigger the reminder. Covered by `GuardAdviceTests`, `ShellScannerTests` and `ShellIntentTests`.
 - **`interact` close, maximize, minimize and restore work on WPF windows**, and scroll-into-view on any element. Covered by `WindowActionCommandTests`.
 - **CI's format step checks the Server, UnitTests, E2ETests and Benchmarks projects too**, and fails when a project does not load.
+- **`install` no longer reports a registration that Claude Code dropped.** It goes through `claude mcp add --scope user` when `claude` is on PATH, edits the file otherwise and says why, reads the entry back twice, and exits 1 on a lost write; `uninstall` does the same in reverse, and `doctor` adds the advice. A remote server's token is never put on a command line. Covered by `ClaudeRegistrationTests` and `Install_WithClaudeOnPath_RegistersThroughTheCli_AndUninstallRemovesItTheSameWay`.
 
 ## [0.5.0] - 2026-12-17
 
