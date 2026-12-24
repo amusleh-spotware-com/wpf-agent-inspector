@@ -1,9 +1,12 @@
 using System.Reflection;
+using WpfAgentInspector.Protocol;
 
 namespace WpfAgentInspector.Agent.Hosting;
 
 internal static class AgentErrors
 {
+    private const string InternalCode = "Internal";
+
     public static AgentException Missing(string name) =>
         new("InvalidArgument", "the '" + name + "' argument is required", "pass " + name + "=...");
 
@@ -53,12 +56,21 @@ internal static class AgentErrors
         AgentException agent => agent,
         TimeoutException => UiBusy(),
         OperationCanceledException => new("Cancelled", "the request was cancelled", "retry the call"),
-        var other => new("Internal", other.GetType().Name + ": " + other.Message + Frame(other), "report it at https://github.com/amusleh-spotware-com/wpf-agent-inspector/issues with the call that produced it"),
+        var other => new(InternalCode, other.GetType().Name + ": " + other.Message + Frame(other), "report it at https://github.com/amusleh-spotware-com/wpf-agent-inspector/issues with the call that produced it"),
     };
+
+    public static AgentException From(Exception exception, AgentRequest request)
+    {
+        var error = From(exception);
+
+        return error.Code is InternalCode
+            ? new(InternalCode, request.Command + " failed: " + error.Message + CallArguments.Render(request.Arguments), error.Remedy)
+            : error;
+    }
 
     private static string Frame(Exception exception) =>
         exception.StackTrace?.Split('\n').Select(static line => line.Trim()).FirstOrDefault(static line => line.StartsWith("at WpfAgentInspector", StringComparison.Ordinal)) is { } frame
-            ? " (" + frame + ")"
+            ? " " + frame
             : string.Empty;
 
     private static Exception Unwrap(Exception exception) => exception switch

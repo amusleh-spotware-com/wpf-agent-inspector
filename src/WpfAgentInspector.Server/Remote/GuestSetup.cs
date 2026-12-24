@@ -13,7 +13,7 @@ internal static class GuestSetup
     public static async Task<string> RunAsync(GuestRequest request, CancellationToken cancellationToken)
     {
         var tokenFile = RemoteToken.DefaultFile();
-        var tooLong = request.Remove ? null : GuestSteps.TooLong(GuestSteps.ServeCommand(request.Port, tokenFile));
+        var tooLong = request.Remove ? null : GuestSteps.TooLong(GuestSteps.ServeCommand(GuestSteps.LogonTask(request.Port, tokenFile, request.RunLevel)));
 
         if (tooLong is not null && !request.DryRun)
             return "ERROR " + tooLong;
@@ -54,12 +54,42 @@ internal static class GuestSetup
             : throw new InvalidOperationException(GuestSteps.Render(step) + " failed with exit code " + process.ExitCode.ToString(CultureInfo.InvariantCulture) + ": " + output.Trim() + " - run it from an elevated prompt");
     }
 
-    private static async Task<List<string>> StepsAsync(GuestRequest request, string tokenFile, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<string>> StepsAsync(GuestRequest request, string tokenFile, CancellationToken cancellationToken)
+    {
+        if (request.Remove)
+            return request.DryRun ? Planned(GuestSteps.Remove()) : await RunAllAsync(GuestSteps.Remove(), cancellationToken).ConfigureAwait(false);
+
+        var definition = GuestSteps.DefinitionFile(tokenFile);
+        var task = GuestSteps.LogonTask(request.Port, tokenFile, request.RunLevel);
+        var steps = GuestSteps.Install(request.Port, definition);
+
+        return request.DryRun
+            ? [.. Planned(steps), "planned " + definition + ":", GuestTaskXml.Render(task)]
+            : await RegisterAsync(steps, definition, task, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<IReadOnlyList<string>> RegisterAsync(IReadOnlyList<GuestStep> steps, string definition, GuestTask task, CancellationToken cancellationToken)
+    {
+        await GuestTaskXml.WriteAsync(definition, task, cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            return await RunAllAsync(steps, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            File.Delete(definition);
+        }
+    }
+
+    private static List<string> Planned(IReadOnlyList<GuestStep> steps) => [.. steps.Select(static step => "planned: " + GuestSteps.Render(step))];
+
+    private static async Task<IReadOnlyList<string>> RunAllAsync(IReadOnlyList<GuestStep> steps, CancellationToken cancellationToken)
     {
         var lines = new List<string>();
 
-        foreach (var step in request.Remove ? GuestSteps.Remove() : GuestSteps.Install(request.Port, tokenFile, request.RunLevel))
-            lines.Add(request.DryRun ? "planned: " + GuestSteps.Render(step) : await RunAsync(step, cancellationToken).ConfigureAwait(false));
+        foreach (var step in steps)
+            lines.Add(await RunAsync(step, cancellationToken).ConfigureAwait(false));
 
         return lines;
     }

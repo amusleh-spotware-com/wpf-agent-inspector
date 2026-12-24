@@ -31,6 +31,8 @@ All notable changes to this project are documented here. The format follows
 - **`interact` and `send_input` answer a change summary by default**, at most six lines: opened and closed windows and popups with their ids, changed texts and a count. Covered by `ActionEffectTextTests`, `ActionEffectCommandTests` and `ActionEffectE2ETests`.
 - **`audit_ui`** counts a colour that arrives through a data binding as a theme colour, and folds repeats from one control template to one use with `xN`. Covered by `ContrastAuditTests`.
 - **`install --guard` only reminds**, and removes the denying hook an older version registered; tools of other MCP servers are never denied. The reminder and the server instructions end with `audit_ui` and `assert`. Covered by `GuardAdviceTests` and `GuardHooksTests`.
+- **`guest` registers its logon task from XML**: a stopped server starts again within a minute, and the task no longer has a run-time limit or battery stop. Covered by `GuestTaskXmlTests`.
+- **An `Internal` error names the command and its arguments**; text, values, keys, passwords and tokens appear only as their length. Covered by `CallArgumentsTests` and `InternalErrorTests`.
 
 ### Fixed
 

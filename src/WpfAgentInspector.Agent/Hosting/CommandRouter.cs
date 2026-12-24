@@ -55,7 +55,7 @@ internal sealed class CommandRouter
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return Failed(request.Id, arguments, AgentErrors.From(exception));
+            return Failed(request.Id, arguments, AgentErrors.From(exception, request));
         }
     }
 

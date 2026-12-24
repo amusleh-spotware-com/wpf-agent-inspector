@@ -14,11 +14,11 @@ internal static class GuestSteps
     private static readonly string[] FirewallRule = ["advfirewall", "firewall"];
     private static readonly string RuleName = "name=" + TaskName;
 
-    public static IReadOnlyList<GuestStep> Install(int port, string tokenFile, string runLevel) =>
+    public static IReadOnlyList<GuestStep> Install(int port, string definition) =>
     [
         DeleteRule(),
         new(Netsh, [.. FirewallRule, "add", "rule", RuleName, "dir=in", "action=allow", "protocol=TCP", "localport=" + port.ToString(CultureInfo.InvariantCulture), "remoteip=localsubnet", "profile=any"], MayFail: false),
-        new(Schtasks, ["/Create", "/F", TaskFlag, TaskName, "/SC", "ONLOGON", "/RU", Environment.UserDomainName + "\\" + Environment.UserName, "/IT", "/RL", runLevel.ToUpperInvariant(), "/TR", ServeCommand(port, tokenFile)], MayFail: false),
+        new(Schtasks, ["/Create", "/F", TaskFlag, TaskName, "/XML", definition], MayFail: false),
         Task("/End", mayFail: true),
         Task("/Run", mayFail: false),
     ];
@@ -30,15 +30,19 @@ internal static class GuestSteps
         DeleteRule(),
     ];
 
-    public static string ServeCommand(int port, string tokenFile)
+    public static string DefinitionFile(string tokenFile) => Path.Combine(Path.GetDirectoryName(tokenFile)!, "logon-task.xml");
+
+    public static GuestTask LogonTask(int port, string tokenFile, string runLevel)
     {
         var host = Environment.ProcessPath ?? "dotnet";
-        var launcher = Path.GetFileNameWithoutExtension(host).Equals("dotnet", StringComparison.OrdinalIgnoreCase)
-            ? Quote(host) + " " + Quote(typeof(GuestSteps).Assembly.Location)
-            : Quote(host);
+        var tool = Path.GetFileNameWithoutExtension(host).Equals("dotnet", StringComparison.OrdinalIgnoreCase)
+            ? Quote(typeof(GuestSteps).Assembly.Location) + " "
+            : string.Empty;
 
-        return launcher + " serve --http http://0.0.0.0:" + port.ToString(CultureInfo.InvariantCulture) + " --token-file " + Quote(tokenFile);
+        return new(Environment.UserDomainName + "\\" + Environment.UserName, runLevel, host, tool + "serve --http http://0.0.0.0:" + port.ToString(CultureInfo.InvariantCulture) + " --token-file " + Quote(tokenFile));
     }
+
+    public static string ServeCommand(GuestTask task) => Quote(task.Command) + " " + task.Arguments;
 
     public static string? TooLong(string command) => command.Length <= TaskCommandLimit
         ? null

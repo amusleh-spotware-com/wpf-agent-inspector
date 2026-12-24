@@ -133,11 +133,26 @@ public sealed class RemoteE2ETests(AppsFixture apps) : IAsyncLifetime
         var token = (await File.ReadAllTextAsync(tokenFile, TestContext.Current.CancellationToken)).Trim();
 
         Assert.Equal(0, exit);
-        Assert.Matches(@"planned: schtasks /Create /F /TN WpfAgentInspector /SC ONLOGON /RU \S+ /IT /RL HIGHEST /TR "".*serve --http http://0\.0\.0\.0:5599 --token-file", output);
+        Assert.Matches(@"planned: schtasks /Create /F /TN WpfAgentInspector /XML .*logon-task\.xml", output);
+        Assert.Matches(@"<Arguments>.*serve --http http://0\.0\.0\.0:5599 --token-file "".*remote\.token""</Arguments>", output);
+        Assert.Contains("<LogonType>InteractiveToken</LogonType>", output, StringComparison.Ordinal);
+        Assert.Contains("<RunLevel>HighestAvailable</RunLevel>", output, StringComparison.Ordinal);
+        Assert.Contains("<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>", output, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, output[..output.IndexOf("on the host:", StringComparison.Ordinal)], StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(tokenFile)!, "logon-task.xml")));
         Assert.Contains("planned: netsh advfirewall firewall add rule name=WpfAgentInspector dir=in action=allow protocol=TCP localport=5599 remoteip=localsubnet profile=any", output, StringComparison.Ordinal);
         Assert.Matches(@"on the host: wpf-agent-inspector install --remote http://[\d.]+:5599/mcp --token \S+ --name wpf-agent-inspector-vm", output);
         Assert.Matches(@"on the host: wpf-agent-inspector install --remote http://[a-z0-9-]+\.mshome\.net:5599/mcp", output);
         Assert.Contains(" --token " + token + " ", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Serve_OnAPortInUse_EndsWithExitCodeOne()
+    {
+        var (exit, output) = await CliAsync(["serve", "--http", "http://127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture), TokenOption, Token], ServerProcess.IsolatedEnvironment());
+
+        Assert.Equal(1, exit);
+        Assert.Contains("Failed to bind to address", output, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -183,8 +183,8 @@ wpf-agent-inspector doctor --remote http://<vm>.mshome.net:5590/mcp --token <tok
 
 If the VM already has the tool installed, `wpf-agent-inspector guest` there does the same as `guest.cmd`.
 
-`guest` registers a logon task that starts `serve --http` in the console session (`/IT`, run level `highest`
-so apps started elevated are reachable too), opens the firewall port and creates a bearer token; every request
+`guest` registers a logon task that starts `serve --http` in the console session (interactive, started again within a
+minute if it stops, run level `highest` so apps started elevated are reachable too), opens the firewall port and creates a bearer token; every request
 without it gets `401`. The firewall rule accepts the local subnet only (the host on a Hyper-V Default Switch); the
 traffic is plain HTTP, so do not run `guest` on a VM bridged to a network you do not trust. `install --token-file
 <file>` keeps the token out of your shell history. Paths you pass (`launch path=`) are paths **in the VM**; `screenshot` returns the PNG to

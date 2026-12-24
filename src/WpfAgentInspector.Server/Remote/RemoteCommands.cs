@@ -13,7 +13,7 @@ internal static class RemoteCommands
         var remove = new Option<bool>("--remove") { Description = "Remove the logon task and the firewall rule instead." };
         var dryRun = new Option<bool>("--dry-run") { Description = "Print the steps without running them." };
         var runLevel = new Option<string>("--run-level") { Description = "highest (default: the server can inspect and inject into apps started elevated, which ui-lab's interactive helper does) or limited.", DefaultValueFactory = static _ => "highest" };
-        var guest = new Command("guest", "Run once inside a VM: serve MCP over HTTP from the VM's console session at every logon (a scheduled task with /IT, so the server sees the desktop and its apps), open the firewall port, create the bearer token, and print the host's install command.") { port, remove, dryRun, runLevel };
+        var guest = new Command("guest", "Run once inside a VM: serve MCP over HTTP from the VM's console session at every logon (an interactive scheduled task, so the server sees the desktop and its apps), open the firewall port, create the bearer token, and print the host's install command.") { port, remove, dryRun, runLevel };
 
         guest.SetAction(async (result, cancellationToken) =>
             Console.WriteLine(await GuestSetup.RunAsync(new GuestRequest(result.GetValue(port), result.GetValue(remove), result.GetValue(dryRun), result.GetValue(runLevel)!), cancellationToken).ConfigureAwait(false)));
