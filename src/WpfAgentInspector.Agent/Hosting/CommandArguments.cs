@@ -4,6 +4,8 @@ internal sealed class CommandArguments(IReadOnlyList<KeyValuePair<string, string
 {
     public const char ListSeparator = '\u001F';
 
+    private List<string>? limits;
+
     public string? Text(string name)
     {
         foreach (var pair in values)
@@ -20,7 +22,7 @@ internal sealed class CommandArguments(IReadOnlyList<KeyValuePair<string, string
     public int Integer(string name, int fallback, int minimum, int maximum) =>
         Text(name) is { Length: > 0 } text
             ? int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
-                ? Math.Min(Math.Max(value, minimum), maximum)
+                ? Limited(name, value, Math.Min(Math.Max(value, minimum), maximum))
                 : throw AgentErrors.Invalid(name, text, "an integer")
             : fallback;
 
@@ -36,4 +38,14 @@ internal sealed class CommandArguments(IReadOnlyList<KeyValuePair<string, string
 
     public IReadOnlyList<string> List(string name) =>
         Text(name) is { Length: > 0 } text ? text.Split(ListSeparator) : [];
+
+    public string WithLimits(string text) => limits is null ? text : text + "\n" + string.Join(", ", limits);
+
+    private int Limited(string name, int asked, int used)
+    {
+        if (asked != used)
+            (limits ??= []).Add(name + "=" + asked.ToString(CultureInfo.InvariantCulture) + (asked > used ? " capped at " : " raised to ") + used.ToString(CultureInfo.InvariantCulture));
+
+        return used;
+    }
 }

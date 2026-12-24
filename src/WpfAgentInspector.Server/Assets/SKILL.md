@@ -73,6 +73,8 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | wait for the UI to change | `wait_for element= property= equals=` or `gone=true` - never sleep |
 | which routed events fired and who handled them | `trace_events action=start`, act, `trace_events action=read` |
 | binding/resource warnings, Trace output and exceptions | `trace_log` (`unique=true`; `filter=Exception` for unhandled and dispatcher exceptions, with their first frame) |
+| a state that comes and goes between two calls (spinner, error flash), and which code set it | `watch_property action=start element= name=`, act, `watch_property` |
+| is the app slow, janky or frozen | `ui_health` (`seconds=1..10`) while another call drives it; the last line is the verdict |
 | a list is empty: was it the HTTP call? | `trace_log source=http` (HttpClient requests: method, address without query values, status, time or the failure; .NET 8+) |
 | close the app before rebuilding it | `detach close=true` (graceful), `kill=true` (forced) - a running app locks its exe |
 | call a view-model method or command | `list_methods path=DataContext`, `invoke_method path=DataContext method=Save` |
@@ -85,7 +87,9 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 ## Arguments
 
 An argument the tool does not take answers `ERROR InvalidArgument` with the names it does take - rename it and
-call again. `wait_for` compares with `equals=`, not `value=`.
+call again. A misnamed one with a single possible meaning is bound, and the answer ends `read root= as element=`: use
+the declared name next time. A number outside its range ends the answer with `timeoutMs=900000 capped at 300000`.
+`wait_for` compares with `equals=`, not `value=`, and waits up to 300000 ms; `get_properties filter=Width,Margin` takes a list.
 
 ## Traps agents hit
 

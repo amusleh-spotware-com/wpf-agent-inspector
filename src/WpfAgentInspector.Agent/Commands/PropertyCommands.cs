@@ -30,7 +30,8 @@ internal static class PropertyCommands
     private static string Properties(object target, bool all, string? filter)
     {
         var rows = PropertyRows.Collect(target);
-        var shown = rows.Where(row => (all || !row.IsDefault) && (filter is null || TextScan.ContainsIgnoreCase(row.Name, filter))).ToList();
+        var names = new NameFilter(filter);
+        var shown = rows.Where(row => (all || !row.IsDefault) && names.Matches(row.Name)).ToList();
         var scope = all ? "properties" : "set properties (all=true adds the defaults)";
         var header = Describe.Short(target) + "  " + shown.Count.ToString(CultureInfo.InvariantCulture) + " of " + rows.Count.ToString(CultureInfo.InvariantCulture) + " " + scope;
 

@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`watch_property`** records every change of a dependency or view-model property: old and new value, value source and the app method that made it. Covered by `WatchCommandTests` and `WatchE2ETests`.
+- **`ui_health`** samples input latency, frame rate, visual elements, memory, collections and handles, ends with a verdict, and answers even while the UI thread is blocked. Covered by `HealthVerdictTests`, `HealthCommandTests` and `HealthE2ETests`.
+- **`get_properties filter=`** accepts a comma-separated list. Covered by `ArgumentNoteTests`.
 - **`force_state`** holds an element in hover, pressed, focused, disabled or a VisualState of its template without the mouse or keyboard focus, names the triggers that became ACTIVE, and restores it with `clear=true`. Covered by `ForceStateCommandTests` and `ForceStateE2ETests`.
 
 - **`trace_log source=http`**: the app's outgoing HttpClient requests with status and time, or why they failed. No headers, bodies or query values are recorded, and the app's requests are not changed. .NET 8 and later; .NET Framework answers `Unsupported`. Covered by `HttpLogCommandTests` and `TraceLog_SourceHttp_OnAnInjectedNet10App_ShowsTheRequestAnImageSends`.
@@ -16,6 +19,12 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - **`wpf-agent-inspector call` answers from its own process** instead of starting a `serve` child for every call (`list_apps` 545 -> 387 ms). A one-shot `call` no longer refreshes a stale skill or guard registration; the next `serve` does. Covered by `Call_AnswersFromItsOwnProcess_WithoutStartingAServerChild` and `InProcessServerTests`.
+- **An argument name only one declared argument can mean** (`root`/`element`, `limit`/`max`, `timeout_ms`) is bound, and the answer ends with `read root= as element=`; other refusals name the closest argument. Covered by `ArgumentAliasesTests` and `ArgumentAliasE2ETests`.
+- **`wait_for`** waits up to 300000 ms (was 60000).
+
+### Fixed
+
+- **A number outside its range is no longer changed silently**; the answer ends with `capped at` or `raised to`. Covered by `ArgumentLimitTests` and `ArgumentNoteTests`.
 
 ## [0.5.0] - 2026-12-17
 

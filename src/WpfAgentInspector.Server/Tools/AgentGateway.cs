@@ -6,8 +6,6 @@ namespace WpfAgentInspector.Server.Tools;
 
 public sealed class AgentGateway
 {
-    private static readonly TimeSpan CallDeadline = TimeSpan.FromSeconds(90);
-
     internal AgentGateway(SessionRegistry sessions) => Sessions = sessions;
 
     public SessionRegistry Sessions { get; }
@@ -21,7 +19,7 @@ public sealed class AgentGateway
 
         try
         {
-            return await session.Client.SendAsync(command, arguments.Pairs, CallDeadline, cancellationToken).ConfigureAwait(false);
+            return await session.Client.SendAsync(command, arguments.Pairs, CallDeadline.For(arguments), cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException) when (!ProcessCatalog.IsAlive(session.ProcessId))
         {
@@ -38,7 +36,7 @@ public sealed class AgentGateway
 
             var retried = await Sessions.AttachAsync(session.ProcessId, cancellationToken).ConfigureAwait(false);
 
-            return await retried.Client.SendAsync(command, arguments.Pairs, CallDeadline, cancellationToken).ConfigureAwait(false);
+            return await retried.Client.SendAsync(command, arguments.Pairs, CallDeadline.For(arguments), cancellationToken).ConfigureAwait(false);
         }
     }
 }

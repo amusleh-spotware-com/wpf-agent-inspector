@@ -35,7 +35,7 @@ workspaces and points the agent at the WpfAgentInspector call instead; `--skill`
 | Input | `interact` · `send_input` · `set_focus` · `wait_for` |
 | Checks | `assert` · `snapshot` |
 | Dialogs | `dialogs` |
-| Diagnostics | `trace_events` · `trace_log` (`source=http`: the app's HttpClient requests) |
+| Diagnostics | `watch_property` · `ui_health` · `trace_events` · `trace_log` (`source=http`: the app's HttpClient requests) |
 
 An argument a tool does not take is refused with the list it does take, never silently ignored. `get_xaml` names
 the XAML file, line and column of an element in an app started with `launch`.

@@ -15,7 +15,7 @@ public sealed class CensusE2ETests(AppsFixture apps)
         "trace_events", "trace_log", "screenshot", "highlight", "get_layout", "get_xaml",
         "interact", "send_input", "set_focus", "wait_for",
         "audit_ui", "get_datacontext", "set_resource",
-        "dialogs", "assert", "snapshot", "force_state",
+        "dialogs", "assert", "snapshot", "force_state", "watch_property", "ui_health",
     ];
 
     private static readonly HashSet<string> Required =

@@ -22,6 +22,8 @@ internal sealed class CommandRouter
         ForceStateCommands.Register(router);
         MethodCommands.Register(router);
         EventCommands.Register(router);
+        WatchCommands.Register(router);
+        HealthCommands.Register(router);
         VisualCommands.Register(router);
         InputCommands.Register(router);
         WaitCommands.Register(router);
@@ -38,20 +40,22 @@ internal sealed class CommandRouter
 
     public async Task<AgentReply> DispatchAsync(AgentRequest request, CancellationToken cancellationToken)
     {
+        var arguments = new CommandArguments(request.Arguments);
+
         if (!handlers.TryGetValue(request.Command, out var handler))
-            return Failed(request.Id, AgentErrors.UnknownCommand(request.Command, handlers.Keys));
+            return Failed(request.Id, arguments, AgentErrors.UnknownCommand(request.Command, handlers.Keys));
 
         try
         {
-            var result = await handler(new CommandArguments(request.Arguments), cancellationToken).ConfigureAwait(false);
+            var result = await handler(arguments, cancellationToken).ConfigureAwait(false);
 
-            return new AgentReply(request.Id, true, result.Text, result.Binary);
+            return new AgentReply(request.Id, true, arguments.WithLimits(result.Text), result.Binary);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return Failed(request.Id, AgentErrors.From(exception));
+            return Failed(request.Id, arguments, AgentErrors.From(exception));
         }
     }
 
-    private static AgentReply Failed(uint id, AgentException error) => new(id, false, error.Render(), null);
+    private static AgentReply Failed(uint id, CommandArguments arguments, AgentException error) => new(id, false, arguments.WithLimits(error.Render()), null);
 }

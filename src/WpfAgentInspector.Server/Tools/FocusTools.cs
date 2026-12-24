@@ -16,7 +16,7 @@ public static class FocusTools
         CancellationToken cancellationToken = default) =>
         gateway.TextAsync(app, "set_focus", new ToolArguments().Add("element", element).Add("activate", activate).Add("bringIntoView", bringIntoView), cancellationToken);
 
-    [McpServerTool(Name = "wait_for", ReadOnly = true), Description("Wait until an element exists, until property= equals equals=, or until it is gone=true, polling the live tree every 100 ms up to timeoutMs (default 5000, max 60000). Answers the satisfying state and how long it took, or the last state on timeout. Use instead of sleeping between actions.")]
+    [McpServerTool(Name = "wait_for", ReadOnly = true), Description("Wait until an element exists, until property= equals equals=, or until it is gone=true, polling the live tree every 100 ms up to timeoutMs (default 5000, max 300000). Answers the satisfying state and how long it took, or the last state on timeout. Use instead of sleeping between actions.")]
     public static Task<string> WaitFor(
         AgentGateway gateway,
         [Description(Text.RequiredElement)] string element,

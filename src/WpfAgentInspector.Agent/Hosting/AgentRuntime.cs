@@ -92,6 +92,7 @@ internal static class AgentRuntime
             ExceptionLog.Uninstall();
             TraceLog.Uninstall();
             EventTrace.Disable();
+            PropertyWatches.Stop(null, null);
         }
     }
 

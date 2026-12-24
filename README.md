@@ -201,10 +201,11 @@ you, and `call --url ... --save shot.png` writes it on your machine. Both server
 | **Input** - replaces UI-automation scripts | `interact` · `send_input` · `set_focus` · `wait_for` |
 | **Checks** - prove a change | `assert` · `snapshot` |
 | **Dialogs** - MessageBox, file dialogs | `dialogs` |
-| **Diagnostics** | `trace_events` · `trace_log` (`source=http` lists the app's HttpClient requests, never headers, bodies or query values) |
+| **Diagnostics** | `watch_property` · `ui_health` · `trace_events` · `trace_log` (`source=http` lists the app's HttpClient requests, never headers, bodies or query values) |
 
 Each tool's parameters are in its own description, and the shipped agent skill teaches when to use which. An
-argument a tool does not take is refused with the list it does take - never silently ignored.
+argument a tool does not take is refused with the list it does take, or bound when only one can be meant, and the answer
+says so - never silently ignored.
 
 ---
 

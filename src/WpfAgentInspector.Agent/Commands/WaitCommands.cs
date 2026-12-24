@@ -6,6 +6,8 @@ namespace WpfAgentInspector.Agent.Commands;
 
 internal static class WaitCommands
 {
+    private const int LongestTimeoutMs = 300_000;
+
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(100);
 
     public static void Register(CommandRouter router) => router.Add("wait_for", WaitAsync);
@@ -14,7 +16,7 @@ internal static class WaitCommands
     {
         var selector = arguments.Required("element");
         var condition = new ElementCondition(arguments.Text("property"), arguments.Text("equals"), arguments.Flag("gone"));
-        var timeout = TimeSpan.FromMilliseconds(arguments.Integer("timeoutMs", 5000, 0, 60000));
+        var timeout = TimeSpan.FromMilliseconds(arguments.Integer("timeoutMs", 5000, 0, LongestTimeoutMs));
         var clock = Stopwatch.StartNew();
 
         while (true)
@@ -23,7 +25,7 @@ internal static class WaitCommands
                 return CommandResult.Of("satisfied after " + clock.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms: " + satisfied);
 
             if (clock.Elapsed >= timeout)
-                throw AgentErrors.Failed("timed out after " + clock.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms waiting for " + condition.Describe(selector) + " - last state: " + await LastStateAsync(selector, condition, cancellationToken).ConfigureAwait(false), "raise timeoutMs= (max 60000), or check the selector with find_elements");
+                throw AgentErrors.Failed("timed out after " + clock.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms waiting for " + condition.Describe(selector) + " - last state: " + await LastStateAsync(selector, condition, cancellationToken).ConfigureAwait(false), "raise timeoutMs= (max 300000), or check the selector with find_elements");
 
             await Task.Delay(Interval, cancellationToken).ConfigureAwait(false);
         }

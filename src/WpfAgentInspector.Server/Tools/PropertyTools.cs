@@ -11,7 +11,7 @@ public static class PropertyTools
         AgentGateway gateway,
         [Description(Text.App)] string? app = null,
         [Description(Text.Element)] string? element = null,
-        [Description("Name contains this, case-insensitive.")] string? filter = null,
+        [Description("Name contains this, case-insensitive; a comma-separated list keeps a name that contains any entry.")] string? filter = null,
         [Description("Include default-valued and plain CLR properties.")] bool all = false,
         CancellationToken cancellationToken = default) =>
         gateway.TextAsync(app, "get_properties", new ToolArguments().Add("element", element).Add("filter", filter).Add("all", all), cancellationToken);
