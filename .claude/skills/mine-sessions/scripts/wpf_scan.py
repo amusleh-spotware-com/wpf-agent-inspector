@@ -2,7 +2,9 @@
 
 Usage: python -B wpf_scan.py [weeks] [--project SUBSTRING]... [--root DIR]...
 weeks defaults to 1; 0 or a negative value means every transcript. Prints sections A-D; every number is a count
-over the window, and every family names the WpfAgentInspector tool that replaces it.
+over the window, and every family names the WpfAgentInspector tool that replaces it. A family counts what a command
+RUNS: `running` drops what the command only searches for, writes, names or sends as data. Its rules are the tables
+QUIET, SHELLS, SCRIPTS and SILENT_CALLS. Run test_wpf_scan.py after any change.
 """
 import collections
 import datetime
@@ -14,12 +16,15 @@ import sys
 
 UI_SERVER = re.compile(r'^mcp__([^_].*?)__')
 UI_SERVERS = ('wpf-agent-inspector', 'cua-driver', 'computer', 'windows', 'uia', 'flaui', 'ctrader-uia')
+NOT_WPF = r'(?:msedge|chrome|firefox|dotnet|node|python\w*|py|pwsh|powershell|cmd|bash|explorer|notepad|code|msbuild)'
+STARTS_OTHER = rf'''(?:[^|;\n]*\s-FilePath)?\s+(?:['"](?:[^'"\n]*[\\/])?|(?:[^\s'"|;]*[\\/])?){NOT_WPF}(?:\.exe)?(?![\w.-])'''
 FAMILIES = (
-    ('screen capture', re.compile(r'CopyFromScreen|PrintWindow|Graphics\]?::FromHwnd|ImageGrab|screencapture|nircmd|RenderTargetBitmap', re.I), 'screenshot'),
+    ('screen capture', re.compile(r'CopyFromScreen|PrintWindow|Graphics\]?::FromHwnd|ImageGrab|\bscreencapture\b|nircmd|RenderTargetBitmap', re.I), 'screenshot'),
     ('UI automation script', re.compile(r'System\.Windows\.Automation|AutomationElement|FlaUI|pywinauto|UIAutomationClient|WinAppDriver', re.I), 'get_tree / find_elements / interact'),
     ('synthetic input', re.compile(r'SendKeys|SendInput|keybd_event|mouse_event|SetCursorPos|AppActivate', re.I), 'send_input / interact'),
     ('window polling', re.compile(r'MainWindowHandle|MainWindowTitle|FindWindow|EnumWindows|GetWindowText', re.I), 'launch / wait_for'),
-    ('app launch', re.compile(r'Start-Process\b[^|;\n]{0,160}\.exe|^\s*"?[A-Za-z]:[^\s"]+\.exe"?\s*(&|$)', re.I | re.M), 'launch'),
+    ('app launch', re.compile(rf'Start-Process\b(?!{STARTS_OTHER})[^|;\n]{{0,160}}\.exe'
+                              rf'|^\s*"?[A-Za-z]:(?!\S*[\\/]{NOT_WPF}\.exe)[^\s"]+\.exe"?\s*(&|$)', re.I | re.M), 'launch'),
     ('app kill', re.compile(r'Stop-Process|taskkill|\bkill\s+-9', re.I), 'detach kill=true'),
 )
 HARNESS = ('Base directory for this skill', 'Another Claude session', '<', '# /', 'This session is being continued',
@@ -29,8 +34,48 @@ UI_WORDS = re.compile(r"\b(screenshots?|the ui|on screen|layout|clipped|cut off|
                       r"doesn'?t (?:show|appear|look)|didn'?t (?:show|appear|check|verify)|verify the ui|live app|running app)\b", re.I)
 ERROR_TEXT = re.compile(r'^\s*(ERROR\b|An error occurred|Timed out|No (window|element|screenshot)|Capture-bound|UIPI|Background delivery)'
                         r'|"ok":\s*false|step \d+ of \d+ failed', re.I)
-PROSE = re.compile(r'\bgit\s+(add|commit)\b|<<\s*\'?EOF|^\s*[A-Z_]+=\$\(cat', re.I)
 NOISE = re.compile(r'\d+|0x[0-9a-f]+|[A-Za-z]:\\[^\s\'"]+|"[^"]{24,}"')
+
+# What a command runs. A program in QUIET only searches, reads, writes text or sends data: its words and strings are
+# dropped, and only `$(...)`, `(...)` and `$name` inside them still count. A string given to one of SHELLS is a command
+# of its own, and so is one after RUN_FLAG, whatever the program is. A script given to one of SCRIPTS keeps its code and
+# loses its string literals, unless it hands them to a shell and writes no file. SILENT_CALLS are methods, and COMPARES
+# operators, whose strings are only data. A stored text (a variable, a heredoc, a here-string) runs when the same command
+# later hands it to a RUNNER, or to a .ps1 as anything but a message (GUEST: a tool that runs it on another machine).
+# A script written by one call and run by the next is not seen: the count is a floor.
+QUIET = set('git gh glab grep egrep rg ag findstr select-string sls sed awk cat head tail less more wc find fd ls dir tree '
+            'get-content gc get-childitem gci type test-path cp mv rm mkdir touch copy-item move-item remove-item new-item '
+            'cd set-location push-location pushd diff cmp sort uniq jq echo printf tee write-output write-host write-error '
+            'set-content add-content out-file tee-object dotnet terse terse-sharp wpf-agent-inspector'.split())
+SHELLS = {'bash': 'Bash', 'sh': 'Bash', 'cmd': 'Bash', 'eval': 'Bash', 'powershell': 'PowerShell', 'pwsh': 'PowerShell',
+          'iex': 'PowerShell', 'invoke-expression': 'PowerShell'}
+SCRIPTS = {'python', 'python3', 'py', 'node'}
+RUNNER = r'(?:python3?|py|node|bash|sh|pwsh|powershell|iex|Invoke-Expression|Add-Type)'
+RUN_FLAG = r'-(?:Command|Script|ScriptBlock|Code)'
+GUEST = r'\.ps1\b[^|]*\s-(?!Message|Body|Text|Content|Comment|Description|Title|Note)\w+'
+SILENT_CALLS = set('writealltext writealllines appendalltext replace contains indexof startswith endswith split match '
+                   'matches ismatch'.split())
+COMPARES = re.compile(r'-[ci]?(?:not)?(?:match|like|replace|split|contains|eq|ne|in)|--json', re.I)
+BEFORE_PROGRAM = re.compile(r'[!.]|-.*|\d+[smh]?|\$.*|\[.*|[A-Za-z_]\w*=.*|=|(?:if|elseif|elif|else|then|while|until|do|try|'
+                            r'finally|return|sudo|env|time|timeout|nohup|exec|xargs|call|start)', re.I | re.S)
+ASSIGNED = re.compile(r'(?:\$(?:\w+:)?|\b)(\w+)\s*=\s*$')
+STARTS_PROCESS = re.compile(r'\bsubprocess\.|\bPopen\(|\bos\.(?:system|popen|startfile)\(|\bchild_process\b')
+SHELL_TEXT = re.compile(r'powershell|pwsh|taskkill|\bcmd\b|\.exe\b', re.I)
+WRITES_FILE = re.compile(r"\.write\(|\.writelines\(|\.write_(?:text|bytes)\(|writeFile|\bopen\([^)\n]*,\s*(?:mode=)?['\"][wax]")
+LITERAL = re.compile(r"""\#[^\n]*|[rbfu]{0,2}(?:\"\"\"[\s\S]*?\"\"\"|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')""", re.I)
+FILE_NAME = re.compile(r'(?<![\w*.\\/:$~-])[\w*.\\/:$~-]+\.(?:cs|xaml|csproj|slnx?|props|targets|resx|md|txt|log|jsonl?|xml|html?|ya?ml|'
+                       r'csv|py|js|ps1|psm1|sh|cmd|bat|png|jpe?g|bmp|gif)\b', re.I)
+HEREDOC = re.compile(r"""(?P<before>[^\n]*)(?<!<)<<-?[ \t]*(?P<mark>['"]?)(?P<tag>\w+)(?P=mark)(?P<after>[^\n]*)\n"""
+                     r"""(?P<body>[\s\S]*?)(?:^[ \t]*(?P=tag)[ \t]*(?=\r?$|\)))""", re.M)
+
+
+def token(escape):
+    return re.compile(rf"""(?P<here>@(?P<mark>['"])[ \t]*\r?\n(?P<body>[\s\S]*?)\n(?P=mark)@)|(?P<quote>['"])"""
+                      rf"""|(?P<note><\#[\s\S]*?\#>|(?<![^\s;(){{}}])\#[^\n]*)|(?P<open>[({{])|(?P<close>[)}}])|(?P<end>[;|&\n])"""
+                      rf"""|(?P<space>(?:[^\S\n]|{escape}\r?\n)+)|(?P<word>(?:{escape}.|[<>]&|@(?!['"])|[^\s'"(){{}};|&@{escape}])+)|.""")
+
+
+TOKENS = {'Bash': token(r'\\'), 'PowerShell': token('`')}
 
 
 def parse(argv):
@@ -75,6 +120,162 @@ def result_text(block):
     return content if isinstance(content, str) else ' '.join(texts(content))
 
 
+def program(word):
+    name = leaf(word.strip('\'"')).lower()
+    return name[:-4] if name.endswith('.exe') else name
+
+
+def script(code):
+    """A Python or Node script without the text it only holds: its string literals, unless a shell runs them."""
+    keeps = STARTS_PROCESS.search(code) and SHELL_TEXT.search(code) and not WRITES_FILE.search(code)
+    return LITERAL.sub(lambda found: found.group() if keeps and found.group()[0] != '#' else "''", code)
+
+
+def run_by(name, code):
+    name = name.lower()
+    return code if name == 'add-type' else running(code, SHELLS[name]) if name in SHELLS else script(code)
+
+
+def leaf(path):
+    return re.split(r'[\\/]', path)[-1]
+
+
+def runner_of(held, rest):
+    """The program that later runs a stored text, followed through the variables and files it is copied to."""
+    held = {held}
+    for line in re.split(r'[\n;]|&&', rest):
+        spot = '(?:' + '|'.join(map(re.escape, held)) + r')(?!\w)'
+        if not re.search(spot, line, re.I):
+            continue
+        found = (re.search(rf'(?<![\w-])({RUNNER})(?:\s+-\w+(?:\s+[A-Za-z]\w*)?)*\s+(?:"?\$\(cygpath\s+-\w+\s+)?["\'(]*\S*{spot}', line, re.I)
+                 or re.search(rf'{spot}["\')]*\s*\|\s*({RUNNER})\b', line, re.I))
+        if found or re.search(rf'^\s*[&.]\s*["\']?\S*{spot}|\s["\']?{RUN_FLAG}["\']?[\s,]+["\'(]*{spot}|{GUEST}\s+["\'(]*{spot}', line, re.I):
+            return found[1].lower() if found else 'pwsh'
+        copy = re.match(r'\s*(\$\w+)\s*=', line)
+        if copy:
+            held.add(copy[1])
+        elif re.search(r'Set-Content|Out-File|::Write\w+\(|>', line, re.I):
+            held |= set(re.findall(r'\$\w+', line)) | {leaf(name) for name in re.findall(r'[^\s"\'(),]+\.(?:ps1|py|js|sh|cmd)\b', line)}
+    return ''
+
+
+def heredocs(command, scripts):
+    """Drops every heredoc body, and hands over to `scripts` the ones an interpreter runs."""
+    def body(found):
+        words = re.split(r'[;&|(]', found['before'])[-1].split()
+        name = next((program(word) for word in words if not BEFORE_PROGRAM.fullmatch(word)), '')
+        piped = re.search(rf'\|\s*({RUNNER})\b', found['after'], re.I)
+        written = re.search(r'>\s*["\']?([^\s"\'<>|;&]+)', found['before'] + found['after'])
+        name = piped[1].lower() if piped else runner_of(leaf(written[1]), command[found.end():]) if written else name
+        if name in SHELLS or name in SCRIPTS:
+            scripts.append(run_by(name, found['body']))
+        return found['before'] + found['after'] + '\n'
+    return HEREDOC.sub(body, command)
+
+
+def closing(text, start, quote, escape):
+    """The index after the string that opens at `start`, and the `$(...)` commands inside a double-quoted one."""
+    i, inner = start + 1, []
+    while i < len(text) and text[i] != quote:
+        if quote == '"' and text[i] == escape:
+            i += 1
+        elif quote == '"' and text.startswith('$(', i):
+            depth, begin = 1, i + 2
+            i += 1
+            while depth and i + 1 < len(text):
+                i += 1
+                depth += (text[i] == '(') - (text[i] == ')')
+            inner.append(text[begin:i])
+        i += 1
+    return i + 1, inner
+
+
+class Reader:
+    """Walks one command and keeps the words and strings that run."""
+
+    def __init__(self, command, shell):
+        self.shell, self.escape = shell, '\\' if shell == 'Bash' else '`'
+        self.scripts, self.kept = [], []
+        self.text = heredocs(command, self.scripts) if shell == 'Bash' else command
+        self.frames = [['', False]]
+        self.word, self.dropped = '', False
+
+    def read(self):
+        at = 0
+        while at < len(self.text):
+            found = TOKENS[self.shell].match(self.text, at)
+            kind, piece, at = found.lastgroup, found.group(), found.end()
+            if kind == 'here':
+                self.string(found['body'], piece, [], at)
+            elif kind == 'quote':
+                start = at - 1
+                at, inner = closing(self.text, start, piece, self.escape)
+                self.string(self.text[start + 1:at - 1], self.text[start:at], inner, at)
+            elif kind != 'note':
+                self.plain(kind, piece)
+        return FILE_NAME.sub(' ', '\n'.join([''.join(self.kept), *self.scripts]))
+
+    def plain(self, kind, piece):
+        if kind == 'word':
+            self.name(piece)
+            quiet = self.frames[-1][1] and piece[0] != '$'
+            self.kept.append(' ' if quiet else piece)
+            self.word, self.dropped = piece, self.dropped and piece == ','
+            return
+        self.kept.append(piece)
+        if kind == 'open':
+            attached = self.kept[-2][-1:] not in ('', ' ', '\t', '\n', '(', '$') if len(self.kept) > 1 else False
+            called = re.split(r'[.:]', self.word)[-1].lower() in SILENT_CALLS
+            self.frames.append(['call', called] if attached and piece == '(' else ['', attached and self.frames[-1][1]])
+        elif kind == 'close' and len(self.frames) > 1:
+            self.frames.pop()
+        elif kind == 'end' and self.frames[-1][0] != 'call':
+            self.frames[-1] = ['', False]
+        if kind != 'space':
+            self.word, self.dropped = '', False
+
+    def name(self, word):
+        if not self.frames[-1][0] and not BEFORE_PROGRAM.fullmatch(word):
+            self.frames[-1] = [program(word), program(word) in QUIET or program(word) in SCRIPTS]
+
+    def string(self, body, whole, inner, at):
+        """Decides one quoted string: a command of its own, data, or an argument of what runs."""
+        assigned = not self.frames[-1][0] and ASSIGNED.search(''.join(self.kept[-6:]))
+        if not self.frames[-1][0] and not assigned and '\n' not in body:
+            self.name(whole)
+        name, quiet = self.frames[-1]
+        piped = re.match(rf'\s*\|\s*({RUNNER})\b', self.text[at:at + 80], re.I)
+        runner = runner_of('$' + assigned[1], self.text[at:]) if assigned else piped[1] if piped and whole[0] == '@' else ''
+        if runner:
+            self.scripts.append(run_by(runner, body))
+        elif name in SHELLS or re.fullmatch(RUN_FLAG, self.word, re.I):
+            body = re.sub(r'\\(["\\$`])', r'\1', body) if self.shell == 'Bash' else body
+            self.scripts.append(running(body, SHELLS.get(name, 'PowerShell')))
+        elif name in SCRIPTS and self.word in ('-c', '-e'):
+            self.scripts.append(script(body))
+        elif quiet or assigned or self.dropped or COMPARES.fullmatch(self.word) or whole[0] == '@' and name != 'add-type':
+            self.scripts.extend(running(part, self.shell) for part in inner)
+            self.kept.append("''")
+            self.word, self.dropped = '', True
+            return
+        else:
+            self.kept.append(whole)
+        self.word, self.dropped = '', False
+
+
+def running(command, shell='Bash'):
+    """The part of a command that runs: what it searches for, writes, names or sends as data is left out."""
+    return Reader(command, shell).read()
+
+
+def families(command, shell):
+    """The families one command belongs to. The raw text is matched first, because most commands name none."""
+    if not any(pattern.search(command) for _, pattern, _ in FAMILIES):
+        return []
+    runs = running(command, shell)
+    return [family for family, pattern, _ in FAMILIES if pattern.search(runs)]
+
+
 class Tally:
     def __init__(self):
         self.calls = collections.Counter()
@@ -93,14 +294,11 @@ class Tally:
             self.calls[name] += 1
         if name in ('Bash', 'PowerShell'):
             command = str((arguments or {}).get('command', ''))
-            if PROSE.search(command):
-                return
-            for family, pattern, _ in FAMILIES:
-                if pattern.search(command):
-                    self.families[family] += 1
-                    self.family_sessions[family].add(session)
-                    if len(self.samples[family]) < 3:
-                        self.samples[family].append(' '.join(command.split())[:160])
+            for family in families(command, name):
+                self.families[family] += 1
+                self.family_sessions[family].add(session)
+                if len(self.samples[family]) < 3:
+                    self.samples[family].append(' '.join(command.split())[:160])
 
     def result(self, name, block):
         text = result_text(block)

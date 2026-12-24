@@ -5,6 +5,8 @@ import subprocess
 import sys
 import tempfile
 
+from wpf_scan import families
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -50,6 +52,49 @@ EXPECTED = (
 )
 ABSENT = ('read_text', 'the UI layout skill')
 
+# (what it is, the shell tool, the command, the families it belongs to)
+COMMANDS = (
+    ('a path of a diff', 'Bash', 'git diff main -- **/PhysicalScreenCapture.cs', ()),
+    ('a script that edits test code', 'Bash',
+     "python - <<'EOF'\nimport io\ntext = io.open('a.cs').read()\ntext = text.replace('using X;', 'using FlaUI.Core.AutomationElements;')\n"
+     "io.open('a.cs', 'w').write(text)\nEOF", ()),
+    ('a script that prints a pattern', 'Bash', 'python -c "import re; print(re.compile(\'SendKeys|CopyFromScreen\'))"', ()),
+    ('a json payload', 'Bash', 'terse call search_symbols --json \'{"query":"PhysicalScreenCapture"}\'', ()),
+    ('a json payload of any program', 'Bash', '"$EXE" call find --json \'{"query":"PrintWindow"}\'', ()),
+    ('a note', 'Bash', "cat > notes.md <<'NOTE'\nUse FlaUI, never taskkill\nNOTE", ()),
+    ('a commit message', 'Bash', 'git commit -m "$(cat <<\'EOF\'\nIt doesn\'t use FlaUI (or SendKeys)\nEOF\n)"', ()),
+    ('an echoed note', 'Bash', 'echo "FlaUI is not used" >> notes.txt && echo done with PrintWindow', ()),
+    ('a comment', 'Bash', '# no taskkill here\nls', ()),
+    ('a searched stack frame', 'PowerShell', "Get-Content log.txt | Select-String '^\\s+at (UITests|FlaUI)'", ()),
+    ('a compared text', 'PowerShell', "$lines | Where-Object { $_ -match 'MainWindowTitle' -or $_ -like '*FlaUI*' }", ()),
+    ('a replaced text', 'PowerShell', "(Get-Content $f) -replace 'SendInput','PrintWindow' | Set-Content $f", ()),
+    ('a file written from a here-string', 'PowerShell', "@'\nusing FlaUI.Core;\n'@ | Set-Content tests\\A.cs", ()),
+    ('a browser', 'PowerShell', "Start-Process 'C:\\Program Files\\Edge\\msedge.exe' -ArgumentList '--headless'", ()),
+    ('a dotnet server', 'PowerShell', "Start-Process -FilePath dotnet -ArgumentList 'bin\\Server.dll','--exe','a.exe'", ()),
+    ('a capture', 'Bash', 'powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; \\$g.CopyFromScreen(0,0,0,0,\\$s)"',
+     ('screen capture',)),
+    ('an app start with arguments', 'PowerShell', "Start-Process -FilePath 'C:\\app\\MyApp.exe' -ArgumentList 'dotnet'", ('app launch',)),
+    ('a kill', 'PowerShell', 'Get-Process MyApp | Stop-Process -Force', ('app kill',)),
+    ('a polling loop', 'PowerShell', "while (-not (Get-Process MyApp).MainWindowTitle) { Write-Host 'waiting' }", ('window polling',)),
+    ('a printed title', 'PowerShell', 'Write-Host "title: $($p.MainWindowTitle)"', ('window polling',)),
+    ('an automation assembly', 'PowerShell', 'Add-Type -AssemblyName UIAutomationClient', ('UI automation script',)),
+    ('a quoted automation assembly', 'PowerShell', "Add-Type -AssemblyName 'UIAutomationClient'", ('UI automation script',)),
+    ('compiled native calls', 'PowerShell', "$code = @'\n[DllImport] SetCursorPos(int x, int y);\n'@\nAdd-Type -TypeDefinition $code", ('synthetic input',)),
+    ('a script run by python', 'Bash', "python - <<'EOF'\nfrom pywinauto import Desktop\nEOF", ('UI automation script',)),
+    ('a script that starts a shell', 'Bash', "python - <<'EOF'\nimport subprocess\nsubprocess.run(['taskkill', '/IM', 'a.exe'])\nEOF", ('app kill',)),
+    ('a script written, then run', 'Bash', "cat > /tmp/a.ps1 <<'EOF'\n$g.CopyFromScreen(0,0,0,0,$s)\nEOF\npowershell -NoProfile -File /tmp/a.ps1", ('screen capture',)),
+    ('a stored script a guest tool runs', 'PowerShell', "$job = @'\n$g.CopyFromScreen(0,0,0,0,$s)\n'@; .\\tools\\guest.ps1 vm -Job $job 2>&1 | Select-Object -Last 3",
+     ('screen capture',)),
+    ('a stored message', 'PowerShell', "$note = @'\nuses FlaUI\n'@; .\\tools\\post.ps1 -Message $note", ()),
+    ('a stored script, then run', 'PowerShell', "$run = @'\nStop-Process -Name a\n'@\n& $guest exec -Command $run", ('app kill',)),
+)
+
+
+def misjudged():
+    """Every command whose families differ from the ones it is known to run."""
+    return [f'{what}: counted {found}, expected {list(expected)}' for what, shell, command, expected in COMMANDS
+            if (found := families(command, shell)) != list(expected)]
+
 
 def main():
     with tempfile.TemporaryDirectory() as root:
@@ -60,12 +105,15 @@ def main():
                                 capture_output=True, text=True, encoding='utf-8', check=False).stdout
     failures = [f'missing: {line}' for line in EXPECTED if line not in output]
     failures += [f'present: {text}' for text in ABSENT if text in output]
-    print(f'{len(failures)} failed')
+    wrong = misjudged()
+    print(f'{len(failures) + len(wrong)} failed')
+    for line in wrong:
+        print('  ' + line)
     for failure in failures:
         print('  ' + failure)
     if failures:
         print(output)
-    return 1 if failures else 0
+    return 1 if failures or wrong else 0
 
 
 if __name__ == '__main__':

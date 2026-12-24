@@ -40,7 +40,8 @@ def attachment(**body):
 
 
 BODY = '\n'.join(f'public int MeasuredValue{n} => ComputeTotalAmount({n});' for n in range(10))
-TERSE = 'mcp__wpf-agent-inspector__'
+TERSE = 'mcp__terse-sharp__'
+WPF = 'mcp__wpf-agent-inspector__'
 
 
 def transcript():
@@ -53,7 +54,7 @@ def transcript():
     records += assistant('m2', [call('u2', TERSE + 'read_text', path='src/A.cs', verbose=True)])
     records += answer('u2', BODY)
     records += assistant('m3', [call('u3', 'Bash', command='git status --short')])
-    records += answer('u3', "PreToolUse:Bash hook error: WpfAgentInspector guard: 'git status --short' is replaced", True)
+    records += answer('u3', "PreToolUse:Bash hook error: TerseSharp guard: 'git status --short' is replaced", True)
     records += attachment(type='hook_additional_context', hookName='PreToolUse:Bash',
                           content=['Call this instead: changed_files'])
     records += assistant('m4', [call('u4', TERSE + 'changed_files')])
@@ -69,7 +70,7 @@ def transcript():
     records += assistant('m8', [call('u7', TERSE + 'build'), call('u8', 'Push', files={'src/private/Ledger.cs': 'x' * 900})])
     records += answer('u7', 'build ok\nremedy: the compile gate refused it') + answer('u8', 'ok')
     records += assistant('m9', [call('u9', 'Grep', pattern='privateproject')])
-    records += answer('u9', "WpfAgentInspector guard: Grep on 'privateproject' is replaced", True)
+    records += answer('u9', "TerseSharp guard: Grep on 'privateproject' is replaced", True)
     records += assistant('m10', [call('u10', TERSE + 'edit_text', edits=[
         {'path': 'README.md', 'newText': 'a\n' * 50}, {'path': 'src/B.cs', 'oldText': 'x', 'newText': 'int b;'}])])
     records += answer('u10', 'ERROR CompileRegression: rolled back')
@@ -93,6 +94,7 @@ def check(output):
         'usage is billed once per message': 'billed once per message = 10 messages',
         'output tokens are not summed per split record': 'out= 1,000 ',
         'guard denials are classified': "'guard-denied': 2",
+        'the denials of one guard carry its name': 'guard denials=2 (TerseSharp=2) ',
         'the denied command is named by its verb': 'git status x1',
         'the suggested call was taken': 'offered=1 taken=100%',
         'an uncalled schema is listed': 'NeverCalled',
@@ -193,6 +195,75 @@ def check_counters(output):
     return failures
 
 
+DENIAL = 'PreToolUse:Bash hook error: '
+REFUSED = (DENIAL + "TerseSharp guard: 'git diff' is replaced", DENIAL + 'WpfAgentInspector guard: this command captures the screen',
+           DENIAL + 'WpfAgentInspector strict guard: this command captures the screen', DENIAL + 'Memory files need another tool')
+OLD_CODE = 'public bool Ready() => total != null && Load().Result;'
+UI_STEPS = (('get_tree', {}, 'e1 Button'), ('interact', {'element': 'e1'}, 'ok'), ('get_tree', {}, 'e1 Button'),
+            ('interact', {'element': 'e1'}, 'ok'), ('get_layout', {'element': 'e7'}, '10x10'),
+            ('app_info', {}, 'net11'), ('app_info', {}, 'net11'))
+
+
+def servers(use_terse=True, use_wpf=True):
+    """One read alone in its message per server, every guard once, one hook that is no guard, and a UI walk."""
+    records = prompt('servers')
+    if use_terse:
+        records += assistant('v-t', [call('v-t-0', TERSE + 'list_projects')]) + answer('v-t-0', '3 projects')
+        for n, project in enumerate(('UnitTests', 'E2ETests')):
+            records += assistant(f'v-l{n}', [call(f'v-l{n}-0', TERSE + 'list_tests', project=project)]) + answer(f'v-l{n}-0', 'LedgerTests')
+        for n in range(2):
+            records += assistant(f'v-b{n}', [call(f'v-b{n}-0', TERSE + 'list_tests')]) + answer(f'v-b{n}-0', 'LedgerTests')
+            records += prompt('next')
+    for n, (tool, arguments, text) in enumerate(UI_STEPS if use_wpf else ()):
+        records += assistant(f'v-w{n}', [call(f'v-w{n}-0', WPF + tool, **arguments)]) + answer(f'v-w{n}-0', text)
+    if use_terse and use_wpf:
+        records += assistant('v-old', [call('v-old-0', TERSE + 'add_member', typeSymbolId='Ledger', declaration=OLD_CODE)])
+        records += answer('v-old-0', 'A.cs  changedLines=1')
+    for n, text in enumerate(REFUSED if use_terse and use_wpf else ()):
+        records += assistant(f'v-d{n}', [call(f'v-d{n}-0', 'Bash', command=f'step{n}')]) + answer(f'v-d{n}-0', text, True)
+    return records
+
+
+def check_servers(output):
+    expected = {
+        'a read of either server is a single read': r'single-read next message multi-call [^\n]*n=6(?!\d)',
+        'each guard is counted by its name': r'guard denials=3 \(WpfAgentInspector=2, TerseSharp=1\)',
+        'a hook that is no guard keeps its class': r"'guard-denied': 3, [^\n]*'hook-denied': 1(?!\d)",
+        'list_tests projects= is a missed list, a bare one is not': r' list_tests 2 calls projects= unused',
+        'a repeated click and the read after it are no duplicates': r'\n  interact +2x [^\n]*dup=0(?!\d)',
+        'the tree read again after a click is no duplicate': r'\n  get_tree +2x [^\n]*dup=0(?!\d)',
+        'the same read with nothing between is a duplicate': r'\n  app_info +2x [^\n]*dup=1(?!\d)',
+    }
+    failures = [name for name, pattern in expected.items() if not re.search(pattern, output)]
+    pairs = output.partition('== UNSPENT PARALLELISM')[2].split('\n==')[0]
+    if 'interact' in pairs:
+        failures.append('a UI read around a UI action was advice to parallelise')
+    return failures
+
+
+SINGLE_READ = 'SINGLE-READ next message multi-call'
+
+
+def rows(output):
+    """How many rows follow each `== header` line."""
+    found = {}
+    for part in re.split(r'\n(?===)', '\n' + output)[1:]:
+        title, _, body = part.partition('\n')
+        if '=' in title[3:].split('(')[0] or title.startswith(('== SECTION', '== TREND')):
+            continue
+        found[re.split(r': | \(|, ', title[3:])[0].strip()] = len([line for line in body.split('\n') if line.strip()])
+    return found
+
+
+def silent(*outputs):
+    """The sections that print a header and no row in every run: a counter whose filter matches nothing looks like this."""
+    best = {}
+    for output in outputs:
+        for title, count in rows(output).items():
+            best[title] = max(count, best.get(title, 0))
+    return [title for title, count in best.items() if not count]
+
+
 with tempfile.TemporaryDirectory() as root:
     folder = os.path.join(root, 'projects', 'sample')
     os.makedirs(folder)
@@ -205,9 +276,9 @@ with tempfile.TemporaryDirectory() as root:
     if '== TREND against' in first.stdout or '== TREND against' not in second.stdout:
         broken.append('the second run compares itself with the first')
     habits = os.path.join(root, 'habits')
-    os.makedirs(os.path.join(habits, 'sample'))
     for n in range(5):
-        with open(os.path.join(habits, 'sample', f'{n}.jsonl'), 'w', encoding='utf-8') as handle:
+        os.makedirs(os.path.join(habits, f'sample{n}'))
+        with open(os.path.join(habits, f'sample{n}', f'{n}.jsonl'), 'w', encoding='utf-8') as handle:
             handle.writelines(json.dumps(record) + '\n'
                               for record in session(f's{n}', CYCLES + ([SINGLES, ASSERTIONS] if n == 0 else [])))
     third = subprocess.run(command[:-1] + [habits, '--no-history'], capture_output=True, text=True, encoding='utf-8', timeout=60)
@@ -218,6 +289,20 @@ with tempfile.TemporaryDirectory() as root:
         handle.writelines(json.dumps(record) + '\n' for record in counters())
     fourth = subprocess.run(command[:-1] + [counted, '--no-history'], capture_output=True, text=True, encoding='utf-8', timeout=60)
     broken += check_counters(fourth.stdout) if fourth.returncode == 0 else [fourth.stderr[-1500:]]
+    outputs = [first.stdout, second.stdout, third.stdout, fourth.stdout]
+    for name, kinds in (('both', {}), ('terse', {'use_wpf': False}), ('wpf', {'use_terse': False})):
+        place = os.path.join(root, 'servers', name)
+        os.makedirs(os.path.join(place, 'sample'))
+        with open(os.path.join(place, 'sample', 'one.jsonl'), 'w', encoding='utf-8') as handle:
+            handle.writelines(json.dumps(record) + '\n' for record in servers(**kinds))
+        run = subprocess.run(command[:-1] + [place, '--no-history'], capture_output=True, text=True, encoding='utf-8', timeout=60)
+        if run.returncode:
+            broken.append(run.stderr[-1500:])
+        broken += check_servers(run.stdout) if name == 'both' else []
+        if SINGLE_READ in silent(run.stdout):
+            broken.append(f'{SINGLE_READ} printed its header and no row for the {name} fixture')
+        outputs.append(run.stdout)
+    broken += [f'{title} printed its header and no row in every run' for title in silent(*outputs)]
     for name in broken:
         print('FAILED', name)
     print(f'{len(broken)} failed')

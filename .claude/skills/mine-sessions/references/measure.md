@@ -52,6 +52,24 @@ row that names the counter. After a change to the shipped files `python -B test_
 21. **Order can live on disk.** A pair where either call writes, or the second verifies, is marked `[ordered]`
     and is never advice to parallelise.
 
+## Corrections 22 to 26 (2026-12-24)
+
+22. **Both servers and both guards are counted (`I66`).** Copying the scripts from TerseSharp renamed the server in
+    every filter, so `SINGLE-READ` printed no row and `guard denials` read 38 against a true 733. The names are two
+    constants in `economy.py`, `SERVERS` and `GUARD`, and the inspector's own message says `strict guard`. The
+    denials line names each guard; a hook that is no guard stays `hook-denied`. `guarddenials` steps up here.
+23. **`list_tests projects=` is a list too.** `BATCH` names it; a bare `list_tests` covers every project already.
+24. **A UI action is a write to the app, not to the disk.** `ACT` names the tools that operate an app and `LOOK` the
+    ones that read it. A read next to an action is `[ordered]`, never advice to parallelise, a repeated click is no
+    duplicate, and an action does not excuse a second identical `build`. An `eN` id counts as shared text.
+25. **A header without a row fails `test_scan.py`.** Every section must print a row in at least one fixture, and
+    `SINGLE-READ` in the fixture of each server alone.
+26. **`wpf_scan.py` counts what a command runs (`I67`).** Of 103 matches in one week 35 only named a capture class or a
+    UI library. The rules are tables above `running()`: searching and text-writing programs, `git`, comments, file
+    names, `--json` data and stored text do not count; a script handed to an interpreter does, without its string
+    literals. A script written by one call and run by the next is missed, so `hand-rolled` is a floor. It steps down
+    here: that is not an improvement.
+
 ## Why the first eleven counters are defined the way they are
 
 **The schema below was verified against 282 061 records on 2026-08-08**; every field named here was
@@ -110,7 +128,7 @@ counted, not assumed.
      N records, so a detector that walks records would compare a message's own parallel siblings —
      which are independent by definition — and report the corpus's best behaviour as its worst;
    - **unused batch parameter** — consecutive calls of a tool that *already* accepts a list
-     (every tool `BATCH` names - 27 today, `read_text paths=` to `run_tests projects=`/`tests=`)
+     (every tool `BATCH` names - 28 today, `read_text paths=` to `run_tests projects=`/`tests=`)
      where no call in the run passed it and every call shares the scope `SAME_SCOPE` names - two
      `search_text` calls over different globs are two file sets,
      not a missed `queries=`. This is the highest-value class the script produces: the capability

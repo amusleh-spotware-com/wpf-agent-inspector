@@ -20,7 +20,10 @@ GUTTER = re.compile(r'^\s*\d+(?::|\t|→)\s?')
 SNAKE = re.compile(r'\b[a-z]+(?:_[a-z]+)*\b')
 ADVICE = re.compile(r'(?m)^(next|remedy|outline): ?([^\n]{0,400})')
 INSTEAD = re.compile(r'Call this instead: ([a-z_]+)')
-DENIED = re.compile(r"WpfAgentInspector guard:[^']*'\s*([a-z][a-z-]*)(?=[\s'])(?:\s+([a-z][a-z-]*)(?=[\s']))?")
+# The two tool servers and the two guards this skill measures. Their names live here and nowhere else.
+SERVERS = ('mcp__terse-sharp__', 'mcp__wpf-agent-inspector')
+GUARD = re.compile(r'\b(TerseSharp|WpfAgentInspector)( strict)? guard\b')
+DENIED = re.compile(GUARD.pattern + r":[^']*'\s*([a-z][a-z-]*)(?=[\s'])(?:\s+([a-z][a-z-]*)(?=[\s']))?")
 COMMANDS = set('git dotnet gh grep rg cat head tail sed awk ls dir tree find fd type wc nl findstr sleep msbuild'.split())
 VERBS = set('status diff log show add commit push pull fetch checkout switch branch merge rebase stash tag describe '
             'restore reset revert worktree rev-parse ls-files ls-remote blame clean build test run format publish pack '
@@ -42,7 +45,7 @@ SKIP_STEP = {'AskUserQuestion', 'TodoWrite', 'TaskCreate', 'TaskUpdate', 'ToolSe
 
 ERROR_CLASSES = (
     ('nonzero-exit', re.compile(r'^Exit code \d+')),
-    ('guard-denied', re.compile(r'WpfAgentInspector guard')),
+    ('guard-denied', GUARD),
     ('folder-rules-hold', re.compile(r'This write lands be')),
     ('hook-denied', re.compile(r'hook error')),
     ('automode-denied', re.compile(r'auto mode|denied by the Claude Code')),
@@ -131,9 +134,10 @@ def size(value):
 
 
 class Economy:
-    def __init__(self, short, known, edit_tools, verify_tools):
+    def __init__(self, short, known, edit_tools, verify_tools, act_tools=frozenset()):
         self.short, self.known = short, known
         self.edit_tools, self.verify_tools = edit_tools, verify_tools
+        self.act_tools = act_tools
         self.verdicts = verify_tools - NO_VERDICT
         self.apart = self.beside = self.never_restored = 0
         counter = collections.Counter
@@ -146,7 +150,7 @@ class Economy:
         self.param_chars = counter(); self.param_calls = counter(); self.param_echo = counter()
         self.gap_by_size = collections.defaultdict(list); self.output_carried = 0
         self.advice = counter(); self.advice_tokens = counter(); self.followed = counter()
-        self.denials = counter(); self.denial_chars = 0; self.suggested = self.took = 0
+        self.guards = counter(); self.denials = counter(); self.denial_chars = 0; self.suggested = self.took = 0
         self.grams = counter(); self.gram_sessions = collections.defaultdict(set)
         self.linked = counter(); self.sources = counter()
         self.shape_changes = self.requests = 0; self.shape_writes = []; self.other_writes = []
@@ -401,12 +405,14 @@ class Economy:
                 self.pending.append([key, target, 2])
 
     def deny(self, arguments, text):
-        if 'WpfAgentInspector guard' not in text:
+        if classify(text) != 'guard-denied':
             return
+        self.guards[GUARD.search(text).group(1)] += 1
         found = DENIED.search(text)
-        head = found.group(1) if found and found.group(1) in COMMANDS else 'other'
-        if head in ('git', 'dotnet', 'gh') and found.group(2) in VERBS:
-            head += ' ' + found.group(2)
+        verb, action = found.group(3, 4) if found else (None, None)
+        head = verb if verb in COMMANDS else 'other'
+        if head in ('git', 'dotnet', 'gh') and action in VERBS:
+            head += ' ' + action
         self.denials[head] += 1
         self.denial_chars += len(json.dumps(arguments))
 
@@ -541,7 +547,8 @@ class Economy:
         for kind, count in self.advice.most_common(10):
             print(f'  {kind}  {count:,}x  ~{self.advice_tokens[kind]:,} tok  followed={self.followed[kind] * 100 / count:.0f}%')
         denied = sum(self.denials.values())
-        print(f'  guard denials={denied:,}  ~{denied * gap_ms / 3.6e6:.2f}h of gap  {self.denial_chars:,} ch retyped  '
+        print(f'  guard denials={denied:,}'
+              + (' (' + ', '.join(f'{name}={count:,}' for name, count in self.guards.most_common()) + ')' if denied else '') + f'  ~{denied * gap_ms / 3.6e6:.2f}h of gap  {self.denial_chars:,} ch retyped  '
               f'"Call this instead" offered={self.suggested:,} taken={self.took * 100 / max(self.suggested, 1):.0f}%')
         print('  denied most: ' + ', '.join(f'{name} x{count}' for name, count in self.denials.most_common(14)))
 
@@ -557,7 +564,7 @@ class Economy:
         def kinds(label):
             names = label.split('+')
             shell = any(name.startswith(('Bash', 'PowerShell')) for name in names)
-            return shell or any(name in self.edit_tools for name in names), any(name in self.verify_tools for name in names)
+            return shell or any(name in self.edit_tools or name in self.act_tools for name in names), any(name in self.verify_tools for name in names)
         writes, (writes_next, verifies_next) = kinds(gram[-2])[0], kinds(gram[-1])
         return ' [ordered]' if writes or writes_next or verifies_next else ''
 
@@ -565,7 +572,7 @@ class Economy:
         print('\n== SECTION E  FUSION AND QUALITY')
         print('== SEQUENCES: p = chance the last call follows, linked = it used the result before it')
         print('  linked high -> FUSE (one call can feed the next); linked low -> PARALLELISE, never when marked [ordered]')
-        print('  [ordered] = one of the two writes or the second verifies, so they depend through the disk, not through text')
+        print('  [ordered] = one of the two writes or operates the app, or the second verifies, so they depend through the disk, not through text')
         print('  [same message] = an edit and the run that checks it: send both in ONE message, edit first, they run in that order')
         print(f'  edit then its verification: two messages={self.apart:,}  one message={self.beside:,}')
         ranked = []

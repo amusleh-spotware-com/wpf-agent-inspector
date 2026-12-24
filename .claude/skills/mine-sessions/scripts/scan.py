@@ -7,7 +7,7 @@ each counter is defined the way it is. Run test_scan.py after any change.
 """
 import argparse, collections, datetime, json, os, re, sys
 
-from economy import Economy, classify, step_name, say as print
+from economy import SERVERS, Economy, classify, step_name, say as print
 
 sys.stdout.reconfigure(encoding='utf-8')
 parser = argparse.ArgumentParser()
@@ -28,6 +28,11 @@ MUTATE = {'replace_symbol', 'replace_symbol_body', 'add_member', 'delete_symbol'
           'write_text', 'rename_symbol', 'move_type_to_file', 'change_signature', 'Edit', 'Write'}
 VERIFY = {'run_tests', 'rerun_failed', 'build', 'analyze', 'cleanup', 'format', 'get_diagnostics',
           'gate', 'list_tests', 'clean'}
+ACT = {'interact', 'send_input', 'set_property', 'set_resource', 'set_focus', 'invoke_method', 'emulate',
+       'force_state', 'launch', 'detach'}
+LOOK = {'get_tree', 'find_elements', 'get_property', 'get_properties', 'get_layout', 'get_styles', 'get_resources',
+        'binding_errors', 'screenshot', 'app_info', 'assert', 'audit_ui', 'wait_for', 'snapshot', 'get_datacontext',
+        'trace_log', 'dialogs', 'element_at', 'get_focus', 'get_xaml', 'list_apps', 'list_methods', 'ui_health'}
 EDIT = MUTATE | {'NotebookEdit', 'extract_interface', 'move_type_to_namespace'}
 BATCH = {'read_text': ('paths',), 'get_file_outline': ('paths',), 'get_symbol_source': ('symbolIds',),
          'get_symbol': ('symbolIds',), 'get_type_outline': ('symbolIds',), 'find_usages': ('symbolIds',),
@@ -37,8 +42,8 @@ BATCH = {'read_text': ('paths',), 'get_file_outline': ('paths',), 'get_symbol_so
          'add_member': ('typeSymbolIds',), 'run_tests': ('projects', 'tests'), 'build': ('projects',),
          'changed_files': ('paths',), 'diff_text': ('paths',), 'diff_symbols': ('paths',),
          'delete_symbol': ('symbolIds',), 'gate': ('paths',), 'resx_set': ('files',),
-         'workspace_status': ('guards',), 'xaml_validate': ('paths',)}
-ONE_ITEM = {'workspace_status': 'guard', 'gate': 'path', 'xaml_validate': 'path'}
+         'workspace_status': ('guards',), 'xaml_validate': ('paths',), 'list_tests': ('projects',)}
+ONE_ITEM = {'workspace_status': 'guard', 'gate': 'path', 'xaml_validate': 'path', 'list_tests': 'project'}
 SCOPE_FILES = ('glob', 'path', 'paths', 'root', 'exclude')
 SAME_SCOPE = {'search_text': SCOPE_FILES, 'search_regex': SCOPE_FILES,
               'search_symbols': ('kind', 'scope', 'path'), 'get_symbol_source': ('path',),
@@ -49,6 +54,7 @@ SAME_SCOPE = {'search_text': SCOPE_FILES, 'search_regex': SCOPE_FILES,
               'cleanup': ('fix', 'verify', 'dryRun', 'changed', 'ids'),
               'build': ('configuration', 'targetFramework', 'properties'),
               'run_tests': ('configuration', 'targetFramework', 'filter', 'properties'),
+              'list_tests': ('configuration', 'targetFramework', 'contains', 'filter'),
               'delete_symbol': ('dryRun', 'force', 'allowErrors'), 'resx_set': ('dryRun',),
               'gate': ('dryRun', 'baseRef', 'solution', 'changed'), 'xaml_validate': ('scope', 'includeUnused'),
               'changed_files': ('baseRef', 'staged', 'root'), 'diff_symbols': ('baseRef', 'staged'),
@@ -61,7 +67,7 @@ READONLY = {'read_text', 'get_file_outline', 'get_symbol', 'get_symbol_source', 
             'project_properties', 'xaml_outline', 'xaml_find', 'xaml_names', 'xaml_bindings',
             'xaml_resources', 'xaml_resolve', 'xaml_codebehind', 'xaml_styles', 'xaml_localization',
             'resx_files', 'resx_find', 'resx_get', 'resx_usages', 'razor_outline', 'razor_find',
-            'razor_component', 'razor_bindings', 'razor_codebehind'}
+            'razor_component', 'razor_bindings', 'razor_codebehind'} | LOOK
 NARROW = ('project', 'filter', 'projects', 'test', 'path', 'paths', 'changed', 'baseRef')
 CODE_KEYS = ('newText', 'new_string', 'content', 'body', 'source', 'code', 'members', 'declaration')
 CODE_LISTS = ('declarations',)
@@ -89,10 +95,11 @@ RULE = re.compile(r'\b((?:CA|IDE|CS|SYSLIB|RS)\d{4})\b')
 NOOP = re.compile(r'\b0 files changed\b|changedLines=0')
 CHANGED = re.compile(r'changedLines=(\d+)')
 GATE_RED = re.compile(r'FAILED|ERROR |\berrors=[1-9]')
+ELEMENT = re.compile(r'e\d+')
 INSERTS = {'add_member', 'xaml_add_element', 'razor_add_element'}
 REPLACERS = {'replace_symbol', 'replace_symbol_body', 'edit_text', 'xaml_set_property',
              'resx_set', 'razor_set_attribute', 'project_set_property'}
-WRITES = EDIT | INSERTS | REPLACERS | {'Bash'}
+WRITES = EDIT | INSERTS | REPLACERS | {'Bash'} | ACT
 WATCHED = {'edited_text_file', 'edited_image_file'}
 HUMAN = {'AskUserQuestion'}
 
@@ -136,14 +143,14 @@ TRAPS = (('compile-gate rollback', 'CompileRegression'),
          ('more than one member', 'not exactly one member'),
          ('workspace ambiguous', 'AmbiguousWorkspace'),
          ('symbol ambiguous', 'AmbiguousSymbol'),
-         ('server not built', 'build WpfAgentInspector.Server first'),
+         ('server not built', '.Server first'),
          ('format gate red', 'VERIFY_FAILED'),
          ('edit landed nothing', '0 files changed'))
 
 CUES = (('correction',
          re.compile(r'\b(?:no,|nope|wrong|incorrect|not what i|revert|undo|you broke|regress)', re.I)),
         ('gate reminder',
-         re.compile(r'\b(?:hard gate|use wpf-agent-inspector|wpf-agent-inspector|you (?:used|ran) (?:grep|read|bash|glob)'
+         re.compile(r'\b(?:hard gate|use terse|terse-?sharp|wpf-?agent-?inspector|you (?:used|ran) (?:grep|read|bash|glob)'
                     r'|built-?in|forbidden)', re.I)),
         ('redo', re.compile(r'\b(?:try again|re-?run|retry|still (?:red|failing|broken))', re.I)),
         ('re-scope', re.compile(r"\b(?:don'?t|do not|stop|only|instead)\b", re.I)),
@@ -159,6 +166,12 @@ def short(name):
 def lists_one(call):
     """False for a call that names no item, so no list could have carried it: a bare gate or workspace_status."""
     return call[0] not in ONE_ITEM or bool(call[1].get(ONE_ITEM[call[0]]))
+
+
+def in_order(leading, trailing):
+    """True when the two calls depend through the disk or the running app, which no shared text can show."""
+    return (leading in WRITES or trailing in VERIFY or leading in VERIFY and trailing in WRITES
+            or leading in LOOK and trailing in ACT)
 
 
 def scope(call):
@@ -216,7 +229,7 @@ def strings(node, out, cap=40):
     elif isinstance(node, list):
         for value in node:
             strings(value, out, cap)
-    elif isinstance(node, str) and len(node) >= 4:
+    elif isinstance(node, str) and (len(node) >= 4 or ELEMENT.fullmatch(node)):
         out.append(node[:200])
 
 
@@ -302,7 +315,7 @@ verify_ms = collections.Counter(); verify_n = collections.Counter(); scoped = co
 repeat_gap = []; repeat_changed = 0; agent_ms = []; gaps = []; first_call = []
 cycles_s = []; cycles_c = []; tail_s = []; tail_c = []; body_s = []; body_c = []; lead_s = []; lead_c = []
 billed = set(); usage_records = 0
-economy = Economy(short, READONLY | EDIT | VERIFY, EDIT, VERIFY)
+economy = Economy(short, READONLY | EDIT | VERIFY | ACT, EDIT, VERIFY, ACT)
 legacy = collections.Counter(); slow = collections.Counter()
 legacy_tools = collections.defaultdict(collections.Counter)
 legacy_sessions = collections.defaultdict(set); slow_sessions = collections.defaultdict(set)
@@ -383,7 +396,7 @@ for path, project, spilled in walk():
     by_message = collections.Counter(); ms_by_message = collections.defaultdict(float); tool_wall = {}
     msg_order = []; msg_calls = {}; arg_order = []; result_text = {}; result_at = {}; session_tools = set()
     edited = collections.Counter(); last_tool = None
-    user_turns = assistant_turns = session_edits = session_gates = session_steers = session_writes = 0
+    user_turns = assistant_turns = session_edits = session_gates = session_steers = session_writes = session_acts = 0
     last_result_at = None
     seq = prev_read = 0
     for line in open(path, encoding='utf-8', errors='replace'):
@@ -540,15 +553,18 @@ for path, project, spilled in walk():
                 pending[block.get('id')] = (tool, at, mid, arguments)
                 encoded = json.dumps(arguments, sort_keys=True)
                 input_chars[tool] += len(encoded)
-                seen_calls[(tool, encoded[:4000], -1 if tool in WRITES else session_writes)] += 1
-                if tool in WRITES:
+                state = session_writes + session_acts if tool in LOOK | ACT else -1 if tool in WRITES else session_writes
+                seen_calls[(tool, encoded[:4000], state)] += 1
+                if tool in ACT:
+                    session_acts += 1
+                elif tool in WRITES:
                     session_writes += 1
                 order.append((tool, pick(arguments, TARGET_KEYS)))
                 arg_order.append((tool, arguments, block.get('id')))
                 call_at[block.get('id')] = at
                 if mid in msg_calls:
                     msg_calls[mid][1].append((tool, arguments, block.get('id'),
-                                              (block.get('name') or '').startswith('mcp__wpf-agent-inspector')))
+                                              (block.get('name') or '').startswith(SERVERS)))
                 waited = (at - last_result_at) * 1000 if last_result_at and at and at >= last_result_at else None
                 if waited is not None:
                     message_gap[mid] = max(waited, message_gap.get(mid, 0))
@@ -752,7 +768,7 @@ for path, project, spilled in walk():
         wanted = []
         strings(second[1][0][1], wanted)
         leading, trailing = first[1][0][0], second[1][0][0]
-        if leading in WRITES or trailing in VERIFY or (leading in VERIFY and trailing in WRITES):
+        if in_order(leading, trailing):
             continue
         if not wanted or not produced or any(value in produced for value in wanted):
             continue
@@ -821,7 +837,7 @@ for path, project, spilled in walk():
     events.sort()
     last = {}
     for when, tool, _, _, spelled in events:
-        if tool in WRITES:
+        if tool in WRITES - ACT:
             last.clear()
         elif tool in VERIFY:
             if tool in last and last[tool][1] == spelled:
