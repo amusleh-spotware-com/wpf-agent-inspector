@@ -15,7 +15,7 @@ internal static class GuardEntry
 
     public static GuardHook? Route(ReadOnlySpan<string> arguments) => arguments switch
     {
-        ["guard"] => GuardHook.PreToolUse,
+        ["guard"] or ["guard", "--strict"] => GuardHook.PreToolUse,
         ["guard", "--post"] => GuardHook.PostToolUse,
         ["guard", "--session"] => GuardHook.SessionStart,
         _ => null,

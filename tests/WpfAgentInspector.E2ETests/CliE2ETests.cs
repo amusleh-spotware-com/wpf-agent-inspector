@@ -35,8 +35,47 @@ public sealed class CliE2ETests
         Assert.Equal(0, exit);
         Assert.Contains("registered claude-code", output, StringComparison.Ordinal);
         Assert.True(File.Exists(Path.Combine(claude, "skills", "wpf-agent-inspector", "SKILL.md")));
-        Assert.Contains("wpf-agent-inspector guard", await File.ReadAllTextAsync(Path.Combine(claude, "settings.json"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Contains("wpf-agent-inspector guard --post", await File.ReadAllTextAsync(Path.Combine(claude, "settings.json"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
         Assert.Contains("\"wpf-agent-inspector\"", await File.ReadAllTextAsync(Path.Combine(claude, ".claude.json"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Install_GuardStrict_AddsTheDenyingHook_AndGuardRemovesIt()
+    {
+        var claude = Repository.IsolatedDirectory("claude-strict");
+        var settings = Path.Combine(claude, "settings.json");
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal) { ["CLAUDE_CONFIG_DIR"] = claude, ["WPF_AGENT_INSPECTOR_HOME"] = Repository.IsolatedDirectory("home-strict") };
+
+        await RunAsync(["install", "--client", "claude-code", "--guard-strict"], string.Empty, environment);
+        Assert.Contains("wpf-agent-inspector guard --strict", await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+
+        var (_, output) = await RunAsync(["install", "--client", "claude-code", "--guard"], string.Empty, environment);
+        var (_, doctor) = await RunAsync(["doctor"], string.Empty, environment);
+
+        Assert.Contains("removed the hook that denied commands", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("PreToolUse", await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Contains("guard current  ", doctor, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Guard_Strict_AllowsTestCodeThatNamesAUiLibrary()
+    {
+        var payload = new JsonObject { ["hook_event_name"] = "PreToolUse", ["tool_name"] = "Bash", ["tool_input"] = new JsonObject { ["command"] = "cat > T.cs <<'EOF'\nusing FlaUI.Core;\nEOF" }, ["cwd"] = Repository.Root };
+        var (exit, output) = await RunAsync(["guard", "--strict"], payload.ToJsonString(), []);
+
+        Assert.Equal(0, exit);
+        Assert.Equal(string.Empty, output.Trim());
+    }
+
+    [Theory]
+    [InlineData("mcp__terse-sharp__edit_text", true)]
+    [InlineData("mcp__terse-sharp__xaml_find", false)]
+    public async Task Guard_Post_AsksForEvidence_OnlyAfterAWrite(string tool, bool reminded)
+    {
+        var payload = new JsonObject { ["hook_event_name"] = "PostToolUse", ["tool_name"] = tool, ["tool_input"] = new JsonObject { ["path"] = "MainWindow.xaml" }, ["cwd"] = Repository.Root, ["session_id"] = Guid.NewGuid().ToString() };
+        var (_, output) = await RunAsync(["guard", "--post"], payload.ToJsonString(), []);
+
+        Assert.Equal(reminded, output.Contains("audit_ui, and one assert per criterion", StringComparison.Ordinal));
     }
 
     [Fact]

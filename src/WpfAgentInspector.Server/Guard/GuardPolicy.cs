@@ -17,18 +17,18 @@ internal readonly record struct GuardVerdict(GuardAction Action, string Text)
 internal static partial class GuardPolicy
 {
     public const string DenyReason =
-        "WpfAgentInspector guard: WpfAgentInspector replaces screen captures and UI-automation scripts for WPF apps - they guess from pixels, WpfAgentInspector reads the live app. " +
-        "Use the wpf-agent-inspector MCP tools instead: screenshot (PNG of any element), get_tree / find_elements (structure), get_properties / get_property / get_layout (exact values and their source), " +
-        "binding_errors, interact / send_input (input). Start with launch path=<built exe> or attach app=<name>. Do not retry this command in Bash or PowerShell in any spelling.";
+        "WpfAgentInspector strict guard: this command captures the screen or drives a UI by script. For a WPF app the wpf-agent-inspector MCP tools answer from the live app: " +
+        "screenshot (PNG of any element), get_tree / find_elements (structure), get_properties / get_property / get_layout (exact values and their source), " +
+        "binding_errors, interact / send_input (input). Start with launch path=<built exe> or attach app=<name>. The user chose this mode; wpf-agent-inspector install --guard returns to reminders only.";
 
     public const string NudgeText =
-        "WPF UI changed. Verify it in the running app with the wpf-agent-inspector MCP tools before saying it works: launch path=<built exe> (or attach app=<name>), then get_tree / find_elements, " +
-        "get_properties, binding_errors, and screenshot for visuals. Never screen captures or UI-automation scripts.";
+        "WPF UI changed. Check it in the running app with the wpf-agent-inspector tools: launch path=<built exe> (or attach app=<name>), then find_elements, " +
+        "get_properties, binding_errors, and screenshot for visuals. Before calling UI work done: audit_ui, and one assert per criterion a user can see.";
 
     public const string SessionText =
-        "This workspace contains WPF projects and the wpf-agent-inspector MCP server is installed. Check WPF UI work against the live app with its tools " +
-        "(launch / attach, get_tree, find_elements, get_properties, binding_errors, get_styles, screenshot, interact, send_input, wait_for) - never with screen captures or UI-automation scripts. " +
-        "Load the wpf-agent-inspector skill for the full tool guide.";
+        "This workspace contains WPF projects and the wpf-agent-inspector MCP server is installed. Prefer its tools for checking WPF UI work in the live app " +
+        "(launch / attach, get_tree, find_elements, get_properties, binding_errors, get_styles, screenshot, interact, send_input, wait_for): they read exact values where a picture is guessed. " +
+        "Load the wpf-agent-inspector skill for the full guide.";
 
     public static GuardVerdict PreToolUse(HookPayload payload, bool wpfContext) =>
         wpfContext && IsReplaced(payload) ? new GuardVerdict(GuardAction.Deny, DenyReason) : GuardVerdict.Allowed;
@@ -39,38 +39,32 @@ internal static partial class GuardPolicy
     public static GuardVerdict SessionStart(bool wpfContext) =>
         wpfContext ? new GuardVerdict(GuardAction.Context, SessionText) : GuardVerdict.Allowed;
 
-    public static bool IsReplaced(HookPayload payload) => payload.Tool switch
-    {
-        "Bash" or "PowerShell" => !Exempt().IsMatch(payload.Command) && ScreenCommand().IsMatch(payload.Command),
-        var tool when tool.StartsWith("mcp__", StringComparison.Ordinal) => IsScreenTool(tool),
-        _ => false,
-    };
+    public static bool IsReplaced(HookPayload payload) =>
+        ShellOf(payload.Tool) is { } shell && ScreenName().IsMatch(payload.Command) && ShellIntent.UsesTheScreen(payload.Command, shell);
 
     public static bool ChangesUi(HookPayload payload) => payload.Tool switch
     {
-        "Bash" or "PowerShell" => BuildCommand().IsMatch(payload.Command),
         "Edit" or "Write" or "MultiEdit" => IsUiFile(payload.FilePath),
-        var tool when tool.StartsWith("mcp__", StringComparison.Ordinal) => IsUiFile(payload.FilePath),
-        _ => false,
+        var tool when tool.StartsWith("mcp__", StringComparison.Ordinal) => !payload.DryRun && IsUiFile(payload.FilePath) && WritingTool().IsMatch(tool),
+        var tool => ShellOf(tool) is { } shell && BuildName().IsMatch(payload.Command) && ShellIntent.BuildsAProject(payload.Command, shell),
     };
 
-    private static bool IsScreenTool(string tool) =>
-        !tool.Contains("chrome", StringComparison.OrdinalIgnoreCase)
-        && !tool.Contains("wpf-agent-inspector", StringComparison.OrdinalIgnoreCase)
-        && ScreenTool().IsMatch(tool);
+    private static ScriptLanguage? ShellOf(string tool) => tool switch
+    {
+        "Bash" => ScriptLanguage.Posix,
+        "PowerShell" => ScriptLanguage.PowerShell,
+        _ => null,
+    };
 
     private static bool IsUiFile(string path) =>
         path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".xaml.cs", StringComparison.OrdinalIgnoreCase);
 
     [GeneratedRegex(@"CopyFromScreen|PrintWindow|savescreenshot|(Take|Get|Capture)-?Screen(shot)?\b|screenshot\.(ps1|py)\b|ImageGrab|pyautogui|\bscrot\b|snippingtool|System\.Windows\.Automation|UIAutomationClient|AutomationElement|pywinauto|FlaUI|\binspect\.exe|WinAppDriver|\bimport\s+uiautomation\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex ScreenCommand();
+    private static partial Regex ScreenName();
 
-    [GeneratedRegex(@"(^|__)(screenshot|computer|capture_screen|take_screenshot)$|computer[-_]use|__cua|cua[-_]driver", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex ScreenTool();
+    [GeneratedRegex(@"\bdotnet(\.exe)?\s+(build|run|watch)\b|\bmsbuild\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BuildName();
 
-    [GeneratedRegex(@"^\s*(git|gh|dotnet\s+(test|add|remove|restore|pack|nuget|tool|new))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Exempt();
-
-    [GeneratedRegex(@"\bdotnet\s+(build|run|watch)\b|\bmsbuild\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex BuildCommand();
+    [GeneratedRegex(@"__([^_]+_)*(edit|write|set|add|remove|replace)(_[^_]+)*\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex WritingTool();
 }

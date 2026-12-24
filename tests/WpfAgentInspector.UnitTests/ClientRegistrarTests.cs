@@ -42,17 +42,17 @@ public sealed class ClientRegistrarTests : IDisposable
     }
 
     [Fact]
-    public async Task InstallGuard_AddsThreeHooks_KeepsForeignHooks_AndIsIdempotent()
+    public async Task InstallGuard_AddsTheRemindersOnly_KeepsForeignHooks_AndIsIdempotent()
     {
         var settings = Path.Combine(home, ".claude", "settings.json");
 
         await File.WriteAllTextAsync(settings, """{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"terse guard"}]}]}}""", TestContext.Current.CancellationToken);
-        await ClientRegistrar.InstallGuardAsync(TestContext.Current.CancellationToken);
-        await ClientRegistrar.InstallGuardAsync(TestContext.Current.CancellationToken);
+        await ClientRegistrar.InstallGuardAsync(strict: false, TestContext.Current.CancellationToken);
+        await ClientRegistrar.InstallGuardAsync(strict: false, TestContext.Current.CancellationToken);
 
         var hooks = JsonNode.Parse(await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken))!["hooks"]!;
 
-        Assert.Equal(2, hooks["PreToolUse"]!.AsArray().Count);
+        Assert.Single(hooks["PreToolUse"]!.AsArray());
         Assert.Contains("terse guard", hooks["PreToolUse"]!.ToJsonString(), StringComparison.Ordinal);
         Assert.Contains("wpf-agent-inspector guard --post", hooks["PostToolUse"]!.ToJsonString(), StringComparison.Ordinal);
         Assert.Contains("wpf-agent-inspector guard --session", hooks["SessionStart"]!.ToJsonString(), StringComparison.Ordinal);
@@ -80,10 +80,44 @@ public sealed class ClientRegistrarTests : IDisposable
 
         await File.WriteAllTextAsync(settings, Broken, TestContext.Current.CancellationToken);
 
-        var answer = await ClientRegistrar.InstallGuardAsync(TestContext.Current.CancellationToken);
+        var answer = await ClientRegistrar.InstallGuardAsync(strict: false, TestContext.Current.CancellationToken);
 
         Assert.StartsWith("skipped guard hooks (not valid JSON", answer, StringComparison.Ordinal);
         Assert.Equal(Broken, await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Refresh_WithOnlyTheReminders_AddsNoDenyingHook_AndCountsAsCurrent()
+    {
+        var settings = Path.Combine(home, ".claude", "settings.json");
+
+        await File.WriteAllTextAsync(settings, """{"hooks":{"PostToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"wpf-agent-inspector guard --post"}]}],"SessionStart":[{"matcher":"startup","hooks":[{"type":"command","command":"wpf-agent-inspector guard --session"}]}]}}""", TestContext.Current.CancellationToken);
+
+        var refreshed = await ClientRegistrar.RefreshAsync(TestContext.Current.CancellationToken);
+        var hooks = JsonNode.Parse(await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken))!["hooks"]!;
+
+        Assert.Null(hooks["PreToolUse"]);
+        Assert.Single(hooks["PostToolUse"]!.AsArray());
+        Assert.Single(hooks["SessionStart"]!.AsArray());
+        Assert.StartsWith("refreshed guard reminders -> ", refreshed, StringComparison.Ordinal);
+        Assert.True(await ClientRegistrar.AssetsAsync(TestContext.Current.CancellationToken) is { GuardInstalled: true, GuardCurrent: true, GuardStrict: false });
+        Assert.Null(await ClientRegistrar.RefreshAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Refresh_DropsTheDenyingHookOfAnOlderVersion_AndKeepsAStrictOne()
+    {
+        var settings = Path.Combine(home, ".claude", "settings.json");
+
+        await File.WriteAllTextAsync(settings, """{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"wpf-agent-inspector guard"}]}]}}""", TestContext.Current.CancellationToken);
+
+        Assert.Contains("removed the hook that denied commands", await ClientRegistrar.RefreshAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.DoesNotContain("PreToolUse", await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+
+        await ClientRegistrar.InstallGuardAsync(strict: true, TestContext.Current.CancellationToken);
+
+        Assert.Null(await ClientRegistrar.RefreshAsync(TestContext.Current.CancellationToken));
+        Assert.Contains("wpf-agent-inspector guard --strict", await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -103,7 +137,7 @@ public sealed class ClientRegistrarTests : IDisposable
         var settings = Path.Combine(home, ".claude", "settings.json");
 
         await File.WriteAllTextAsync(settings, """{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"terse guard"}]}]}}""", TestContext.Current.CancellationToken);
-        await ClientRegistrar.InstallGuardAsync(TestContext.Current.CancellationToken);
+        await ClientRegistrar.InstallGuardAsync(strict: false, TestContext.Current.CancellationToken);
         await ClientRegistrar.UnregisterAsync("claude-code", ClientRegistrar.ServerName, TestContext.Current.CancellationToken);
 
         var text = await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken);

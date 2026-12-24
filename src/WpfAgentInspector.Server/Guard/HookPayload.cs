@@ -4,6 +4,8 @@ namespace WpfAgentInspector.Server.Guard;
 
 internal sealed record HookPayload(string Event, string Tool, string Command, string FilePath, string WorkingDirectory, string SessionId)
 {
+    public bool DryRun { get; init; }
+
     public static HookPayload Parse(string json)
     {
         using var document = JsonDocument.Parse(json.Length is 0 ? "{}" : json);
@@ -16,7 +18,10 @@ internal sealed record HookPayload(string Event, string Tool, string Command, st
             Text(input, "command"),
             Text(input, "file_path") is { Length: > 0 } file ? file : Text(input, "path"),
             Text(root, "cwd") is { Length: > 0 } cwd ? cwd : Directory.GetCurrentDirectory(),
-            Text(root, "session_id"));
+            Text(root, "session_id"))
+        {
+            DryRun = input.ValueKind is JsonValueKind.Object && input.TryGetProperty("dryRun", out var dryRun) && dryRun.ValueKind is JsonValueKind.True,
+        };
     }
 
     private static string Text(JsonElement element, string name) =>

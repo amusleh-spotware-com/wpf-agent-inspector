@@ -58,12 +58,13 @@ internal static class CommandLine
     {
         var client = new Option<string?>("--client") { Description = "claude-code, cursor, vscode or windsurf. Omit to register with every client found." };
         var skill = new Option<bool>("--skill") { Description = "Also install the agent skill that teaches which WpfAgentInspector tool answers which question." };
-        var guard = new Option<bool>("--guard") { Description = "Also install Claude Code hooks: deny screen captures and UI-automation scripts in WPF workspaces, remind the agent to verify UI changes with WpfAgentInspector, and announce WpfAgentInspector at session start." };
+        var guard = new Option<bool>("--guard") { Description = "Also install Claude Code hooks that advise: a reminder to check UI changes in the live app after a build or a XAML edit, and an announcement at session start. Nothing is denied, and the denying hook of an older version is removed." };
+        var strict = new Option<bool>("--guard-strict") { Description = "As --guard, and also deny shell commands that capture the screen or drive a UI by script in WPF workspaces. Tools of other MCP servers are never denied." };
         var remote = RemoteCommands.RemoteOption();
         var token = RemoteCommands.TokenOption();
         var tokenFile = new Option<string?>("--token-file") { Description = "Read the remote server's bearer token from this file instead of --token, so it stays out of your shell history." };
         var name = RemoteCommands.NameOption();
-        var install = new Command("install", "Register WpfAgentInspector with your MCP clients - the local server, or with --remote one running in a VM.") { client, skill, guard, remote, token, tokenFile, name };
+        var install = new Command("install", "Register WpfAgentInspector with your MCP clients - the local server, or with --remote one running in a VM.") { client, skill, guard, strict, remote, token, tokenFile, name };
 
         install.SetAction(async (result, cancellationToken) =>
         {
@@ -76,8 +77,8 @@ internal static class CommandLine
             if (result.GetValue(skill))
                 Console.WriteLine(await ClientRegistrar.InstallSkillAsync(cancellationToken).ConfigureAwait(false));
 
-            if (result.GetValue(guard))
-                Console.WriteLine(await ClientRegistrar.InstallGuardAsync(cancellationToken).ConfigureAwait(false));
+            if (result.GetValue(guard) || result.GetValue(strict))
+                Console.WriteLine(await ClientRegistrar.InstallGuardAsync(result.GetValue(strict), cancellationToken).ConfigureAwait(false));
         });
 
         return install;
@@ -120,7 +121,8 @@ internal static class CommandLine
     {
         var post = new Option<bool>("--post") { Description = "Read a PostToolUse payload." };
         var session = new Option<bool>("--session") { Description = "Read a SessionStart payload." };
-        var guard = new Command("guard", "Claude Code hook entry point: reads a hook payload on stdin.") { post, session };
+        var strict = new Option<bool>("--strict") { Description = "Read a PreToolUse payload and deny screen-capture commands; the default without --post or --session." };
+        var guard = new Command("guard", "Claude Code hook entry point: reads a hook payload on stdin.") { post, session, strict };
 
         guard.SetAction((result, cancellationToken) =>
             GuardEntry.RunAsync(result.GetValue(post) ? GuardHook.PostToolUse : result.GetValue(session) ? GuardHook.SessionStart : GuardHook.PreToolUse, Console.In, Console.Out, cancellationToken));

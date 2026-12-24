@@ -34,14 +34,13 @@ public sealed class GuardPolicyTests
         Assert.Equal(GuardAction.Allow, GuardPolicy.PreToolUse(Payload("Bash", "pyautogui.screenshot()"), wpfContext: false).Action);
 
     [Theory]
-    [InlineData("mcp__computer-use__screenshot", "Deny")]
-    [InlineData("mcp__cua-driver__click", "Deny")]
-    [InlineData("mcp__desktop__take_screenshot", "Deny")]
-    [InlineData("mcp__claude-in-chrome__computer", "Allow")]
-    [InlineData("mcp__wpf-agent-inspector__screenshot", "Allow")]
-    [InlineData("mcp__terse-sharp__read_text", "Allow")]
-    public void PreToolUse_ScreenMcpTools_AreDeniedButBrowserAndWpfAgentInspectorAreNot(string tool, string expected) =>
-        Assert.Equal(expected, GuardPolicy.PreToolUse(Payload(tool, string.Empty), wpfContext: true).Action.ToString());
+    [InlineData("mcp__computer-use__screenshot")]
+    [InlineData("mcp__cua-driver__click")]
+    [InlineData("mcp__desktop__take_screenshot")]
+    [InlineData("mcp__claude-in-chrome__computer")]
+    [InlineData("mcp__wpf-agent-inspector__screenshot")]
+    public void PreToolUse_AToolOfAnyMcpServer_IsAllowed(string tool) =>
+        Assert.Equal(GuardAction.Allow, GuardPolicy.PreToolUse(Payload(tool, "pyautogui.screenshot()"), wpfContext: true).Action);
 
     [Theory]
     [InlineData("Edit", "", "Views/MainWindow.xaml", "Context")]
@@ -99,7 +98,7 @@ public sealed class GuardPolicyTests
 
         await File.WriteAllTextAsync(Path.Combine(root, "App.csproj"), "<Project><PropertyGroup><UseWPF>true</UseWPF></PropertyGroup></Project>", TestContext.Current.CancellationToken);
 
-        var input = new StringReader(new JsonObject { ["hook_event_name"] = "PreToolUse", ["tool_name"] = "Bash", ["tool_input"] = new JsonObject { ["command"] = "pyautogui.screenshot()" }, ["cwd"] = root }.ToJsonString());
+        var input = new StringReader(new JsonObject { ["hook_event_name"] = "PreToolUse", ["tool_name"] = "Bash", ["tool_input"] = new JsonObject { ["command"] = "python -c \"import pyautogui; pyautogui.screenshot()\"" }, ["cwd"] = root }.ToJsonString());
         var output = new StringWriter();
 
         Assert.Equal(0, await GuardEntry.RunAsync(GuardHook.PreToolUse, input, output, TestContext.Current.CancellationToken));

@@ -5,6 +5,7 @@ using System.Text.Json;
 using agent::WpfAgentInspector.Agent.Inspection;
 using WpfAgentInspector.Protocol;
 using WpfAgentInspector.Server;
+using WpfAgentInspector.Server.Guard;
 
 namespace WpfAgentInspector.UnitTests;
 
@@ -48,6 +49,14 @@ public sealed class AllocationBudgetTests
         var after = new TreeCapture([.. lines.Select(static (line, index) => index % 300 == 7 ? line + " collapsed" : line)], false, before.Root);
 
         Assert.InRange(Allocated(() => TreeSnapshot.Diff(before, after)), 0, 400 * 1024);
+    }
+
+    [Fact]
+    public void Guard_ACommandThatNamesNothingGuarded_AllocatesAtMostFiveHundredBytes()
+    {
+        var payload = new HookPayload("PreToolUse", "Bash", "git log --oneline -20 && ls src", string.Empty, ".", "s");
+
+        Assert.InRange(Allocated(() => GuardPolicy.IsReplaced(payload) || GuardPolicy.ChangesUi(payload) ? payload : null), 0, 512);
     }
 
     private static long Allocated(Func<object?> work)

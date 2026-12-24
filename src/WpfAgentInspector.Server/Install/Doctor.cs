@@ -26,7 +26,7 @@ internal static class Doctor
         var assets = await ClientRegistrar.AssetsAsync(cancellationToken).ConfigureAwait(false);
 
         lines.Add("skill " + State(assets.SkillInstalled, assets.SkillCurrent) + "  " + ClientRegistrar.SkillPath());
-        lines.Add("guard " + State(assets.GuardInstalled, assets.GuardCurrent) + "  " + ClientRegistrar.SettingsPath());
+        lines.Add("guard " + State(assets.GuardInstalled, assets.GuardCurrent) + (assets.GuardStrict ? " (strict)" : string.Empty) + "  " + ClientRegistrar.SettingsPath());
         lines.AddRange(ProcessCatalog.Running().Select(static app => "wpf app " + app.ProcessId.ToString(CultureInfo.InvariantCulture) + " " + app.Name + (app.AgentRunning ? " (agent running)" : string.Empty)));
 
         return string.Join('\n', lines);

@@ -14,12 +14,11 @@ internal enum ClientState
     Registered,
 }
 
-internal sealed record AssetState(bool SkillInstalled, bool SkillCurrent, bool GuardInstalled, bool GuardCurrent);
+internal sealed record AssetState(bool SkillInstalled, bool SkillCurrent, bool GuardInstalled, bool GuardCurrent, bool GuardStrict);
 
 internal static class ClientRegistrar
 {
     public const string ServerName = "wpf-agent-inspector";
-    public const string GuardCommand = "wpf-agent-inspector guard";
     private const string ClaudeCode = "claude-code";
 
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
@@ -68,7 +67,7 @@ internal static class ClientRegistrar
         return "installed skill -> " + target;
     }
 
-    public static async Task<string> InstallGuardAsync(CancellationToken cancellationToken)
+    public static async Task<string> InstallGuardAsync(bool strict, CancellationToken cancellationToken)
     {
         var target = SettingsPath();
         var existing = await LoadAsync(target, cancellationToken).ConfigureAwait(false);
@@ -76,9 +75,9 @@ internal static class ClientRegistrar
         if (existing is null && File.Exists(target))
             return "skipped guard hooks (not valid JSON, left untouched: " + target + ")";
 
-        await SaveAsync(target, Guarded(existing ?? []), cancellationToken).ConfigureAwait(false);
+        await SaveAsync(target, GuardHooks.Installed(existing ?? [], strict), cancellationToken).ConfigureAwait(false);
 
-        return "installed guard hooks -> " + target;
+        return "installed " + GuardHooks.Outcome(existing, strict) + " -> " + target;
     }
 
     public static async Task<ClientState> StateAsync(ClientTarget target, CancellationToken cancellationToken)
@@ -101,7 +100,7 @@ internal static class ClientRegistrar
         var settings = await LoadAsync(SettingsPath(), cancellationToken).ConfigureAwait(false);
         var current = installed && string.Equals(await File.ReadAllTextAsync(skill, cancellationToken).ConfigureAwait(false), SkillAsset.Read(), StringComparison.Ordinal);
 
-        return new AssetState(installed, current, GuardPresent(settings), settings is not null && GuardCurrent(settings));
+        return new AssetState(installed, current, GuardHooks.IsPresent(settings), settings is not null && GuardHooks.IsCurrent(settings), GuardHooks.IsStrict(settings));
     }
 
     public static async Task<string?> RefreshAsync(CancellationToken cancellationToken)
@@ -113,7 +112,7 @@ internal static class ClientRegistrar
             lines.Add(await InstallSkillAsync(cancellationToken).ConfigureAwait(false));
 
         if (state is { GuardInstalled: true, GuardCurrent: false })
-            lines.Add(await InstallGuardAsync(cancellationToken).ConfigureAwait(false));
+            lines.Add(await RefreshGuardAsync(cancellationToken).ConfigureAwait(false));
 
         return lines.Count is 0 ? null : string.Join('\n', lines);
     }
@@ -121,20 +120,6 @@ internal static class ClientRegistrar
     public static string SkillPath() => Path.Combine(ClaudeDirectory(), "skills", ServerName, "SKILL.md");
 
     public static string SettingsPath() => Path.Combine(ClaudeDirectory(), "settings.json");
-
-    public static JsonObject Guarded(JsonObject root)
-    {
-        var updated = (JsonObject)root.DeepClone();
-
-        if (updated["hooks"] is not JsonObject hooks)
-            updated["hooks"] = hooks = [];
-
-        hooks["PreToolUse"] = Appended(hooks["PreToolUse"] as JsonArray, Entry("Bash|PowerShell|mcp__.*([Cc]omputer|[Ss]creenshot|[Cc]ua|[Cc]apture).*", GuardCommand));
-        hooks["PostToolUse"] = Appended(hooks["PostToolUse"] as JsonArray, Entry("Bash|PowerShell|Edit|Write|MultiEdit|mcp__.*__(edit_text|write_text|xaml_.*|replace_symbol.*)", GuardCommand + " --post"));
-        hooks["SessionStart"] = Appended(hooks["SessionStart"] as JsonArray, Entry("startup|resume|clear|compact", GuardCommand + " --session"));
-
-        return updated;
-    }
 
     private static IEnumerable<ClientTarget> Select(string? client) =>
         client is { Length: > 0 }
@@ -173,38 +158,25 @@ internal static class ClientRegistrar
     {
         var path = SettingsPath();
 
-        if (await LoadAsync(path, cancellationToken).ConfigureAwait(false) is not { } root || !GuardPresent(root))
+        if (await LoadAsync(path, cancellationToken).ConfigureAwait(false) is not { } root || !GuardHooks.IsPresent(root))
             return null;
 
-        var updated = (JsonObject)root.DeepClone();
-
-        foreach (var (name, value) in ((JsonObject)updated["hooks"]!).ToArray())
-            ((JsonObject)updated["hooks"]!)[name] = value is JsonArray entries ? new JsonArray([.. entries.Where(static entry => !IsGuard(entry)).Select(static entry => entry!.DeepClone())]) : value?.DeepClone();
-
-        await SaveAsync(path, updated, cancellationToken).ConfigureAwait(false);
+        await SaveAsync(path, GuardHooks.Uninstalled(root), cancellationToken).ConfigureAwait(false);
 
         return "removed guard hooks from " + path;
     }
 
-    private static JsonArray Appended(JsonArray? existing, JsonObject entry) =>
-        [.. existing?.Where(static item => !IsGuard(item)).Select(static item => item!.DeepClone()) ?? [], entry];
-
-    private static JsonObject Entry(string matcher, string command) => new()
+    private static async Task<string> RefreshGuardAsync(CancellationToken cancellationToken)
     {
-        ["matcher"] = matcher,
-        ["hooks"] = new JsonArray(new JsonObject { ["type"] = "command", ["command"] = command, ["timeout"] = 15 }),
-    };
+        var path = SettingsPath();
 
-    private static bool IsGuard(JsonNode? entry) =>
-        entry is JsonObject matcher
-        && matcher["hooks"] is JsonArray hooks
-        && hooks.Any(static hook => hook?["command"]?.GetValue<string>().StartsWith(GuardCommand, StringComparison.Ordinal) is true);
+        if (await LoadAsync(path, cancellationToken).ConfigureAwait(false) is not { } root)
+            return "skipped guard hooks (cannot read " + path + ")";
 
-    private static bool GuardPresent(JsonObject? root) =>
-        root?["hooks"] is JsonObject hooks && hooks.Any(static pair => pair.Value is JsonArray entries && entries.Any(IsGuard));
+        await SaveAsync(path, GuardHooks.Refreshed(root), cancellationToken).ConfigureAwait(false);
 
-    private static bool GuardCurrent(JsonObject root) =>
-        string.Equals(root.ToJsonString(Indented), Guarded(root).ToJsonString(Indented), StringComparison.Ordinal);
+        return "refreshed " + GuardHooks.Outcome(root, GuardHooks.IsStrict(root)) + " -> " + path;
+    }
 
     private static async Task<JsonObject?> LoadAsync(string path, CancellationToken cancellationToken)
     {

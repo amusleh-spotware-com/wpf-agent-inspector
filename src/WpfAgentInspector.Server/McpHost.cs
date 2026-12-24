@@ -12,10 +12,11 @@ namespace WpfAgentInspector.Server;
 internal static class McpHost
 {
     public const string Instructions =
-        "WpfAgentInspector reads and drives a running WPF app from the inside. Prefer it over screenshots, screen captures and UI-automation scripts: " +
-        "get_tree / find_elements for structure, get_properties / get_property / get_layout / get_styles for exact values and why they have them, " +
-        "binding_errors and trace_log for broken bindings, interact / send_input / set_focus / wait_for to operate the UI, screenshot only to judge visuals. " +
-        "Start with launch path=<built exe> or attach app=<name>; every tool auto-attaches when one WPF app is running. Elements are addressed by the eN ids answers print.";
+        "WpfAgentInspector reads and drives a running WPF app. Prefer it over screen captures and UI-automation scripts: " +
+        "get_tree / find_elements for structure, get_properties / get_property / get_layout / get_styles for values and their source, " +
+        "binding_errors / trace_log for bindings, interact / send_input / wait_for to operate the UI, screenshot to judge visuals. " +
+        "Start with launch path=<built exe> or attach app=<name>; every tool auto-attaches when one WPF app runs. Pass the eN ids answers print. " +
+        "Before calling UI work done: audit_ui, and one assert per criterion a user can see.";
 
     public static async Task RunAsync(CancellationToken cancellationToken)
     {
