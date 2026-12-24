@@ -22,18 +22,18 @@ public sealed class EmulateCommandTests(WpfHost host) : IAsyncLifetime
     public async Task SizeAndScale_ChangeTheWindow_AndResetRestoresTheLocalValues()
     {
         var answer = await host.TextAsync("emulate", ("width", "500"), ("height", "400"), ("scale", "2"));
-        var shown = await host.RunAsync(() => (host.Window.ActualWidth, host.Window.ActualHeight, Scale: Root().LayoutTransform.Value.M11));
+        var (width, height, scale) = await host.RunAsync(() => (host.Window.ActualWidth, host.Window.ActualHeight, Scale: Root().LayoutTransform.Value.M11));
         var reset = await host.TextAsync("emulate", ("reset", "true"));
-        var restored = await host.RunAsync(() => (host.Window.ActualWidth, host.Window.ActualHeight, Local: Root().ReadLocalValue(FrameworkElement.LayoutTransformProperty)));
+        var (restoredWidth, restoredHeight, local) = await host.RunAsync(() => (host.Window.ActualWidth, host.Window.ActualHeight, Local: Root().ReadLocalValue(FrameworkElement.LayoutTransformProperty)));
 
         Assert.EndsWith(": size (was 640x480), layout scale 2 (not a monitor DPI change)\nnext: audit_ui", answer, StringComparison.Ordinal);
-        Assert.Equal(500, shown.ActualWidth, 1.0);
-        Assert.Equal(400, shown.ActualHeight, 1.0);
-        Assert.Equal(2, shown.Scale);
+        Assert.Equal(500, width, 1.0);
+        Assert.Equal(400, height, 1.0);
+        Assert.Equal(2, scale);
         Assert.StartsWith("reset, every emulated value is back to its original: e", reset, StringComparison.Ordinal);
-        Assert.Equal(640, restored.ActualWidth, 1.0);
-        Assert.Equal(480, restored.ActualHeight, 1.0);
-        Assert.Same(DependencyProperty.UnsetValue, restored.Local);
+        Assert.Equal(640, restoredWidth, 1.0);
+        Assert.Equal(480, restoredHeight, 1.0);
+        Assert.Same(DependencyProperty.UnsetValue, local);
         Assert.Equal("nothing is emulated", await host.TextAsync("emulate"));
     }
 
@@ -86,9 +86,9 @@ public sealed class EmulateCommandTests(WpfHost host) : IAsyncLifetime
             return holder;
         });
         await host.TextAsync("emulate", ("width", "500"));
-        var during = await host.RunAsync(() => (host.Window.ActualWidth, source.Tag));
+        var (width, tag) = await host.RunAsync(() => (host.Window.ActualWidth, source.Tag));
         await host.TextAsync("emulate", ("reset", "true"));
-        var after = await host.RunAsync(() =>
+        var (isBound, tagAfter) = await host.RunAsync(() =>
         {
             var bound = BindingOperations.IsDataBound(host.Window, FrameworkElement.WidthProperty);
 
@@ -98,10 +98,10 @@ public sealed class EmulateCommandTests(WpfHost host) : IAsyncLifetime
             return (Bound: bound, source.Tag);
         });
 
-        Assert.Equal(500, during.ActualWidth, 1.0);
-        Assert.Equal(640.0, during.Tag);
-        Assert.True(after.Bound);
-        Assert.Equal(640.0, after.Tag);
+        Assert.Equal(500, width, 1.0);
+        Assert.Equal(640.0, tag);
+        Assert.True(isBound);
+        Assert.Equal(640.0, tagAfter);
     }
 
     [Fact]

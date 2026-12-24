@@ -57,7 +57,7 @@ internal static class ThemeEmulation
     private static Slot Find(ResourceDictionary root, string? replace)
     {
         var slots = Slots(root).ToList();
-        var matches = replace is null ? slots : slots.Where(slot => TextScan.ContainsIgnoreCase(slot.Source, replace)).ToList();
+        var matches = replace is null ? slots : [.. slots.Where(slot => TextScan.ContainsIgnoreCase(slot.Source, replace))];
 
         return matches.Count is 1 ? matches[0] : throw NotOne(slots, matches.Count);
     }

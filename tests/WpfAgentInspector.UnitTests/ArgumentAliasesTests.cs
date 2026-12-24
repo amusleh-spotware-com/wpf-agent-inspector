@@ -46,9 +46,8 @@ public sealed class ArgumentAliasesTests
     [Fact]
     public void Bind_ANumericPidAndAListOfNames_BecomeTheTextTheToolTakes()
     {
-        var binding = ArgumentAliases.Bind("get_properties", Schema("app element filter all"), Given(("pid", "1234"), ("names", "[\"Width\",\"Height\"]"), ("all", "true")));
+        var binding = Assert.IsType<ArgumentBinding>(ArgumentAliases.Bind("get_properties", Schema("app element filter all"), Given(("pid", "1234"), ("names", "[\"Width\",\"Height\"]"), ("all", "true"))));
 
-        Assert.NotNull(binding);
         Assert.Equal("1234", binding.Arguments["app"].GetString());
         Assert.Equal("Width,Height", binding.Arguments["filter"].GetString());
         Assert.True(binding.Arguments["all"].GetBoolean());

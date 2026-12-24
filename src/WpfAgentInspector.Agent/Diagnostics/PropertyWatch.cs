@@ -52,7 +52,7 @@ internal sealed class PropertyWatch
     {
         ended = true;
 
-        if ((target.Target as DispatcherObject)?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+        if (target.Target is DispatcherObject { Dispatcher: { } dispatcher } && !dispatcher.CheckAccess())
             _ = dispatcher.InvokeAsync(Release, DispatcherPriority.Send);
         else
             Release();

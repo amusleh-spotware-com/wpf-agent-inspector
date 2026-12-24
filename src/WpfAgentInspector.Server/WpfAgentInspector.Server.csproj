@@ -17,7 +17,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TieredPGO>true</TieredPGO>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <WpfAgentInspectorBootRidsDefaulted Condition="'$(WpfAgentInspectorBootRids)' == ''">true</WpfAgentInspectorBootRidsDefaulted>
     <WpfAgentInspectorBootRids Condition="'$(WpfAgentInspectorBootRids)' == ''">win-x64+win-x86</WpfAgentInspectorBootRids>
+    <WpfAgentInspectorVsWhere>$([System.Environment]::GetEnvironmentVariable('ProgramFiles(x86)'))\Microsoft Visual Studio\Installer\vswhere.exe</WpfAgentInspectorVsWhere>
     <WpfAgentInspectorAgentOutput>$(MSBuildThisFileDirectory)../WpfAgentInspector.Agent/bin/$(Configuration)/</WpfAgentInspectorAgentOutput>
     <WpfAgentInspectorBootOutput>$(MSBuildThisFileDirectory)../../artifacts/boot/</WpfAgentInspectorBootOutput>
   </PropertyGroup>
@@ -48,6 +50,15 @@
     <InternalsVisibleTo Include="WpfAgentInspector.Benchmarks" />
   </ItemGroup>
 
+  <Target Name="WpfAgentInspectorFindArm64Tools" Condition="'$(WpfAgentInspectorBootRidsDefaulted)' == 'true' and Exists('$(WpfAgentInspectorVsWhere)')">
+    <Exec Command="&quot;$(WpfAgentInspectorVsWhere)&quot; -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath" IgnoreExitCode="true" ConsoleToMSBuild="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="WpfAgentInspectorArm64Tools" />
+    </Exec>
+    <ItemGroup>
+      <WpfAgentInspectorBootRid Include="win-arm64" Condition="'$(WpfAgentInspectorArm64Tools)' != '' and Exists('$(WpfAgentInspectorArm64Tools)\VC')" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="WpfAgentInspectorPublishBootstrap" Inputs="@(WpfAgentInspectorBootSource)" Outputs="@(WpfAgentInspectorBootRid->'$(WpfAgentInspectorBootOutput)%(Identity)/WpfAgentInspector.Boot.dll')">
     <MSBuild Projects="../WpfAgentInspector.Boot/WpfAgentInspector.Boot.csproj" Targets="Restore" Properties="Configuration=Release;WpfAgentInspectorBootRestore=true" />
     <MSBuild Projects="../WpfAgentInspector.Boot/WpfAgentInspector.Boot.csproj" Targets="Publish" Properties="Configuration=Release;RuntimeIdentifier=%(WpfAgentInspectorBootRid.Identity);PublishDir=$(WpfAgentInspectorBootOutput)%(WpfAgentInspectorBootRid.Identity)/" />
@@ -57,7 +68,7 @@
     <MSBuild Projects="../WpfAgentInspector.Agent/WpfAgentInspector.Agent.csproj" Targets="Build" Properties="TargetFramework=%(WpfAgentInspectorAgentFramework.Identity)" RemoveProperties="RuntimeIdentifier;SelfContained;PublishReadyToRun" />
   </Target>
 
-  <Target Name="WpfAgentInspectorStagePayload" AfterTargets="ResolveProjectReferences" DependsOnTargets="WpfAgentInspectorBuildAgent;WpfAgentInspectorPublishBootstrap">
+  <Target Name="WpfAgentInspectorStagePayload" AfterTargets="ResolveProjectReferences" Condition="'$(DesignTimeBuild)' != 'true'" DependsOnTargets="WpfAgentInspectorBuildAgent;WpfAgentInspectorFindArm64Tools;WpfAgentInspectorPublishBootstrap">
     <ItemGroup>
       <ContentWithTargetPath Include="$(WpfAgentInspectorAgentOutput)%(WpfAgentInspectorAgentFramework.Identity)/WpfAgentInspector.Agent.dll" TargetPath="agent/%(WpfAgentInspectorAgentFramework.Identity)/WpfAgentInspector.Agent.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
       <ContentWithTargetPath Include="$(WpfAgentInspectorBootOutput)%(WpfAgentInspectorBootRid.Identity)/WpfAgentInspector.Boot.dll" TargetPath="boot/%(WpfAgentInspectorBootRid.Identity)/WpfAgentInspector.Boot.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

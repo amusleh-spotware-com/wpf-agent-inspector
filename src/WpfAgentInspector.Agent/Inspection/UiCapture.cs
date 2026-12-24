@@ -16,8 +16,8 @@ internal sealed record KnownRoots(IReadOnlyList<KnownRoot> Roots, int Skipped)
 {
     public List<string> ChangesTo(KnownRoots after)
     {
-        IEnumerable<KnownRoot> opened = Skipped > 0 ? [] : after.Roots.Where(root => !Has(root));
-        IEnumerable<KnownRoot> closed = after.Skipped > 0 ? [] : Roots.Where(root => !after.Has(root));
+        var opened = Skipped > 0 ? [] : after.Roots.Where(root => !Has(root));
+        var closed = after.Skipped > 0 ? [] : Roots.Where(root => !after.Has(root));
 
         return [.. opened.Select(static root => "opened: " + root.Line), .. closed.Select(static root => "closed: " + root.Line)];
     }

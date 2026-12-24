@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace WpfAgentInspector.E2ETests;
 
 [Collection(nameof(AppsCollection))]
-public sealed class RecordE2ETests(AppsFixture apps)
+public sealed partial class RecordE2ETests(AppsFixture apps)
 {
     private const string Steps =
         "\n1 interact element=@NameInput action=set-value value=\"Recorded name\"" +
@@ -48,7 +48,7 @@ public sealed class RecordE2ETests(AppsFixture apps)
 
     private async Task<string> DriveAsync(string app)
     {
-        var id = Regex.Match(await apps.CallAsync("assert", Args.Of(("app", app), ("element", "#NameBox"))), @"^PASS (e\d+) ").Groups[1].Value;
+        var id = PassedElement.Match(await apps.CallAsync("assert", Args.Of(("app", app), ("element", "#NameBox")))).Groups[1].Value;
         var started = await apps.CallAsync("record", Args.Of(("app", app), ("action", "start")));
 
         await apps.CallAsync("interact", Args.Of(("app", app), ("element", id), ("action", "set-value"), ("value", "Recorded name")));
@@ -87,4 +87,7 @@ public sealed class RecordE2ETests(AppsFixture apps)
             AppsFixture.KillQuietly(processId);
         }
     }
+
+    [GeneratedRegex(@"^PASS (e\d+) ")]
+    private static partial Regex PassedElement { get; }
 }

@@ -48,9 +48,8 @@ jobs:
         run: dotnet run --project benchmarks/WpfAgentInspector.Benchmarks/WpfAgentInspector.Benchmarks.csproj --no-build -c Release -- --filter "*" --job Dry --artifacts artifacts/benchmarks
 
       - name: Verify formatting and analyzers
-        run: |
-          dotnet format analyzers WpfAgentInspector.slnx --verify-no-changes --severity info
-          dotnet format style WpfAgentInspector.slnx --verify-no-changes --severity info
+        shell: pwsh
+        run: ./.github/scripts/verify-format.ps1
 
       - name: Pack
         run: dotnet pack src/WpfAgentInspector.Server/WpfAgentInspector.Server.csproj -c Release -o artifacts/nupkg -p:WpfAgentInspectorBootRids=win-x64+win-x86+win-arm64
@@ -70,4 +69,43 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-results
+          path: artifacts/test-results
+
+  arm64:
+    name: attach on windows arm64
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    # Not required yet: no run has shown that this image links the bootstrap and gives WPF a desktop.
+    # Delete this line after the first green run.
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: The runner has the ARM64 C++ build tools
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $tools = & $vswhere -latest -prerelease -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
+          if (-not $tools) { throw 'this runner image has no Microsoft.VisualStudio.Component.VC.Tools.ARM64, so the win-arm64 bootstrap cannot be linked here' }
+          "ARM64 C++ build tools: $tools"
+          "interactive session: $([Environment]::UserInteractive), OS architecture: $([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"
+
+      - name: Build
+        run: dotnet build tests/WpfAgentInspector.E2ETests/WpfAgentInspector.E2ETests.csproj -c Release -p:WpfAgentInspectorBootRids=win-arm64
+
+      - name: Launch and attach to a native arm64 app
+        run: dotnet test tests/WpfAgentInspector.E2ETests/WpfAgentInspector.E2ETests.csproj --no-build -c Release --filter "FullyQualifiedName~NativeArchitectureE2ETests" --logger "console;verbosity=normal" --logger "trx;LogFileName=arm64.trx" --results-directory artifacts/test-results
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-arm64
           path: artifacts/test-results

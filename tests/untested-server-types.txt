@@ -1,7 +1,6 @@
 # Server types no unit test references yet. This list may only SHRINK:
 # CensusUnitTests fails when a new type is untested, and when a listed type gains a test or is removed.
 # Most are exercised end to end; a unit test for one of them removes its line.
-McpHost
 UpdateState
 UpdateSettings
 UpdateBanner
