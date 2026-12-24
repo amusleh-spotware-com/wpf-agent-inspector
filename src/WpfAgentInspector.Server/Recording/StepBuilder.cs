@@ -52,7 +52,7 @@ internal static class StepBuilder
     private static bool IsByName(string selector) => selector is not ['"' or '\'', ..] && selector.Contains('#', StringComparison.Ordinal);
 
     private static string? Unstable(RecordedStep step) =>
-        (step.Argument("element"), step.Tool is "set_property" ? step.Argument("value") : null) switch
+        (step.Argument("element"), step.Tool is "set_property" ? step.Argument("value") : step.Argument("dragTo")) switch
         {
             ({ } element, _) when IsHandle(element) => element + " has no selector that survives a restart",
             (_, { } value) when IsHandle(value) => value + " names an element of the recorded process only",

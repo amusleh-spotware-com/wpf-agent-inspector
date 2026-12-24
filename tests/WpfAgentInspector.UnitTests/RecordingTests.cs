@@ -156,8 +156,20 @@ public sealed class RecordingTests
     [InlineData("os", "right", "Find(cf => cf.ByAutomationId(\"A\")).RightClick();")]
     [InlineData("wpf", "left", "Click(Find(cf => cf.ByAutomationId(\"A\")));")]
     [InlineData("os", "triple", null)]
+    [InlineData("wpf", "right", "Find(cf => cf.ByAutomationId(\"A\")).RightClick();")]
+    [InlineData("wpf", "hover", null)]
     public void FlaUiStep_Statement_ClicksTheWayTheModeDid(string mode, string click, string? expected) =>
         Assert.Equal(expected, FlaUiStep.Statement(Call("send_input", ("element", "#A"), ("click", click), ("mode", mode))));
+
+    [Theory]
+    [InlineData("wheel", "-3")]
+    [InlineData("dragTo", "40,0")]
+    public void FlaUiStep_Statement_LeavesOutNoGestureSilently(string name, string value) =>
+        Assert.Null(FlaUiStep.Statement(Call("send_input", ("element", "#A"), (name, value))));
+
+    [Fact]
+    public void StepBuilder_Build_BlocksADragToAnIdOfTheRecordedProcess() =>
+        Assert.Equal("e7 names an element of the recorded process only", StepBuilder.Build(Call("send_input", ("element", "#A"), ("dragTo", "e7")), ElementTarget.Plain).Blocker);
 
     [Fact]
     public void FlaUiTest_Render_WritesEveryStep_AndSkipsTheOnesFlaUiCannotExpress()

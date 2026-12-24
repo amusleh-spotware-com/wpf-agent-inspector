@@ -22,6 +22,8 @@ All notable changes to this project are documented here. The format follows
 - **`trace_log source=http`**: the app's outgoing HttpClient requests with status and time, or why they failed. No headers, bodies or query values are recorded, and the app's requests are not changed. .NET 8 and later; .NET Framework answers `Unsupported`. Covered by `HttpLogCommandTests` and `TraceLog_SourceHttp_OnAnInjectedNet10App_ShowsTheRequestAnImageSends`.
 - **`install --guard-strict`** also denies shell commands that capture the screen or drive a UI by script. Covered by `Install_GuardStrict_AddsTheDenyingHook_AndGuardRemovesIt`.
 - **`get_property explain=true`** walks a binding from its source hop by hop and marks the segment that is null, missing or throws. Covered by `BindingExplainTests`.
+- **`send_input` pointer gestures inside the app**: right, middle and double click, hover, `wheel=` and `dragTo=` without moving the user's mouse; `mode=os` does them with the real mouse and puts the cursor back. Covered by `PointerCommandTests` and `PointerE2ETests`.
+- **win-arm64 is built locally** when the ARM64 C++ build tools are installed, and CI launches and attaches to a native arm64 app. Covered by `NativeArchitectureE2ETests`.
 
 
 ### Changed
@@ -37,6 +39,7 @@ All notable changes to this project are documented here. The format follows
 - **`find_elements`** reads `query=` as a selector (`#Name`, `@AutomationId`, `Type#Name`, `Type[n]`, `"exact text"`), tries several words one by one, and on no match says what was searched, how many matches are not visible, and the closest elements. Covered by `FindQueryTests`, `FindElementsCommandTests` and `FindElementsE2ETests`.
 - **`get_tree` and the change summary hide text-editor internals**; `parts=true` shows them. Covered by `TextEditorTreeTests`.
 - **`binding_errors`** folds traced errors of one shape to the newest example with `xN`, does not repeat a listed live binding, and lists 30 lines by default; `max=` and `verbose=true` widen it. Covered by `TraceFoldTests` and `BindingErrorsFoldTests`.
+- **Hyphens, underscores and case in `action=`, `click=` and scroll values do not matter.** Covered by `InputSpellingTests`.
 
 ### Fixed
 
@@ -45,6 +48,8 @@ All notable changes to this project are documented here. The format follows
 - **`screenshot maxSize=`** no longer returns a picture one pixel over the limit.
 - **A server start no longer puts back a guard hook the user removed.** Covered by `Refresh_WithOnlyTheReminders_AddsNoDenyingHook_AndCountsAsCurrent`.
 - **The guard judges what a command runs, not its text**: test code, notes and searches that only name a UI library pass, and read-only tools no longer trigger the reminder. Covered by `GuardAdviceTests`, `ShellScannerTests` and `ShellIntentTests`.
+- **`interact` close, maximize, minimize and restore work on WPF windows**, and scroll-into-view on any element. Covered by `WindowActionCommandTests`.
+- **CI's format step checks the Server, UnitTests, E2ETests and Benchmarks projects too**, and fails when a project does not load.
 
 ## [0.5.0] - 2026-12-17
 

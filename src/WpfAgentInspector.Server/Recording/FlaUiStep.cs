@@ -2,6 +2,8 @@ namespace WpfAgentInspector.Server.Recording;
 
 internal static class FlaUiStep
 {
+    private static readonly string[] Untranslated = ["keys", "wheel", "dragTo"];
+
     public static string? Statement(RecordedStep step) => step switch
     {
         { Blocker: not null } => null,
@@ -33,7 +35,7 @@ internal static class FlaUiStep
         var clicked = Clicked(element, step);
         var isLost = element is null && step.Argument("element") is not null;
 
-        return isLost || clicked is null || step.Argument("keys") is not null ? null : (clicked + " " + Typed(element, step.Argument("text"))).Trim();
+        return isLost || clicked is null || Untranslated.Any(name => step.Argument(name) is not null) ? null : (clicked + " " + Typed(element, step.Argument("text"))).Trim();
     }
 
     private static string Typed(string? element, string? text) => (element, text) switch
@@ -51,7 +53,7 @@ internal static class FlaUiStep
         {
             (_, _, null) => string.Empty,
             (null, _, _) => null,
-            (_, false, _) => Click(element),
+            (_, false, "LEFT") => Click(element),
             (_, _, "LEFT") => element + ".Click();",
             (_, _, "RIGHT") => element + ".RightClick();",
             (_, _, "DOUBLE") => element + ".DoubleClick();",

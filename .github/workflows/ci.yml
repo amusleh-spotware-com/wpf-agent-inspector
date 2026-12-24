@@ -75,9 +75,6 @@ jobs:
     name: attach on windows arm64
     runs-on: windows-11-arm
     timeout-minutes: 30
-    # Not required yet: no run has shown that this image links the bootstrap and gives WPF a desktop.
-    # Delete this line after the first green run.
-    continue-on-error: true
 
     steps:
       - uses: actions/checkout@v4

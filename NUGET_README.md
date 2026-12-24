@@ -1,6 +1,6 @@
 # WpfAgentInspector
 
-**Live eyes and hands inside a running WPF app - 33 tools over MCP.** Your coding agent sees what the
+**Live eyes and hands inside a running WPF app - 38 tools over MCP.** Your coding agent sees what the
 user sees, from the objects WPF renders, not from pixels.
 
 WpfAgentInspector attaches to any running WPF app - .NET Framework 4.6.2+ or .NET 8+, x64 or x86 - without

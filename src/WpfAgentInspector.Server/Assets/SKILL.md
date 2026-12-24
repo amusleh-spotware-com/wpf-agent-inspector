@@ -70,7 +70,9 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | what changed since an earlier picture | `screenshot element= path=before.png`, change the UI, then `screenshot element= compare=before.png` - `same`, or the changed %, each area with its element, and the picture outlined |
 | point it out to a human | `highlight element=` |
 | click, toggle, select, expand, set a value | `interact element= action=` - UI Automation, no mouse, no focus stealing |
-| type text, press keys, Ctrl+S | `send_input text= keys=` (`mode=os` for real Windows input and `click=`) |
+| type text, press keys, Ctrl+S | `send_input text= keys=` (`mode=os` for real Windows input) |
+| right-click, double-click, hover, wheel, drag a splitter | `send_input element= click=right`, `wheel=-3`, `dragTo=<element>` or `dragTo=40,0` - the user's mouse stays put; `mode=os` for drag-and-drop |
+| close, maximize, minimize or restore a window; bring any element into view | `interact element=<window> action=close`, `action=scroll-into-view` |
 | focus an element | `set_focus element=` |
 | wait for the UI to change | `wait_for element= property= equals=` or `gone=true` - never sleep |
 | which routed events fired and who handled them | `trace_events action=start`, act, `trace_events action=read` |
@@ -92,7 +94,7 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 
 An argument the tool does not take answers `ERROR InvalidArgument` with the names it does take - rename it and
 call again. A misnamed one with a single possible meaning is bound, and the answer ends `read root= as element=`: use
-the declared name next time. A number outside its range ends the answer with `timeoutMs=900000 capped at 300000`.
+the declared name next time. Hyphens, underscores and case in `action=`, `click=` and scroll values do not matter. A number outside its range ends the answer with `timeoutMs=900000 capped at 300000`.
 `wait_for` compares with `equals=`, not `value=`, and waits up to 300000 ms; `get_properties filter=Width,Margin` takes a list.
 
 ## Traps agents hit

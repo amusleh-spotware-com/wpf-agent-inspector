@@ -1,7 +1,7 @@
 <h1 align="center">WpfAgentInspector</h1>
 
 <p align="center">
-  <b>Live eyes and hands inside a running WPF app - 33 tools over MCP.</b><br/>
+  <b>Live eyes and hands inside a running WPF app - 38 tools over MCP.</b><br/>
   Your coding agent sees what the user sees, from the objects WPF renders, not from pixels.
 </p>
 
@@ -11,7 +11,7 @@
   <a href="https://github.com/amusleh-spotware-com/wpf-agent-inspector/actions/workflows/ci.yml"><img src="https://github.com/amusleh-spotware-com/wpf-agent-inspector/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT"/></a>
   <img src="https://img.shields.io/badge/.NET-11-512BD4.svg?logo=dotnet&logoColor=white" alt=".NET 11"/>
-  <img src="https://img.shields.io/badge/tools-33-26C281.svg" alt="33 tools"/>
+  <img src="https://img.shields.io/badge/tools-38-26C281.svg" alt="38 tools"/>
   <img src="https://img.shields.io/badge/WPF-.NET_Framework_4.6.2%2B_%7C_.NET_8%2B-0078D4.svg" alt="WPF on .NET Framework 4.6.2+ and .NET 8+"/>
 </p>
 
@@ -21,7 +21,7 @@
   <a href="#-any-wpf-app-no-code-changes">Any app</a> ·
   <a href="#%EF%B8%8F-stays-on-the-rails">Rails</a> ·
   <a href="#-install">Install</a> ·
-  <a href="#-all-30-tools">All tools</a>
+  <a href="#-all-38-tools">All tools</a>
 </p>
 
 ---
@@ -88,9 +88,10 @@ Every `eN` is an id the next call takes: `get_styles element=e10`.
 ## 🕹️ Drive it
 
 - **`interact`** clicks, toggles, selects, expands, scrolls and sets values through UI Automation - no
-  mouse, no focus stealing, works while the app is behind your editor. It answers the new state.
-- **`send_input`** types text and presses keys inside the app (`Ctrl+S` runs the key binding), or sends
-  real Windows input with `mode=os`.
+  mouse, no focus stealing, works while the app is behind your editor - closes, maximizes and restores windows, and brings
+  any element into view. It answers the new state.
+- **`send_input`** types text, presses keys (`Ctrl+S` runs the key binding), right-clicks, double-clicks, hovers, turns the
+  wheel and drags inside the app without touching your mouse, or sends real Windows input with `mode=os`.
 - **`invoke_method`** calls a view-model method or executes a command; **`set_property`** tries a fix
   live before you change the XAML, and **`set_resource`** swaps a theme brush or colour so every
   DynamicResource user repaints at once.
@@ -116,7 +117,7 @@ Every `eN` is an id the next call takes: `get_styles element=e10`.
 
 - **Attach to a running app.** WpfAgentInspector injects a small agent - a NativeAOT bootstrap written in C#, no
   C++ - that joins the app's own runtime: CoreCLR through `hostfxr`, the .NET Framework CLR through
-  `ICLRRuntimeHost`. x64 and x86.
+  `ICLRRuntimeHost`. x64, x86 and arm64.
 - **Or launch it.** `launch path=<exe>` starts a .NET 8+ app with the agent loaded by
   `DOTNET_STARTUP_HOOKS` before `Main`, so startup binding errors are captured too. `env=` sets variables and
   `waitFor=` waits past a splash window; `detach folder=<bin> kill=true` frees a build folder afterwards.
@@ -191,7 +192,7 @@ traffic is plain HTTP, so do not run `guest` on a VM bridged to a network you do
 you, and `call --url ... --save shot.png` writes it on your machine. Both servers work side by side: the local
 `wpf-agent-inspector` drives apps on your desktop, `wpf-agent-inspector-vm` the ones in the VM.
 
-## 🧰 All 33 tools
+## 🧰 All 38 tools
 
 
 | Group | Tools |

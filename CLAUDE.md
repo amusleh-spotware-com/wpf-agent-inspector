@@ -171,7 +171,11 @@ newest tag. Use `/release`.
   needs `Aliases="agent"` on the agent reference and `extern alias agent;`.
 - **The bootstrap is published by the server build** (`WpfAgentInspectorPublishBootstrap`, restore then publish per
   RID into `artifacts/boot/<rid>`). Locally only the RIDs whose MSVC libraries exist can link; CI passes
-  `WpfAgentInspectorBootRids=win-x64+win-x86+win-arm64` - `+`, because an escaped `%3B` stays one literal item (it broke the first CI run) and the MSBuild command line splits on commas.
+  `WpfAgentInspectorBootRids=win-x64+win-x86+win-arm64` - `+`, because an escaped `%3B` stays one literal item (it broke the first CI run) and the MSBuild command line splits on commas. win-arm64 joins the local default when vswhere finds `VC.Tools.ARM64`.
+- **A target that builds other projects must skip `DesignTimeBuild`**, or `dotnet format` cannot load the project, prints
+  `Required references did not load`, skips it and exits 0; `.github/scripts/verify-format.ps1` fails on that line.
+- **`DragDrop.DoDragDrop` blocks the UI thread until real mouse input arrives.** An in-app gesture that starts one is woken
+  by `DragLoopWaker` and cancelled by `DragDropGuard`; without it a test held the thread for 299 s.
 
 - **An empty `app=` picks an app.** A shell variable holding a pid that came back empty made `detach kill=true` end
   a cTrader nobody attached; `detach close/kill` now refuses without `app=`, but check the variable anyway.

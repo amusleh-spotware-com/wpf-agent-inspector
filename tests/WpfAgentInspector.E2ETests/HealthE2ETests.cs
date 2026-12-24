@@ -14,11 +14,10 @@ public sealed partial class HealthE2ETests(AppsFixture apps)
     private async Task MeasuresAsync(int processId)
     {
         var health = await apps.CallAsync("ui_health", Args.Of(("app", processId.ToString(CultureInfo.InvariantCulture)), ("seconds", 1)));
-        var elements = ThreadLine.Match(health);
+        var elements = ThreadLine.Matches(health);
 
         Assert.StartsWith("sampled 1 s\n", health, StringComparison.Ordinal);
-        Assert.True(elements.Success, health);
-        Assert.True(int.Parse(elements.Groups[1].Value, CultureInfo.InvariantCulture) >= 50, health);
+        Assert.Contains(elements, static thread => int.Parse(thread.Groups[1].Value, CultureInfo.InvariantCulture) >= 50);
         Assert.Matches(@"\nprocess: working set \d+ MB, managed heap \d+ MB, collections gen0 \+\d+ gen1 \+\d+ gen2 \+\d+, handles \d+, GDI \d+, USER \d+, threads \d+\nverdict: ", health);
     }
 

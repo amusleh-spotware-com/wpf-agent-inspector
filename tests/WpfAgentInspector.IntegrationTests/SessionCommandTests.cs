@@ -65,6 +65,34 @@ public sealed partial class SessionCommandTests(WpfHost host)
         }
     }
 
+    [Fact]
+    public async Task Interact_CloseWhoseClosingHandlerShowsAMessageBox_AnswersThatADialogIsOpen()
+    {
+        var window = await host.RunAsync(static () =>
+        {
+            var shown = new System.Windows.Window { Name = "AskingWindow", Width = 200, Height = 100, ShowActivated = false };
+
+            shown.Closing += (_, _) => System.Windows.MessageBox.Show(shown, "Save?", "Integration closing");
+            shown.Show();
+
+            return shown;
+        });
+
+        try
+        {
+            var reply = await host.TextAsync("interact", ("element", "#AskingWindow"), ("action", "close"));
+
+            Assert.StartsWith("close e", reply, StringComparison.Ordinal);
+            Assert.Contains("\nstill closing - a prompt or a slow Closing handler holds it", reply, StringComparison.Ordinal);
+            Assert.EndsWith("\nthe app opened a modal dialog - call dialogs to read and answer it", reply, StringComparison.Ordinal);
+        }
+        finally
+        {
+            CloseOwnDialogs();
+            await host.RunAsync(() => window.IsVisible, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        }
+    }
+
     private static void CloseOwnDialogs()
     {
         foreach (var thread in System.Diagnostics.Process.GetCurrentProcess().Threads.Cast<System.Diagnostics.ProcessThread>().Select(static thread => thread.Id))
