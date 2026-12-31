@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using ModelContextProtocol.Server;
 using WpfAgentInspector.Server.Dialogs;
+using WpfAgentInspector.Server.Sessions;
 
 namespace WpfAgentInspector.Server.Tools;
 
@@ -15,7 +16,14 @@ public static class DialogTools
         [Description("Text of the button to press, without the & accelerator: OK, Yes, No, Open, Save, Cancel.")] string? button = null,
         [Description("Text typed into the dialog's file-name or edit box before the click.")] string? input = null,
         [Description("Part of the dialog's title, to pick one when several are open.")] string? title = null) =>
-        ToolBoundary.RunAsync(() => AnswerAsync(gateway.Sessions.ProcessIdOf(app), new DialogRequest(action, button, input, title), CancellationToken.None));
+        ToolBoundary.RunAsync(() => NotedAsync(gateway.Sessions, gateway.Sessions.ProcessIdOf(app), new DialogRequest(action, button, input, title)));
+
+    private static Task<string> NotedAsync(SessionRegistry sessions, int processId, DialogRequest request)
+    {
+        sessions.Watched.Sent(processId, SentCall.Describe("dialogs", new ToolArguments().Add("action", request.Action).Add("button", request.Button).Pairs));
+
+        return AnswerAsync(processId, request, CancellationToken.None);
+    }
 
     private static Task<string> AnswerAsync(int processId, DialogRequest request, CancellationToken cancellationToken)
     {

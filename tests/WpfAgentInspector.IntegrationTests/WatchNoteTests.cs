@@ -91,7 +91,7 @@ public sealed class WatchNoteTests(WpfHost host) : IAsyncLifetime
         Assert.StartsWith("1000 changes", read, StringComparison.Ordinal);
         Assert.InRange(named, 258, 999);
         Assert.Equal(1000, named + skipped);
-        Assert.Contains("\nnote: caller=skipped on " + skipped.ToString(CultureInfo.InvariantCulture) + " of these changes: in one second a watch reads the caller of its first 250 changes, then of every 100th\nwatching now: ", read, StringComparison.Ordinal);
+        Assert.Contains("\nnote: caller=skipped on " + skipped.ToString(CultureInfo.InvariantCulture) + " of these changes: in one second a watch reads the caller of the first 250 notifications it gets, then of every 100th\nwatching now: ", read, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -51,7 +51,7 @@ public sealed class ReplayTextsE2ETests(AppsFixture apps)
         Assert.StartsWith("ERROR TextNeeded: texts= must give what these steps did not record, so no step ran:\n2 interact element=@NameInput action=set-value value=\"<not recorded>\"\nremedy: pass texts=[\"2=<value>\"]", refused, StringComparison.Ordinal);
         Assert.StartsWith("FAIL ", untouched, StringComparison.Ordinal);
         Assert.Equal("PASS 3 steps", passed);
-        Assert.StartsWith("FAIL step 3 of 3: assert element=@NameInput property=Text equals=hunter2 - FAIL expected @NameInput.Text == hunter2\nactual: ", failed, StringComparison.Ordinal);
+        Assert.StartsWith("FAIL step 3 of 3: assert element=@NameInput property=Text equals=hunter2 - failed (the rest of the answer is left out", failed, StringComparison.Ordinal);
         Assert.DoesNotContain("swordfish", failed, StringComparison.Ordinal);
     }
 

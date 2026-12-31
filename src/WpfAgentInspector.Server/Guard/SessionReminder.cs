@@ -34,13 +34,13 @@ internal static class SessionReminder
     public static string ScriptText(IReadOnlyList<VmServer> servers) =>
         "This command runs a screen capture or a UI script. For a WPF app the wpf-agent-inspector tools answer from the live app: " +
         "screenshot, get_tree / find_elements, get_property, interact / send_input. App in a VM: " +
-        (servers is [var server, ..] ? "call them on the " + server.Name + " server." : "no VM server is registered; " + VmServers.Setup + ".");
+        (servers is [var server, ..] ? "call them on the " + server.Name + " server." : "call them on that VM's inspector server if this session has one; none named " + ClientRegistrar.ServerName + "* is in Claude Code's user settings - " + VmServers.Setup + ".");
 
     private static async Task RememberAsync(HookPayload payload, SessionMemory memory, CancellationToken cancellationToken)
     {
         var view = Resolve(payload);
 
-        if (!File.Exists(view) || memory.Age(File.GetLastWriteTimeUtc(view)) < JustWritten)
+        if (File.Exists(view) && memory.Age(File.GetLastWriteTimeUtc(view)) < JustWritten)
             await memory.RememberAsync(view, cancellationToken).ConfigureAwait(false);
     }
 

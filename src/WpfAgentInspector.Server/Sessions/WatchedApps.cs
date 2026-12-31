@@ -48,6 +48,12 @@ internal sealed class WatchedApps(TimeProvider clock) : IDisposable
         }
     }
 
+    public int? Latest(string? app)
+    {
+        lock (gate)
+            return apps.Values.LastOrDefault(watched => app is null || SessionRegistry.Names(watched.Name, app))?.ProcessId;
+    }
+
     public void Forget(int processId)
     {
         lock (gate)

@@ -85,7 +85,7 @@ row that names the counter. After a change to the shipped files `python -B test_
     into `host` and `guest`: guest when the command hands the text to a remoting program or parameter, or to a `.ps1` in a
     command that also names a virtual machine (`REMOTE`, `MACHINE`). A command that does both is `host`. It also counts
     the guard's reminders: `sent`, `with no UI edit seen before`, and `followed` within 25 calls. `REMINDER` holds the
-    opening words of `GuardPolicy.NudgeText` and must change with them; an edit made in the shell or replayed by a
+    opening words of `SessionReminder.EditText` and must change with them; an edit made in the shell or replayed by a
     `retryWith=` token is not seen, so `no UI edit seen` is an upper bound.
 
 A run stores the number of its counting rules (`COUNTING` in `scan.py`). `TREND` prints `NOT COMPARABLE` against a run with

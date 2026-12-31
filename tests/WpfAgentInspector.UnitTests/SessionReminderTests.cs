@@ -76,6 +76,15 @@ public sealed class SessionReminderTests
     }
 
     [Fact]
+    public async Task AnEditOfAViewThatDoesNotExist_IsNotRemembered()
+    {
+        await CreateAppAsync("App", builtAfterEdit: true);
+        await PostAsync(EditText, """{"path":"Views/NoSuchView.xaml"}""");
+
+        Assert.Equal(string.Empty, await PostAsync(Build, "{}"));
+    }
+
+    [Fact]
     public async Task BuiltApp_ReadsTheAssemblyNameOfTheProject()
     {
         var app = await CreateAppAsync("Shell", builtAfterEdit: true);

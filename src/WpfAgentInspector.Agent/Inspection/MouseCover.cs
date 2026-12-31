@@ -77,7 +77,9 @@ internal static class MouseCover
         if (PresentationSource.FromVisual(element)?.RootVisual is not UIElement root)
             return null;
 
-        if (MouseHits.InFrontOf(element, root, element.TranslatePoint(PointerTarget.CenterOf(element), root)) is not { } hit)
+        var centre = element.TranslatePoint(PointerTarget.CenterOf(element), root);
+
+        if (!new Rect(root.RenderSize).Contains(centre) || MouseHits.InFrontOf(element, root, centre) is not { } hit)
             return null;
 
         var owner = MouseHits.OwnerOf(hit);
@@ -86,6 +88,6 @@ internal static class MouseCover
     }
 
     private static string Note(object target) => target is UIElement element && Over(element) is { } cover
-        ? "\ncovered by " + Describe.Short(cover) + " - a user's click would land there"
+        ? "\ncovered by " + Describe.Short(cover) + " at its centre - a user's click there does not reach the target"
         : string.Empty;
 }

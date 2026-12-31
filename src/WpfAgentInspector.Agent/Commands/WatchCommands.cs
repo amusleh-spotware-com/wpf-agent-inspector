@@ -48,7 +48,7 @@ internal static class WatchCommands
     private static string[] SkipNote(List<WatchRecord> shown) => shown.Count(static record => record.CallerSkipped) switch
     {
         0 => [],
-        var skipped => [Texts.Invariant($"note: caller=skipped on {skipped} of these changes: in one second a watch reads the caller of its first {CallerBudget.PerSecond} changes, then of every {CallerBudget.Every}th")],
+        var skipped => [Texts.Invariant($"note: caller=skipped on {skipped} of these changes: in one second a watch reads the caller of the first {CallerBudget.PerSecond} notifications it gets, then of every {CallerBudget.Every}th")],
     };
 
     private static string Header(WatchPage page, int limit)

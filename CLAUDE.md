@@ -51,7 +51,8 @@ Four projects. **The agent holds all WPF logic, the server holds only MCP plumbi
 reads the runtime (`coreclr.dll` path or `clr.dll`) and architecture → `AgentFiles` stages the agent and
 bootstrap in `%LOCALAPPDATA%\WpfAgentInspector\<kind>\<content hash>` (a target app locks what it loaded) →
 `Injector` calls `LoadLibraryW` then `WpfAgentInspectorBoot` through `CreateRemoteThread`, export addresses from
-`PeExports` (no local `LoadLibrary`, so x86 targets work from the x64 server) → `AgentClient` connects
+`PeExports` (no local `LoadLibrary`, so x86 targets work from the x64 server; kernel32 is read from the target's own memory by
+`MappedImage`, because on Windows on ARM the file on disk has other offsets) → `AgentClient` connects
 and multiplexes requests by id. `launch` skips injection for .NET 8+ apps with `DOTNET_STARTUP_HOOKS`.
 
 **Agent version per target:** .NET Framework → net462; .NET 8-10 → net8.0-windows; .NET 11+ →
@@ -186,6 +187,15 @@ newest tag. Use `/release`.
   `launch` retries within `timeoutSeconds`. `WPF_AGENT_INSPECTOR_FAULT_SLOW_HELLO_MS` reproduces it in tests.
 - **UIA Invoke on a WPF button raises Click asynchronously**, so a click that opens a MessageBox returns at once;
   `interact` checks for a `#32770` dialog afterwards. A handler that blocks synchronously is caught by `Ui.WatchAsync`.
+- **Windows reports a process's exit code before its exit time**: `ProcessEnd.At` is null right after a kill, so `WatchedApps` waits
+  for it. The answer without the wait failed 12 of 12 times locally and passed on CI.
+- **The C# MCP client 2.0.0 sends no `notifications/cancelled`** when a `CallToolAsync` token is cancelled; a cancel test sends it
+  itself (`CancelledCallE2ETests`).
+- **`Dispatcher.InvokeAsync` with an already cancelled token returns an aborted operation**, and `Abort()` on it throws a
+  NullReferenceException; `Ui.RunAsync` aborts only a `Pending` one.
+- **Undo and its layout pass run in ONE dispatcher operation.** With the layout in a second one, a handler of the app that throws on
+  the restored size ran in WPF's own layout pass in between, unhandled, and ended the UI thread (`EmulationPart.RestoreInOneStep`).
+- **A task's `RestartOnFailure` does not start a killed process again**; the one-minute repetition in `GuestTaskXml` does.
 - **BenchmarkDotNet's out-of-process toolchain races on the agent's obj folder** (two references build it at once):
   the suite runs `--inProcess`; BenchmarkDotNet 0.15 does not know the .NET 11 runtime, 0.16 does.
 

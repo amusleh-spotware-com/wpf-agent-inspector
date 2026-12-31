@@ -19,7 +19,7 @@ internal static class VmServers
     }
 
     public static IEnumerable<string> Describe(IReadOnlyList<VmServer> servers) => servers is []
-        ? ["vm server absent (no remote entry named " + ClientRegistrar.ServerName + "*) - " + Setup]
+        ? ["vm server not found (no remote entry named " + ClientRegistrar.ServerName + "* in the user settings of the clients above) - " + Setup]
         : servers.Select(static server => "vm server " + server.Name + " registered with " + server.Client + "  " + server.Url);
 
     private static IEnumerable<VmServer> Entries(ClientTarget client, JsonObject? root) =>

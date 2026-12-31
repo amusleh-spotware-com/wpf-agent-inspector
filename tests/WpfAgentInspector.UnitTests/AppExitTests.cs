@@ -29,8 +29,9 @@ public sealed class AppExitTests
     }
 
     [Fact]
-    public void SentCall_ShowsOnlyTheElementTheActionAndTheMethod()
+    public void SentCall_ShowsOnlyTheElementTheActionTheMethodAndTheButton()
     {
+        Assert.Equal("dialogs action=click button=Yes", Described("dialogs", ("action", "click"), ("button", "Yes"), ("input", "hunter2")));
         Assert.Equal("set_property element=#Password", Described("set_property", ("element", "#Password"), ("name", "Text"), ("value", "hunter2")));
         Assert.Equal("invoke_method method=SignIn", Described("invoke_method", ("method", "SignIn"), ("args", "hunter2")));
         Assert.Equal("get_tree element=" + new string('x', 60) + "…", Described("get_tree", ("element", new string('x', 61))));

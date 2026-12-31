@@ -13,13 +13,12 @@ internal static class Emulation
 
         try
         {
-            if (request.Reset)
-                await EmulationReset.RunAsync(Parts(), "; the new settings were not applied", cancellationToken).ConfigureAwait(false);
+            var notes = request.Reset ? await EmulationReset.RunAsync(Parts(), "; the new settings were not applied", cancellationToken).ConfigureAwait(false) : null;
 
             if (request.HasSettings)
                 await ApplyAsync(window, request, cancellationToken).ConfigureAwait(false);
 
-            return await DescribeAsync(cancellationToken).ConfigureAwait(false);
+            return await DescribeAsync(cancellationToken).ConfigureAwait(false) + notes;
         }
         finally
         {
@@ -27,7 +26,7 @@ internal static class Emulation
         }
     }
 
-    public static async Task<bool> ResetAsync(CancellationToken cancellationToken)
+    public static async Task<string?> ResetAsync(CancellationToken cancellationToken)
     {
         await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -88,7 +87,7 @@ internal static class Emulation
         List<EmulationPart> parts =
         [
             .. CultureEmulation.Parts(),
-            .. EmulatedWindows.All().Where(static state => state.IsEmulated).Select(static state => new EmulationPart(state.Label, state.Dispatcher, state.Restore)),
+            .. EmulatedWindows.All().Where(static state => state.IsEmulated).Select(static state => new EmulationPart(state.Label, state.Dispatcher, state.Restore, state.Settle)),
         ];
 
         if (ThemeEmulation.IsActive && Application.Current is { } application)

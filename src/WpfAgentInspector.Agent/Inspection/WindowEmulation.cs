@@ -8,7 +8,7 @@ namespace WpfAgentInspector.Agent.Inspection;
 internal sealed class WindowEmulation(Window window)
 {
     private readonly PresentationSource? source = PresentationSource.FromVisual(window);
-    private IReadOnlyList<LongerText> texts = [];
+    private readonly List<LongerText> texts = [];
     private SavedSize? size;
     private SavedValue? transform;
     private double scale = 1;
@@ -51,11 +51,14 @@ internal sealed class WindowEmulation(Window window)
 
     public bool Lengthen(double factor)
     {
-        texts = Restored(texts);
+        RestoreTexts();
         growth = factor;
 
         if (factor > 1)
-            texts = PseudoText.Apply(window, factor);
+            texts.AddRange(PseudoText.Of(window, factor));
+
+        foreach (var text in texts)
+            text.Show();
 
         window.UpdateLayout();
 
@@ -67,12 +70,18 @@ internal sealed class WindowEmulation(Window window)
         if (IsClosed)
             return false;
 
-        texts = Restored(texts);
+        RestoreTexts();
         transform?.Restore();
         size?.Restore();
         transform = null;
         size = null;
         scale = growth = 1;
+
+        return true;
+    }
+
+    public bool Settle()
+    {
         window.UpdateLayout();
 
         return true;
@@ -110,12 +119,12 @@ internal sealed class WindowEmulation(Window window)
         return saved;
     }
 
-    private static IReadOnlyList<LongerText> Restored(IReadOnlyList<LongerText> longer)
+    private void RestoreTexts()
     {
-        foreach (var text in longer)
+        foreach (var text in texts)
             text.Restore();
 
-        return [];
+        texts.Clear();
     }
 
     private static bool IsOff(double? asked, double actual) => asked is { } value && Math.Abs(value - actual) > 1;

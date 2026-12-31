@@ -35,7 +35,7 @@ internal sealed class AuditReport(int limit)
     {
         var colors = Colors.OffTheme();
         var uses = colors.Sum(static pair => pair.Value.Uses);
-        var header = Texts.Invariant($"audit_ui: {Clipped.Count} clipped text, {Outside.Count} outside the window, {colors.Count} off-theme colours ({uses} uses), {Unnamed.Count} unnamed controls, {Contrast.Failures} low contrast - {Checked} elements checked")
+        var header = Texts.Invariant($"audit_ui: {Clipped.Count} clipped text, {Outside.Count} outside the window, {colors.Count} off-theme colours ({uses} uses), {Covers.Controls} covered controls, {Unnamed.Count} unnamed controls, {Contrast.Failures} low contrast - {Checked} elements checked")
             + (Truncated ? " - stopped at the element budget; pass element= to audit one part of the window" : string.Empty);
         var lines = new List<string> { header };
 

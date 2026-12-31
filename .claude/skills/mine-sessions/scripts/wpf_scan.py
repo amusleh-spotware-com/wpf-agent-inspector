@@ -36,7 +36,7 @@ UI_WORDS = re.compile(r"\b(screenshots?|the ui|on screen|layout|clipped|cut off|
                       r"doesn'?t (?:show|appear|look)|didn'?t (?:show|appear|check|verify)|verify the ui|live app|running app)\b", re.I)
 ERROR_TEXT = re.compile(r'^\s*(ERROR\b|An error occurred|Timed out|No (window|element|screenshot)|Capture-bound|UIPI|Background delivery)'
                         r'|"ok":\s*false|step \d+ of \d+ failed', re.I)
-# The reminder of `guard --post`: the opening words of GuardPolicy.NudgeText. They live here and nowhere else.
+# The reminder of `guard --post`: the opening words of SessionReminder.EditText. They live here and nowhere else.
 REMINDER = 'WPF UI changed'
 INSPECTOR = 'mcp__wpf-agent-inspector'
 INSPECTOR_CALL = re.compile(r'wpf-agent-inspector(?:\.dll|\.exe)?["\']?\s+call\b')

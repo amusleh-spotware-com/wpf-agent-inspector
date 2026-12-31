@@ -42,6 +42,6 @@ public sealed class GuestScriptTests
         Assert.Equal([new VmServer("wpf-agent-inspector-vm", "http://10.0.0.5:5590/mcp", "claude-code")], servers);
         Assert.Equal(["vm server wpf-agent-inspector-vm registered with claude-code  http://10.0.0.5:5590/mcp"], VmServers.Describe(servers));
         Assert.EndsWith("App in a VM: call them on the wpf-agent-inspector-vm server.", SessionReminder.ScriptText(servers), StringComparison.Ordinal);
-        Assert.EndsWith("App in a VM: no VM server is registered; " + VmServers.Setup + ".", SessionReminder.ScriptText([]), StringComparison.Ordinal);
+        Assert.EndsWith("App in a VM: call them on that VM's inspector server if this session has one; none named wpf-agent-inspector* is in Claude Code's user settings - " + VmServers.Setup + ".", SessionReminder.ScriptText([]), StringComparison.Ordinal);
     }
 }

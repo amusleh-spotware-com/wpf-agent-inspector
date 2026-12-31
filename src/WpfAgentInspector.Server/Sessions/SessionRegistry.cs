@@ -101,29 +101,29 @@ public sealed class SessionRegistry : IAsyncDisposable
 
         return running.Count switch
         {
-            0 => throw ServerErrors.NoApp(),
+            0 => Watched.Latest(null) ?? throw ServerErrors.NoApp(),
             1 => running[0].ProcessId,
             _ => throw ServerErrors.AmbiguousApp(null, running.Select(Describe)),
         };
     }
 
-    private static int Match(string app)
+    private int Match(string app)
     {
         var running = ProcessCatalog.Running();
-        var named = running.Where(candidate => Names(candidate, app)).ToList();
+        var named = running.Where(candidate => Names(candidate.Name, app)).ToList();
         var matches = named.Count > 0 ? named : [.. running.Where(candidate => candidate.Title.Contains(app, StringComparison.OrdinalIgnoreCase))];
 
         return matches.Count switch
         {
-            0 => throw ServerErrors.AppNotFound(app, running.Select(Describe)),
+            0 => Watched.Latest(app) ?? throw ServerErrors.AppNotFound(app, running.Select(Describe)),
             1 => matches[0].ProcessId,
             _ => throw ServerErrors.AmbiguousApp(app, matches.Select(Describe)),
         };
     }
 
-    private static bool Names(WpfApp candidate, string app) =>
-        candidate.Name.Equals(app, StringComparison.OrdinalIgnoreCase)
-        || (app.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && candidate.Name.Equals(app[..^4], StringComparison.OrdinalIgnoreCase));
+    internal static bool Names(string name, string app) =>
+        name.Equals(app, StringComparison.OrdinalIgnoreCase)
+        || (app.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && name.Equals(app[..^4], StringComparison.OrdinalIgnoreCase));
 
     private static string Describe(WpfApp app) =>
         app.ProcessId.ToString(CultureInfo.InvariantCulture) + " " + app.Name + (app.Title.Length > 0 ? " \"" + app.Title + "\"" : string.Empty);

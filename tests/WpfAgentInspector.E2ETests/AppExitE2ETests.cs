@@ -46,6 +46,38 @@ public sealed class AppExitE2ETests(AppsFixture apps)
         Assert.Contains("; this server's last call before it: detach kill=true, ", await apps.CallAsync("get_tree", Args.Of(("app", app))), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Dialogs_BeforeTheExit_IsNamedAsTheLastCall()
+    {
+        using var process = await LaunchAsync();
+        var app = PidOf(process);
+
+        await apps.CallAsync("invoke_method", Args.Of(("app", app), ("method", "FailLater")));
+        await apps.CallAsync("dialogs", Args.Of(("app", app)));
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("; this server's last call before it: dialogs, ", await apps.CallAsync("attach", Args.Of(("app", app))), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetTree_ByTheNameOfTheOnlyAppThatExited_ExplainsTheExitToo()
+    {
+        var environment = ServerProcess.IsolatedEnvironment();
+        await using var server = await ServerProcess.StartAsync(environment, TestContext.Current.CancellationToken);
+        var copy = Repository.IsolatedDirectory("renamed-sample");
+        var original = Path.GetDirectoryName(Repository.Sample("Net48")) ?? string.Empty;
+        var executable = Path.Combine(copy, "ExitProbe.exe");
+
+        foreach (var file in Directory.EnumerateFiles(original))
+            File.Copy(file, Path.Combine(copy, Path.GetFileName(file).Replace("WpfAgentInspector.Sample.Net48.exe", "ExitProbe.exe", StringComparison.Ordinal)), overwrite: true);
+
+        var launched = AppsFixture.Pid(await server.CallAsync("launch", Args.Of(("path", executable)), TestContext.Current.CancellationToken));
+
+        AppsFixture.KillQuietly(launched);
+
+        Assert.Matches("^ERROR (AttachFailed|AgentLost): pid " + launched.ToString(CultureInfo.InvariantCulture) + @" \(ExitProbe\) exited with exit code -1, ", await server.CallAsync("get_tree", Args.Of(("app", "ExitProbe")), TestContext.Current.CancellationToken));
+    }
+
     private async Task<Process> LaunchAsync() =>
         Process.GetProcessById(AppsFixture.Pid(await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11"))))));
 

@@ -39,7 +39,8 @@ Restart your agent. It works with Claude Code, Cursor, VS Code, Windsurf and any
 
 An argument a tool does not take is refused with the list it does take, never silently ignored. `get_xaml` names
 the XAML file, line and column of an element in an app started with `launch`. `find_elements` names each parent once, then
-only by its id.
+only by its id. `interact` says when the target is `covered by` another element, an app that exited is answered with its exit
+code and last output, and `record action=replay texts=["3=..."]` gives a replay the passwords the recording left out.
 
 **Drive an app in a VM from your machine:** `wpf-agent-inspector bundle --out <folder>` writes the tool with its own
 .NET runtime; copy the folder into the VM and run `guest.cmd` there (it serves MCP over HTTP from the console

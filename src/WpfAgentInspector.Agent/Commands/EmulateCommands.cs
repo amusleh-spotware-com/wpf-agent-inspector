@@ -21,8 +21,8 @@ internal static class EmulateCommands
     }
 
     private static async Task<string> ResetAsync(string? selector, CancellationToken cancellationToken) =>
-        await Emulation.ResetAsync(cancellationToken).ConfigureAwait(false)
-            ? "reset, every emulated value is back to its original" + await ShownAsync(selector, cancellationToken).ConfigureAwait(false)
+        await Emulation.ResetAsync(cancellationToken).ConfigureAwait(false) is { } notes
+            ? "reset, every emulated value is back to its original" + await ShownAsync(selector, cancellationToken).ConfigureAwait(false) + notes
             : "nothing is emulated";
 
     private static async Task<string> ShownAsync(string? selector, CancellationToken cancellationToken)

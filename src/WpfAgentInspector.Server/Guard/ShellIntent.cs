@@ -91,10 +91,12 @@ internal static partial class ShellIntent
         {
             (ScriptLanguage.Python, true) => [new CommandRun(string.Empty, PythonData().Replace(code, " "), [])],
             (ScriptLanguage.Python, false) => [ScriptFile(rest)],
-            _ when !fromInput && HandedScript.IsScriptFile(rest[0]) => [ScriptFile(rest), .. Runs(code, language, depth + 1)],
+            _ when !fromInput && NamesAFile(arguments, flag) && HandedScript.IsScriptFile(rest[0]) => [ScriptFile(rest), .. Runs(code, language, depth + 1)],
             _ => Runs(code, language, depth + 1),
         };
     }
+
+    private static bool NamesAFile(List<string> arguments, int flag) => flag < 0 || arguments[flag].ToUpperInvariant() is "-F" or "-FILE";
 
     private static CommandRun ScriptFile(List<string> words) => new(Name(words[0]), string.Empty, [.. words.Skip(1)]);
 

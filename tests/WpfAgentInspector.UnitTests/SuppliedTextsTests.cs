@@ -94,13 +94,27 @@ public sealed class SuppliedTextsTests
         Assert.Equal(RecordedStep.Redacted, steps[1].Argument("text"));
     }
 
-    [Fact]
-    public async Task FlowReplay_ALaterStepThatShowsTheSuppliedText_IsMasked()
+    [Theory]
+    [InlineData("hunter2", "actual: hunter2")]
+    [InlineData("hunter2", "actual: HUNTER2")]
+    [InlineData("pa\"ss\\word", "actual: \"pa\\\"ss\\word\"")]
+    [InlineData("eyJhbGciOiJIUzI1NiJ9.a-token-that-is-longer-than-the-answer-shows", "actual: \"eyJhbGciOiJIUzI1NiJ9.a-to...\"")]
+    [InlineData("first\nsecond", "actual: \"first\\nsecond\"")]
+    public async Task FlowReplay_ALaterStepThatShowsTheSuppliedText_AnswersWithoutItsDetails(string text, string shown)
     {
         RecordedStep[] steps = [Typed, Check];
-        var answer = await FlowReplay.RunAsync(steps, SuppliedTexts.For(steps, ["1=hunter2"]), static step => Answer(step.Tool is "assert" ? "FAIL expected x\nactual: hunter2" : "ok"));
+        var answer = await FlowReplay.RunAsync(steps, SuppliedTexts.For(steps, ["1=" + text]), step => Answer(step.Tool is "assert" ? "FAIL expected x\n" + shown : "ok"));
 
-        Assert.Equal("FAIL step 2 of 2: assert element=#Status - FAIL expected x\nactual: <not recorded>", answer);
+        Assert.Equal("FAIL step 2 of 2: assert element=#Status - failed" + Withheld, answer);
+    }
+
+    [Fact]
+    public async Task FlowReplay_ALaterStepThatShowsNoSuppliedText_KeepsItsDetails()
+    {
+        RecordedStep[] steps = [Typed, Check];
+        var answer = await FlowReplay.RunAsync(steps, SuppliedTexts.For(steps, ["1=hunter2"]), static step => Answer(step.Tool is "assert" ? "FAIL expected x\nactual: y" : "ok"));
+
+        Assert.Equal("FAIL step 2 of 2: assert element=#Status - FAIL expected x\nactual: y", answer);
     }
 
     [Fact]

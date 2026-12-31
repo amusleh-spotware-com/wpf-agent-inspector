@@ -79,6 +79,22 @@ public sealed class WatchedAppsTests
     }
 
     [Fact]
+    public void Latest_FindsTheLastWatchedAppOfAName_OrOfAny()
+    {
+        using var apps = new WatchedApps(TimeProvider.System);
+
+        Assert.Null(apps.Latest(null));
+
+        apps.Watch(int.MaxValue - 1, "Shop");
+        apps.Watch(int.MaxValue - 2, "Shop");
+        apps.Watch(int.MaxValue - 3, "Editor");
+
+        Assert.Equal(int.MaxValue - 2, apps.Latest("shop.exe"));
+        Assert.Equal(int.MaxValue - 3, apps.Latest(null));
+        Assert.Null(apps.Latest("Sho"));
+    }
+
+    [Fact]
     public async Task Watch_BeyondItsCapacity_ForgetsTheOldestApp()
     {
         using var apps = new WatchedApps(TimeProvider.System);

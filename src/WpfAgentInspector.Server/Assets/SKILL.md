@@ -127,12 +127,12 @@ answered.
 2. **Act, then verify the state.** `interact` and `send_input` answer the element's new state and what changed:
    `state:` old -> new, `opened:` / `closed:` / `hidden:` / `shown:` windows and popups with their eN ids, up to three changed texts and `changed: +N -M`;
    `diff=true` lists every changed element. Follow up with `get_property` or `wait_for` only for what is not there.
-   `covered by eN ...` means the action worked, but a user's click at the target's centre lands on that element: check the overlap before you report success. A disabled button names the command that disabled it.
+   `covered by eN ...` means the action worked, but a user's click at the target's centre does not reach it: check the overlap before you report success. Popups and other windows above are not checked. A disabled button names the command that disabled it.
 3. **Audit before you call it done.** `audit_ui` catches what a screenshot hides: a translated label that
    no longer fits, a colour that is in no theme dictionary, a button a screen reader cannot name.
 4. **Fix the cause, then re-check live.** `set_property` proves a fix in seconds; then change the
    XAML or code, rebuild, `launch` again and confirm.
 5. **Errors carry a `remedy:` line** - follow it. `ElementNotFound` lists the closest elements - use one
-   of their ids or re-query with `find_elements query=`; `AppExited` carries the app's own last output; when an app you attached to has exited, the next call answers its exit code, how long after the attach, your last call before it and, for a launched app, its last output; `AmbiguousElement` means pick one listed id; `UiThreadBusy` means the app's UI
+   of their ids or re-query with `find_elements query=`; `AppExited` carries the app's own last output; when an app you attached to has exited, the next call with its pid or name answers its exit code, how long after the attach, your last call before it and, for a launched app, its last output; `AmbiguousElement` means pick one listed id; `UiThreadBusy` means the app's UI
    thread is blocked (a modal dialog, long work).
 6. A last line `UPDATE wpf-agent-inspector X -> Y is available` is for the user: tell them, do not run the update.

@@ -14,6 +14,10 @@ public sealed class GuardAdviceTests
     [InlineData("Bash", "echo \"the UI tests use FlaUI, not CopyFromScreen\" >> notes.md")]
     [InlineData("Bash", "python - <<'EOF'\nfrom pathlib import Path\nPath('T.cs').write_text(\"\"\"using FlaUI.Core;\"\"\")\nEOF")]
     [InlineData("Bash", "rm -rf FlaUI.Tests && ls tools/take_screenshot.py")]
+    [InlineData("Bash", "bash -c \"rm ./tools/screenshot.ps1\"")]
+    [InlineData("Bash", "bash -lc \"git add tools/screenshot.py\"")]
+    [InlineData("Bash", "bash -c \"cat tools/take-screenshot.ps1\"")]
+    [InlineData("Bash", "pwsh -Command \"Get-Content tools/screenshot.ps1\"")]
     [InlineData("PowerShell", "Get-Content run.log | Select-String '^\\s+at (UITests|FlaUI)'")]
     [InlineData("PowerShell", "@'\nusing FlaUI.Core.Definitions;\n'@ | Set-Content Tests/X.cs")]
     [InlineData("PowerShell", "$body = \"[System.Windows.Automation.AutomationElement]\"; Add-Content notes.md $body")]
@@ -26,6 +30,7 @@ public sealed class GuardAdviceTests
     [InlineData("Bash", "python -c \"import pyautogui; pyautogui.screenshot()\"")]
     [InlineData("Bash", "python - <<'EOF'\nimport pyautogui\npyautogui.screenshot('a.png')\nEOF")]
     [InlineData("Bash", "cd tools && ./screenshot.ps1")]
+    [InlineData("Bash", "pwsh -File tools/screenshot.ps1 out.png")]
     [InlineData("PowerShell", "Add-Type -AssemblyName UIAutomationClient; $root = [System.Windows.Automation.AutomationElement]::RootElement")]
     [InlineData("PowerShell", "$g = [Drawing.Graphics]::FromImage($b)\n$g.CopyFromScreen(0, 0, 0, 0, $b.Size)")]
     public void PreToolUse_ACommandThatRunsACapture_IsDenied(string tool, string command) =>
@@ -46,6 +51,7 @@ public sealed class GuardAdviceTests
     [InlineData("Bash", "dotnet build-server shutdown", "None")]
     [InlineData("PowerShell", "Get-Process MSBuild | Stop-Process", "None")]
     [InlineData("Bash", "python -c \"import pyautogui; pyautogui.screenshot()\"", "Script")]
+    [InlineData("Bash", "bash -c \"cat tools/screenshot.ps1\"", "None")]
     [InlineData("mcp__wpf-agent-inspector__launch", "", "Inspect")]
     [InlineData("mcp__wpf-agent-inspector-vm__attach", "", "Inspect")]
     public void Classify_NamesWhatACallDid_NotWhatItsTextMentions(string tool, string command, string expected) =>

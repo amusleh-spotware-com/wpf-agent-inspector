@@ -40,7 +40,7 @@ public sealed class AgentFeedbackCommandTests(WpfHost host)
         {
             var report = await host.TextAsync("audit_ui", ("element", "#CleanWindow"));
 
-            Assert.StartsWith("audit_ui: 0 clipped text, 0 outside the window, 0 off-theme colours (0 uses), 0 unnamed controls", report, StringComparison.Ordinal);
+            Assert.StartsWith("audit_ui: 0 clipped text, 0 outside the window, 0 off-theme colours (0 uses), 0 covered controls, 0 unnamed controls", report, StringComparison.Ordinal);
         }
         finally
         {

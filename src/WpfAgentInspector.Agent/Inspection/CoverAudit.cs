@@ -18,10 +18,12 @@ internal sealed class CoverReport
         return isNew;
     }
 
+    public int Controls => findings.Uses;
+
     public IEnumerable<string> Lines(int limit)
     {
         if (findings.Kinds > 0)
-            yield return Texts.Invariant($"covered controls: {findings.Uses} (a user's click at the centre lands on the element in front):");
+            yield return Texts.Invariant($"covered controls: {findings.Uses} (a user's click at the centre does not reach the control):");
 
         foreach (var line in findings.Lines().Take(limit))
             yield return "  " + line;

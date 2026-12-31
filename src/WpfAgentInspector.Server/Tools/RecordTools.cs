@@ -15,7 +15,7 @@ public static class RecordTools
         [Description("start, stop, read (default), replay or export.")] string? action = null,
         [Description("With export, the file to write; with replay, an exported json file instead of this server's own recording.")] string? path = null,
         [Description("With export: json (default) or xunit.")] string? format = null,
-        [Description("With replay: the texts the recording left out, each <step number>=<text>, e.g. 10=my password. Repeat a number for each argument of an invoke_method step. Not written to the recording or the answer.")] string[]? texts = null,
+        [Description("With replay: the texts the recording left out, each <step number>=<text>, e.g. 10=my password. Repeat a number for each argument of an invoke_method step. Not written to the recording; a failure that would show one is answered without its details.")] string[]? texts = null,
         CancellationToken cancellationToken = default) =>
         ToolBoundary.RunAsync(() => RecordActions.RunAsync(gateway, new RecordRequest(app, action, path, format, texts ?? []), cancellationToken));
 }

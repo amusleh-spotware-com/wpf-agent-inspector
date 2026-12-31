@@ -3,7 +3,7 @@ namespace WpfAgentInspector.E2ETests;
 [Collection(nameof(AppsCollection))]
 public sealed class MouseCoverE2ETests(AppsFixture apps)
 {
-    private const string Mark = @"\ncovered by e\d+ ListBoxItem - a user's click would land there\n";
+    private const string Mark = @"\ncovered by e\d+ ListBoxItem at its centre - a user's click there does not reach the target\n";
     private const string Finding = @"\n  e\d+ Button #SaveButton is covered by e\d+ ListBoxItem";
 
     [Theory]
@@ -26,6 +26,6 @@ public sealed class MouseCoverE2ETests(AppsFixture apps)
             await apps.CallAsync("set_property", Args.Of(("app", app), ("element", "#ItemsList"), ("name", "RenderTransform"), ("revert", true)));
         }
 
-        Assert.DoesNotContain("covered controls", await apps.CallAsync("audit_ui", Args.Of(("app", app), ("element", "#Root"))), StringComparison.Ordinal);
+        Assert.Contains(", 0 covered controls, ", await apps.CallAsync("audit_ui", Args.Of(("app", app), ("element", "#Root"))), StringComparison.Ordinal);
     }
 }

@@ -77,6 +77,46 @@ public sealed class RequestCancellationTests(WpfHost host)
     }
 
     [Fact]
+    public async Task AnAction_StillFinishes_WhenItsConnectionCloses()
+    {
+        var acting = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var router = new CommandRouter();
+
+        router.Add("interact", async (_, cancellationToken) =>
+        {
+            acting.SetResult(cancellationToken);
+            await finish.Task;
+
+            return CommandResult.Of("done");
+        });
+        router.Add(Wait, async (_, cancellationToken) =>
+        {
+            await using var registration = cancellationToken.Register(() => closed.TrySetResult());
+
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+
+            return CommandResult.Of("never");
+        });
+
+        await using var agent = new PipedAgent(router);
+
+        await agent.ConnectAsync();
+        await agent.SendAsync(1, Wait);
+        await agent.SendAsync(2, "interact");
+
+        var token = await acting.Task.WaitAsync(PipedAgent.Patience, TestContext.Current.CancellationToken);
+
+        await agent.DisconnectAsync();
+        await closed.Task.WaitAsync(PipedAgent.Patience, TestContext.Current.CancellationToken);
+
+        Assert.False(token.IsCancellationRequested);
+
+        finish.SetResult();
+    }
+
+    [Fact]
     public async Task AnAction_CancelledByItsId_StillFinishes()
     {
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

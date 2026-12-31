@@ -99,7 +99,8 @@ and with `< eN` alone once the answer has named that parent.
 - **`force_state`** holds a control in hover, pressed, focused, disabled or any VisualState without the mouse, so its trigger
   styles can be checked; `clear=true` puts it back.
 - **What the action did** - `interact` and `send_input` name opened and closed windows and popups, changed texts and a
-  count; `diff=true` lists every element. `covered by` names the element in front of the target, where a user's click would land.
+  count; `diff=true` lists every element. `covered by` names the element in front of the target's
+  centre, so a user's click there does not reach it; popups and other windows above are not checked.
 - **`emulate`** shows the running app at another size, scale, culture or theme, or with longer texts; `reset=true` puts it back, and names any window whose UI thread hangs instead of stopping there.
 - **`record`** turns what the agent did into steps it can replay, or into an xUnit + FlaUI test for your suite. The text of
   password boxes is left out of the recording; `action=replay texts=["3=..."]` gives step 3 its text back.

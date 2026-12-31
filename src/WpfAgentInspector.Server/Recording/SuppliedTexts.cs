@@ -7,14 +7,11 @@ internal sealed class SuppliedTexts
     private const char ListSeparator = '\u001F';
     private const string Withheld = " (the rest of the answer is left out: it can hold the text you passed)\nremedy: do this step by hand to see why; the steps after it did not run";
 
-    private readonly FrozenDictionary<int, string[]> texts;
-    private readonly string[] longestFirst;
+    private const int TellingLength = 8;
 
-    private SuppliedTexts(FrozenDictionary<int, string[]> texts)
-    {
-        this.texts = texts;
-        longestFirst = [.. texts.Values.SelectMany(static values => values).OrderByDescending(static value => value.Length)];
-    }
+    private readonly FrozenDictionary<int, string[]> texts;
+
+    private SuppliedTexts(FrozenDictionary<int, string[]> texts) => this.texts = texts;
 
     public static SuppliedTexts None { get; } = new([]);
 
@@ -53,9 +50,18 @@ internal sealed class SuppliedTexts
     }
 
     public string Hide(int number, string answer) =>
-        texts.ContainsKey(number)
+        texts.ContainsKey(number) || texts.Values.Any(given => Array.Exists(given, text => Shows(answer, text)))
             ? Outcome(answer) + Withheld
-            : longestFirst.Aggregate(answer, static (text, secret) => text.Replace(secret, RecordedStep.Redacted, StringComparison.Ordinal));
+            : answer;
+
+    private static bool Shows(string answer, string text)
+    {
+        var start = string.Concat(Unescaped(text).TakeWhile(static character => !char.IsControl(character)).Take(TellingLength));
+
+        return start.Length is 0 || Unescaped(answer).Contains(start, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Unescaped(string text) => text.Replace("\\", string.Empty, StringComparison.Ordinal);
 
     private static string Outcome(string answer) =>
         answer.StartsWith("ERROR ", StringComparison.Ordinal) && answer.IndexOf(':', StringComparison.Ordinal) is > 0 and var end ? answer[..end] : "failed";

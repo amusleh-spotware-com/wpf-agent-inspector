@@ -89,6 +89,50 @@ public sealed class EmulateResetTests(WpfHost host) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ALayoutThatThrowsAfterTheRestore_IsANote_NotAWindowThatIsStillEmulated()
+    {
+        var block = await host.RunAsync(static () => new TextBlock { Text = "Hello", HorizontalAlignment = System.Windows.HorizontalAlignment.Left });
+        await using var throwing = await TemporaryWindow.ShowAsync(host, "LayoutWindow", () => block);
+        await host.TextAsync("emulate", ("element", "#LayoutWindow"), ("text", "2"));
+        await host.RunAsync(() => ThrowsOnce(block));
+        var reset = await ResetAsync();
+
+        Assert.StartsWith(Complete, reset, StringComparison.Ordinal);
+        Assert.Matches(@"\nnote: e\d+ Window #LayoutWindow has its original values back, but its layout pass failed: InvalidOperationException: the app's handler threw", reset);
+        Assert.Equal("Hello", await host.RunAsync(() => block.Text));
+        Assert.Equal("nothing is emulated", await ResetAsync());
+    }
+
+    [Fact]
+    public async Task ATextThatThrowsWhileItIsLengthened_IsStillRestored()
+    {
+        var block = await host.RunAsync(static () => new TextBlock { Text = "Hello" });
+        await using var throwing = await TemporaryWindow.ShowAsync(host, "LengthenedWindow", () => block);
+        await host.RunAsync(() => Listen(block, static (descriptor, target) => descriptor.AddValueChanged(target, Throw)));
+        var refused = await host.TextAsync("emulate", ("element", "#LengthenedWindow"), ("text", "2"));
+        await host.RunAsync(() => Listen(block, static (descriptor, target) => descriptor.RemoveValueChanged(target, Throw)));
+        var reset = await ResetAsync();
+
+        Assert.StartsWith("ERROR ", refused, StringComparison.Ordinal);
+        Assert.StartsWith(Complete, reset, StringComparison.Ordinal);
+        Assert.Equal("Hello", await host.RunAsync(() => block.Text));
+    }
+
+    private static bool ThrowsOnce(TextBlock block)
+    {
+        block.SizeChanged += ThrowOnSize;
+
+        return true;
+    }
+
+    private static void ThrowOnSize(object sender, System.Windows.SizeChangedEventArgs arguments)
+    {
+        ((TextBlock)sender).SizeChanged -= ThrowOnSize;
+
+        throw new InvalidOperationException("the app's handler threw");
+    }
+
+    [Fact]
     public async Task AWindowClosedMeanwhile_IsNoFailure_EvenWhenItsUiThreadHangs()
     {
         await using var second = await SecondUiThread.ShowAsync("ClosedWindow");

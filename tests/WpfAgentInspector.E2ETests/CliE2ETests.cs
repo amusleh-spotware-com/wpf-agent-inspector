@@ -102,9 +102,15 @@ public sealed class CliE2ETests
     public async Task Guard_Post_RemindsOnTheFirstBuildAfterAUiEdit_AndOnlyThen(string tool, bool reminded)
     {
         var home = Repository.IsolatedDirectory("home-post");
+        var project = Repository.IsolatedDirectory("wpf-project");
+        var view = Path.Combine(project, "MainWindow.xaml");
+
+        await File.WriteAllTextAsync(Path.Combine(project, "App.slnx"), "<Solution />", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(project, "App.csproj"), "<Project><PropertyGroup><UseWPF>true</UseWPF></PropertyGroup></Project>", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(view, "<Window />", TestContext.Current.CancellationToken);
 
         Assert.Equal(string.Empty, await PostAsync(home, tool, []));
-        Assert.Equal(string.Empty, await PostAsync(home, "mcp__terse-sharp__edit_text", new JsonObject { ["edits"] = new JsonArray(new JsonObject { ["path"] = "samples/Missing.xaml" }) }));
+        Assert.Equal(string.Empty, await PostAsync(home, "mcp__terse-sharp__edit_text", new JsonObject { ["edits"] = new JsonArray(new JsonObject { ["path"] = view }) }));
         Assert.Equal(reminded, (await PostAsync(home, tool, [])).Contains("audit_ui, and one assert per criterion", StringComparison.Ordinal));
         Assert.Equal(string.Empty, await PostAsync(home, tool, []));
     }
@@ -115,7 +121,7 @@ public sealed class CliE2ETests
         var home = Repository.IsolatedDirectory("home-script");
         var script = new JsonObject { ["command"] = "python -c \"import pyautogui; pyautogui.screenshot()\"" };
 
-        Assert.Contains("no VM server is registered; to get one: wpf-agent-inspector bundle --out", await PostAsync(home, "Bash", script), StringComparison.Ordinal);
+        Assert.Contains(" user settings - to get one: wpf-agent-inspector bundle --out", await PostAsync(home, "Bash", script), StringComparison.Ordinal);
         Assert.Equal(string.Empty, await PostAsync(home, "Bash", script));
     }
 
@@ -129,7 +135,7 @@ public sealed class CliE2ETests
 
         var (_, after) = await RunAsync(["doctor"], string.Empty, environment);
 
-        Assert.Contains("vm server absent (no remote entry named wpf-agent-inspector*) - to get one: ", before, StringComparison.Ordinal);
+        Assert.Contains("vm server not found (no remote entry named wpf-agent-inspector* in the user settings of the clients above) - to get one: ", before, StringComparison.Ordinal);
         Assert.Contains("vm server wpf-agent-inspector-vm registered with claude-code  http://10.0.0.5:5590/mcp", after, StringComparison.Ordinal);
     }
 

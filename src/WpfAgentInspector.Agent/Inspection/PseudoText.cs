@@ -4,17 +4,12 @@ using System.Windows.Data;
 
 namespace WpfAgentInspector.Agent.Inspection;
 
-internal sealed class LongerText
+internal sealed class LongerText(TextBlock block, double growth)
 {
-    private readonly SavedValue saved;
-    private readonly string shown;
+    private readonly SavedValue saved = new(block, TextBlock.TextProperty);
+    private readonly string shown = PseudoText.Lengthen(block.Text, growth);
 
-    public LongerText(TextBlock block, double growth)
-    {
-        saved = new SavedValue(block, TextBlock.TextProperty);
-        shown = PseudoText.Lengthen(block.Text, growth);
-        saved.Override(shown);
-    }
+    public void Show() => saved.Override(shown);
 
     public void Restore()
     {
@@ -28,12 +23,8 @@ internal static class PseudoText
     private const int NodeBudget = 20000;
     private const string Padding = " áéîõü ñçßàý";
 
-    public static IReadOnlyList<LongerText> Apply(Window window, double growth)
-    {
-        var blocks = VisibleTexts(window).Where(IsReversible).ToList();
-
-        return [.. blocks.Select(block => new LongerText(block, growth))];
-    }
+    public static IReadOnlyList<LongerText> Of(Window window, double growth) =>
+        [.. VisibleTexts(window).Where(IsReversible).Select(block => new LongerText(block, growth))];
 
     public static string Lengthen(string text, double growth)
     {

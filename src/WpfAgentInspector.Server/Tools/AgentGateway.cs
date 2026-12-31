@@ -7,6 +7,8 @@ namespace WpfAgentInspector.Server.Tools;
 
 public sealed class AgentGateway
 {
+    private const string StableSelector = "stable_selector";
+
     internal AgentGateway(SessionRegistry sessions) => Sessions = sessions;
 
     public SessionRegistry Sessions { get; }
@@ -32,7 +34,8 @@ public sealed class AgentGateway
     {
         var call = SentCall.Describe(command, arguments.Pairs);
 
-        Sessions.Watched.Sent(session.ProcessId, call);
+        if (command is not StableSelector)
+            Sessions.Watched.Sent(session.ProcessId, call);
 
         try
         {
@@ -79,7 +82,7 @@ public sealed class AgentGateway
     }
 
     private async Task<ElementTarget> TargetAsync(AppSession session, RecordedStep call, CancellationToken cancellationToken) =>
-        ElementTarget.Parse(await DeliverAsync(session, "stable_selector", new ToolArguments().Add("element", call.Argument("element")), cancellationToken).ConfigureAwait(false));
+        ElementTarget.Parse(await DeliverAsync(session, StableSelector, new ToolArguments().Add("element", call.Argument("element")), cancellationToken).ConfigureAwait(false));
 }
 
 internal static class ToolBoundary
