@@ -149,7 +149,8 @@ thread replays the token instead of re-sending the text. ONE token per row is th
 only `path` and `newText` CREATES that file - so source, new `.cs` files, tests, README and SKILL lines
 land together under one compile gate. A new `.cs` file handed back as text instead of inside a token is
 a failed plan. Under each token QUOTE the answer line that printed it: a token you cannot quote was
-never issued. Never hand back a token whose edits overlap
+never issued. The counter is shared by every planner, so read your token off your own answer and never
+count on from the last one. Never hand back a token whose edits overlap
 one you also spell out - a replayed anchor that still matches after the first application lands
 twice. Where no dryRun can land (its callee does not exist yet), hand over every edit as a complete
 declaration (attributes included) or an exact, unique edit_text
