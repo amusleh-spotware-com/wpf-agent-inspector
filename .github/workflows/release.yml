@@ -34,7 +34,7 @@ jobs:
           if ($env:REQUESTED_TAG -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "not a release tag: $env:REQUESTED_TAG" }
           "tag=$env:REQUESTED_TAG" >> $env:GITHUB_OUTPUT
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ref: ${{ steps.target.outputs.tag }}
