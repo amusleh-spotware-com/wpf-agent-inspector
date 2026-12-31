@@ -66,6 +66,17 @@ shares no data with M2 and has no reason to wait for it.
 | **An image costs `⌈width / 28⌉ × ⌈height / 28⌉` tokens**: 2 691 for 1920x1080 on current models | Claude vision docs, read 2026-12-24 | confirmed; `maxSize=` on `screenshot` is the lever |
 | **Axe.Windows has no contrast rule and no duplicate-automation-id rule**; axe-core answers "incomplete" for images, gradients and unknown transparency | rule lists of both projects, agent-quoted 2026-12-24 | confirmed; the three verdicts of `I68` |
 | **Client limits**: an MCP text answer over 50 000 characters is saved to a file; an error over about 11 000 keeps its first and last 5 000 | Claude Code MCP page, agent-quoted 2026-12-24 | confirmed; `updatedToolOutput` "must match the tool's output shape" |
+| **A cut answer that says how to go on is followed**: "After guided truncation, 76.9% of next actions narrow the query", "compared with 44.0% narrowing after bare truncation"; "turn count explains 84% of the variance in log trajectory cost, compared with 4% for mean observation size" | arXiv 2610.15093, agent-quoted 2026-12-31 | confirmed for the wording; 468 guided against 50 bare cases, associational, and the turn count is "partly mechanical" |
+| **A cut payload with no error is the likeliest source of a made-up answer**: "reaching 35.2% under partial data versus 16.0% under a structurally identical denial" | arXiv 2611.28341, agent-quoted 2026-12-31 | confirmed for four agents; the benefit of a marker is inferred, not measured |
+| **A false warning costs accuracy**: a false alarm "costs two of six models over 40 points on the fictional copy" | arXiv 2612.47719, agent-quoted 2026-12-31 | one wording per message; the reason `I80` removes false reminders before adding new ones |
+| **Naming the recovery tool is what works**: a warning alone matched the baseline, restoring the tool list added 11.4 points | arXiv 2608.19303, agent-quoted 2026-12-31 | two model tiers, injected faults; agrees with arXiv 2609.35381 above |
+| **Deferral halves input and doubles call errors**: "With 162 tools, deferral halves input tokens (1,016k to 545k)"; errors 0.13 to 0.26 a session | arXiv 2612.13801, agent-quoted 2026-12-31 | vendor test of its own harness, no wall time |
+| **Repair works from a structured difference, not from raw state**: "raises Final Fidelity from 90.0 to 91.9 and Repair Rate from 11.8% to 46.3%"; a raw dump left fidelity below the start | arXiv 2611.12112, agent-quoted 2026-12-31 | web only, needs a target design; no occurrence here yet |
+| **Agents click blocked and disabled controls**: "refusal never exceeds 2.0% on either Blocked or Disabled" for the GUI models tested | arXiv 2612.11116, agent-quoted 2026-12-31 | frontier models refuse 55.7% and 67.3% unaided; disabled is refused here already, covered was not (`I82`) |
+| **Waiting for "the screen looks ready" returns too early**: "more than nine out of ten interactions return unready interfaces" for one detector; fixed waits were 42.3% of the time | arXiv 2610.32482, agent-quoted 2026-12-31 | mobile replay; `wait_for` tests one element already |
+| **Screenshots judged by a model raise false alarms**: "frontier models flag 18–62% of clean real screenshots" | arXiv 2611.10234, agent-quoted 2026-12-31 | the same model does well on another set (F1 0.86); keep `audit_ui` computed from the tree |
+| **Target size**: "at least 24 by 24 CSS pixels", with a spacing exception (WCAG 2.2 SC 2.5.8); it is no clipping check | W3C page and Applied Sciences 16(23) 11951, agent-quoted 2026-12-31 | not adopted: nobody checked it by hand in the corpus, and dense desktop toolbars break it on purpose; reopen when a user asks for it |
+| **MCP servers can push events into a Claude Code session**: opt-in beta, `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1` | Claude changelog entry of 2026-12-15, search summary 2026-12-31 | extracted summary; read the page before designing on it (an app exit or a dialog is the obvious event) |
 
 Anything in that table is a premise, not a research task. A row marked `UNVERIFIED` or "extracted summary"
 is the first thing the next run re-reads.
@@ -193,6 +204,11 @@ hit. This sweep runs **every time**, as one of M7.3's subagents, briefed with th
 | chrome-devtools-mcp 1.17.0, WinApp CLI 0.9.0, MAUI DevFlow, Avalonia DevTools MCP | 2026-12-24 | emulation, traces, jank and HTTP capture: already open as `I53`, `I33`, `I32`. Nothing new |
 | skuzadev/wpfpilot-mcp | 2026-12-24 | records a workflow and writes an xUnit + FlaUI test (`I51`); needs a code change in the app |
 | 2026-12-24 sweep: token-optimizer 5.13.90, RoselineMCP 4.4.0, trace-mcp 3.48.1, TokenEconomizer, token-savior | 2026-12-24 | nothing new |
+| nikolai-vysotskyi/trace-mcp 4.6.0 | 2026-12-31 | ten releases since 3.48.1: 19 default tools, 8 deferred, one-shot mode. Its own auto routing used 1.77M against 2.84M tokens "but took 1,226 s against 812 s": measure both. Nothing new to log |
+| alexgreensh/token-optimizer 5.13.92 | 2026-12-31 | a saving counted too low fails its tests as well; its issue 401 denied reads as "already in context" when they were not. Nothing new |
+| raeseoklee/ego-desktop 0.9.0-beta.2 | 2026-12-31 | runs apps in a separate Windows child session, so input never takes the user's desktop; UI Automation only, no numbers. A delta to weigh when `I81` shows the VM set-up is what keeps agents away |
+| ChrisPulman/UIInspect.MCP | 2026-12-31 | an action invalidates every element reference; states that it offers no dependency properties, bindings, DataContext or screenshots. Nothing new |
+| 2026-12-31 sweep: WpfVisualTreeMcp 0.21.0, SnoopAgent 1.4.1, XamlMcp, wpfpilot-mcp, Playwright MCP 0.0.88, chrome-devtools-mcp 1.17.0, XcodeBuildMCP 2.7.1, WinApp CLI 0.9.0, RoselineMCP 4.4.0, TokenEconomizer, token-savior | 2026-12-31 | no release after 2026-12-24; Avalonia DevTools MCP was not checked |
 
 ## M7.4 — Conversion
 
