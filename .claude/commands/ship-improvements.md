@@ -144,7 +144,12 @@ it. "Predicted from source" is allowed only when no read-only call can observe t
 plan must say so and why.
 
 DRY-RUN every edit you hand over and return the `retryWith=rN` token its dryRun prints: the main
-thread replays the token instead of re-sending the text. Never hand back a token whose edits overlap
+thread replays the token instead of re-sending the text. ONE token per row is the goal: a single
+`edit_text dryRun=true edits=[...]` takes up to 25 edits over any number of files, and an entry with
+only `path` and `newText` CREATES that file - so source, new `.cs` files, tests, README and SKILL lines
+land together under one compile gate. A new `.cs` file handed back as text instead of inside a token is
+a failed plan. Under each token QUOTE the answer line that printed it: a token you cannot quote was
+never issued. Never hand back a token whose edits overlap
 one you also spell out - a replayed anchor that still matches after the first application lands
 twice. Where no dryRun can land (its callee does not exist yet), hand over every edit as a complete
 declaration (attributes included) or an exact, unique edit_text
@@ -165,7 +170,11 @@ Return EXACTLY this, and nothing else:
      edit_text        path=<p> oldText=<exact> newText=<exact>
      write_text       path=<p> content=<whole file>
    Callees BEFORE callers. Every declaration complete, attributes included.
+  TOKENS: <tool> retryWith=<rN> - <the files it lands> - <the quoted answer line that printed it>
   DRYRUN: the verdict of the dryRun you ran on the riskiest edit, or why none was possible
+  WRONG-IF: one concrete input or state for which the new answer would claim more than the code
+     checked (a hidden window called closed, "nothing changed" after a change nothing looked at), what
+     it answers there now, and the test under TESTS that pins it. "None" is not an answer
   TESTS: the test file, the test name, and the complete test body, per requirement
   OBSERVE-RED: the exact call you RAN that proves the state BEFORE the fix, and its answer -
      or PREDICTED: <why no read-only call can observe it>
@@ -289,7 +298,9 @@ allowed to be open at P7, and P7 checks against that list.
    verbatim terse-sharp preamble, `Workspace: WpfAgentInspector`, the `changed_files` output and the
    `diff_symbols` ids **inline** as its scope, a call ceiling, the git-history-only carve-out, and
    the requirement that its report ends with the terse-sharp tools it called.
-3. Fix every CRITICAL and WARNING, or justify it in writing. Re-run P2→P4, re-review the fixes only.
+3. Count the findings of one shape - an answer that claims more than the code checked - and report the
+   number beside the 6 of the 0.6.0 run (I70).
+   Fix every CRITICAL and WARNING, or justify it in writing. Re-run P2→P4, re-review the fixes only.
    Converge in ≤3 rounds.
 4. `changed_files`; stage by path — never a path P0.4 recorded as already dirty, never `-A`.
 5. `Bash: git commit -m "…"` for anything not already committed per row, then
