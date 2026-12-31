@@ -55,7 +55,7 @@ the UI the way assistive technology does. The answer is a fact from the object g
 | Why is this label empty? | read the XAML, read the view model, guess | `binding_errors` names the broken binding and path; `get_property explain=true` walks the path and marks the segment that is null or missing |
 | Why is it red? | search the styles | `get_styles` lists the style, every setter, and each trigger marked **ACTIVE** or inactive |
 | Why is it cut off? | crop a screenshot | `get_layout` - sizes, margins, alignment, layout slot, "clipped" |
-| Is it done? | eyeball a screenshot | `audit_ui` - clipped text, elements past the window, colours in no theme dictionary, buttons with no accessible name, text below the WCAG contrast ratio |
+| Is it done? | eyeball a screenshot | `audit_ui` - clipped text, elements past the window, colours in no theme dictionary, buttons with no accessible name, controls another element covers, text below the WCAG contrast ratio |
 | Did my change move anything else? | compare two screenshots by eye | `screenshot compare=before.png` - changed %, each changed area and the element in it |
 | What does the view model say? | read the code, guess the state | `get_datacontext` - the view model's type, every property's live value, each command's CanExecute |
 | What does it look like? | capture the desktop, overlapping windows included | `screenshot element=#Card` - exactly that element, rendered by WPF, even behind other windows |
@@ -80,7 +80,8 @@ e1 MainWindow #Root "WpfAgentInspector Sample (.NET 11.0.0)" 820x640 thread=2
       e12 Button #DisabledButton "Disabled" 50x26 disabled
 ```
 
-Every `eN` is an id the next call takes: `get_styles element=e10`.
+Every `eN` is an id the next call takes: `get_styles element=e10`. `find_elements` ends a row with its parent, `< eN Type #Name`,
+and with `< eN` alone once the answer has named that parent.
 </details>
 
 ---
@@ -98,9 +99,10 @@ Every `eN` is an id the next call takes: `get_styles element=e10`.
 - **`force_state`** holds a control in hover, pressed, focused, disabled or any VisualState without the mouse, so its trigger
   styles can be checked; `clear=true` puts it back.
 - **What the action did** - `interact` and `send_input` name opened and closed windows and popups, changed texts and a
-  count; `diff=true` lists every element.
-- **`emulate`** shows the running app at another size, scale, culture or theme, or with longer texts; `reset=true` puts it back.
-- **`record`** turns what the agent did into steps it can replay, or into an xUnit + FlaUI test for your suite.
+  count; `diff=true` lists every element. `covered by` names the element in front of the target, where a user's click would land.
+- **`emulate`** shows the running app at another size, scale, culture or theme, or with longer texts; `reset=true` puts it back, and names any window whose UI thread hangs instead of stopping there.
+- **`record`** turns what the agent did into steps it can replay, or into an xUnit + FlaUI test for your suite. The text of
+  password boxes is left out of the recording; `action=replay texts=["3=..."]` gives step 3 its text back.
 - **`wait_for`** waits for a state instead of sleeping; **`trace_events`** shows which routed events
   fired and who handled them.
 - **`assert`** answers PASS or FAIL with the expected and actual value, and a screenshot of the element on
@@ -133,8 +135,10 @@ Every `eN` is an id the next call takes: `get_styles element=e10`.
 - **The guard.** `wpf-agent-inspector install --guard` adds Claude Code hooks that remind and deny nothing. `--guard-strict`
   also denies shell commands that capture the screen or drive a UI by script in a WPF workspace; tools of other MCP
   servers are never denied.
-- **The nudge.** After a XAML edit or a real `dotnet build`/`run`, the agent is reminded to check the live app and to
-  finish with `audit_ui` and `assert`.
+- **The nudge.** On the first build after a XAML edit (`dotnet build`/`run`, MSBuild or an MCP `build` tool), at most every
+  10 minutes, the agent is told which view changed, the `launch path=` to check it with, and to finish with `audit_ui`
+  and `assert`. The first command of a session that captures the screen or scripts a UI, here or handed to a VM runner,
+  gets the tools that replace it and the VM server to use. `doctor` says whether one is registered.
 - **The skill.** `wpf-agent-inspector install --skill` teaches the agent which tool answers which question.
 - **Updates.** WpfAgentInspector checks for a new release at most once a day and says so in a tool answer;
   `WPF_AGENT_INSPECTOR_UPDATE=0` turns that off.
@@ -208,7 +212,7 @@ you, and `call --url ... --save shot.png` writes it on your machine. Both server
 | **Input** - replaces UI-automation scripts | `interact` · `send_input` · `set_focus` · `wait_for` |
 | **Checks** - prove a change | `assert` · `snapshot` · `record` |
 | **Dialogs** - MessageBox, file dialogs | `dialogs` |
-| **Diagnostics** | `watch_property` · `ui_health` · `trace_events` · `trace_log` (`source=http` lists the app's HttpClient requests, never headers, bodies or query values) |
+| **Diagnostics** | `watch_property` (in a burst over 250 changes a second most methods are not read, and it says so) · `ui_health` · `trace_events` · `trace_log` (`source=http` lists the app's HttpClient requests, never headers, bodies or query values; `since=N` also lists a running request again once it ends) |
 
 Each tool's parameters are in its own description, and the shipped agent skill teaches when to use which. An
 argument a tool does not take is refused with the list it does take, or bound when only one can be meant, and the answer

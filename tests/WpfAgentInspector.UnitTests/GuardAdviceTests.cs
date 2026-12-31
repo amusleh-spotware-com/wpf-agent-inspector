@@ -32,42 +32,56 @@ public sealed class GuardAdviceTests
         Assert.Equal(GuardAction.Deny, GuardPolicy.PreToolUse(Shell(tool, command), wpfContext: true).Action);
 
     [Theory]
-    [InlineData("Bash", "cd src && dotnet build App.csproj", "Context")]
-    [InlineData("Bash", "\"C:/VS/MSBuild.exe\" App.sln", "Context")]
-    [InlineData("PowerShell", "if ($?) { dotnet run --project App }", "Context")]
-    [InlineData("Bash", "echo \"next: dotnet build\"", "Allow")]
-    [InlineData("Bash", "grep -c \"dotnet build\" ci.log", "Allow")]
-    [InlineData("Bash", "git commit -m \"fix the msbuild target\"", "Allow")]
-    [InlineData("Bash", "dotnet build-server shutdown", "Allow")]
-    [InlineData("PowerShell", "Get-Process MSBuild | Stop-Process", "Allow")]
-    public void PostToolUse_RemindsAfterACommandThatBuildsOrRuns_NotAfterOneThatNamesIt(string tool, string command, string expected) =>
-        Assert.Equal(expected, GuardPolicy.PostToolUse(Shell(tool, command), wpfContext: true).Action.ToString());
+    [InlineData("Bash", "cd src && dotnet build App.csproj", "Build")]
+    [InlineData("Bash", "\"C:/VS/MSBuild.exe\" App.sln", "Build")]
+    [InlineData("PowerShell", "if ($?) { dotnet run --project App }", "Build")]
+    [InlineData("PowerShell", "$msbuild = 'C:\\VS\\MSBuild.exe'\n& $msbuild App.sln", "Build")]
+    [InlineData("mcp__terse-sharp__build", "", "Build")]
+    [InlineData("mcp__jetbrains__build_solution_start", "", "Build")]
+    [InlineData("mcp__plugin_dotnet-msbuild_binlog__binlog_build_graph", "", "None")]
+    [InlineData("mcp__terse-sharp__run_tests", "", "None")]
+    [InlineData("Bash", "echo \"next: dotnet build\"", "None")]
+    [InlineData("Bash", "grep -c \"dotnet build\" ci.log", "None")]
+    [InlineData("Bash", "git commit -m \"fix the msbuild target\"", "None")]
+    [InlineData("Bash", "dotnet build-server shutdown", "None")]
+    [InlineData("PowerShell", "Get-Process MSBuild | Stop-Process", "None")]
+    [InlineData("Bash", "python -c \"import pyautogui; pyautogui.screenshot()\"", "Script")]
+    [InlineData("mcp__wpf-agent-inspector__launch", "", "Inspect")]
+    [InlineData("mcp__wpf-agent-inspector-vm__attach", "", "Inspect")]
+    public void Classify_NamesWhatACallDid_NotWhatItsTextMentions(string tool, string command, string expected) =>
+        Assert.Equal(expected, UiSteps.Classify(Shell(tool, command)).ToString());
 
     [Theory]
-    [InlineData("mcp__terse-sharp__edit_text", "Context")]
-    [InlineData("mcp__terse-sharp__xaml_set_property", "Context")]
-    [InlineData("mcp__files__write_file", "Context")]
-    [InlineData("mcp__terse-sharp__xaml_find", "Allow")]
-    [InlineData("mcp__terse-sharp__xaml_outline", "Allow")]
-    [InlineData("mcp__terse-sharp__read_text", "Allow")]
-    [InlineData("mcp__set_editor__open_file", "Allow")]
-    public void PostToolUse_RemindsAfterAnMcpToolThatWritesXaml_NotAfterOneThatReadsIt(string tool, string expected) =>
-        Assert.Equal(expected, GuardPolicy.PostToolUse(new HookPayload("PostToolUse", tool, string.Empty, "Views/MainWindow.xaml", ".", "s"), wpfContext: true).Action.ToString());
+    [InlineData("mcp__terse-sharp__edit_text", "Edit")]
+    [InlineData("mcp__terse-sharp__xaml_set_property", "Edit")]
+    [InlineData("mcp__files__write_file", "Edit")]
+    [InlineData("mcp__terse-sharp__xaml_find", "None")]
+    [InlineData("mcp__terse-sharp__xaml_outline", "None")]
+    [InlineData("mcp__terse-sharp__read_text", "None")]
+    [InlineData("mcp__set_editor__open_file", "None")]
+    public void Classify_AnMcpToolThatWritesXaml_IsAnEdit_AndOneThatReadsItIsNot(string tool, string expected) =>
+        Assert.Equal(expected, UiSteps.Classify(new HookPayload("PostToolUse", tool, string.Empty, "Views/MainWindow.xaml", ".", "s")).ToString());
 
-    [Fact]
-    public void PostToolUse_ADryRunEdit_IsNotAWrite()
+    [Theory]
+    [InlineData("edit_text", """{"path":"App.xaml","dryRun":true}""", "None", "App.xaml")]
+    [InlineData("edit_text", """{"edits":[{"path":"A.xaml"},{"path":"B.cs"}]}""", "Edit", "A.xaml")]
+    [InlineData("write_text", """{"files":[{"path":"A.xaml"},{"path":"B.xaml.cs"}]}""", "Edit", "B.xaml.cs")]
+    [InlineData("write_text", """{"files":[{"path":"ViewModel.cs"},7]}""", "None", "")]
+    public void Classify_ABatch_IsAUiEdit_WhenOneOfItsFilesIsAView(string tool, string input, string step, string view)
     {
-        var payload = HookPayload.Parse("""{"hook_event_name":"PostToolUse","tool_name":"mcp__terse-sharp__edit_text","tool_input":{"path":"App.xaml","dryRun":true},"cwd":"."}""");
+        var payload = HookPayload.Parse("{\"tool_name\":\"mcp__terse-sharp__" + tool + "\",\"tool_input\":" + input + "}");
 
-        Assert.Equal(GuardAction.Allow, GuardPolicy.PostToolUse(payload, wpfContext: true).Action);
+        Assert.Equal((step, view), (UiSteps.Classify(payload).ToString(), payload.UiFile));
     }
 
     [Fact]
     public void ReminderAndInstructions_EndWithTheEvidenceToCollect_AndAreNotLongerThanBefore()
     {
-        Assert.EndsWith(BeforeDone, GuardPolicy.NudgeText, StringComparison.Ordinal);
+        var reminder = SessionReminder.EditText(string.Empty, string.Empty);
+
+        Assert.EndsWith(BeforeDone, reminder, StringComparison.Ordinal);
         Assert.EndsWith(BeforeDone, McpHost.Instructions, StringComparison.Ordinal);
-        Assert.InRange(GuardPolicy.NudgeText.Length, 1, 294);
+        Assert.InRange(reminder.Length, 1, 294);
         Assert.InRange(McpHost.Instructions.Length, 1, 588);
     }
 

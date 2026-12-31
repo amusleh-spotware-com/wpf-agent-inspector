@@ -114,6 +114,13 @@ public sealed class RelayCommand(Action execute) : ICommand
     public void Execute(object? parameter) => execute();
 }
 
+public sealed class ReadCounter
+{
+    private int reads;
+
+    public int Reads => ++reads;
+}
+
 public static class RuntimeLabel
 {
 #if NET

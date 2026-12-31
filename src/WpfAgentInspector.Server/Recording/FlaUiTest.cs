@@ -86,5 +86,5 @@ internal static class FlaUiTest
         LineStart + "// " + number.ToString(CultureInfo.InvariantCulture) + " " + step.Render() + LineStart + (FlaUiStep.Statement(step) ?? Skipped(number, step));
 
     private static string Skipped(int number, RecordedStep step) =>
-        "Assert.Skip(" + FlaUiSelector.Literal("step " + number.ToString(CultureInfo.InvariantCulture) + " has no FlaUI equivalent" + (step.Blocker is { } blocker ? " (" + blocker + ")" : string.Empty) + ": " + step.Render()) + ");";
+        "Assert.Skip(" + FlaUiSelector.Literal("step " + number.ToString(CultureInfo.InvariantCulture) + " has no FlaUI equivalent" + ((step.Blocker ?? FlaUiKeys.Hint(step)) is { } reason ? " (" + reason + ")" : string.Empty) + ": " + step.Render()) + ");";
 }

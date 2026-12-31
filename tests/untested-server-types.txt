@@ -4,7 +4,6 @@
 UpdateState
 UpdateSettings
 UpdateBanner
-AgentClient
 DetachRequest
 CloseOutcome
 AppEnding
@@ -30,4 +29,3 @@ AssetState
 Doctor
 ServerEntries
 ToolCall
-Throttle

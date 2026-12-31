@@ -23,7 +23,7 @@ internal static class HttpLogReader
 
         return exchanges.Length is 0
             ? Texts.Invariant($"0 http requests in the last {(DateTime.UtcNow - HttpLog.SinceUtc).TotalSeconds:0.0}s")
-            : LogAnswer.Render(arguments, exchanges.Select(static exchange => exchange.ToLine()), "http requests");
+            : LogAnswer.Render(arguments, exchanges.Select(static reading => reading.ToLine()), "http requests");
     }
 #else
     public static string Read(CommandArguments arguments) =>

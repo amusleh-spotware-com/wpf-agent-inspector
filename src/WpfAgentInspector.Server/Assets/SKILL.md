@@ -16,7 +16,8 @@ local value, a control can be collapsed, clipped or behind another one.
 
 Prefer these tools to screen captures and UI-automation scripts for a WPF app: they answer the same questions
 exactly and faster. Before calling UI work done, run `audit_ui` and one `assert` per criterion a user can see. The
-guard hooks only remind; `install --guard-strict` also denies shell commands that capture the screen.
+guard hooks only remind, on the first build after a XAML edit: make the `launch path=` call the reminder names.
+`install --guard-strict` also denies shell commands that capture the screen.
 
 ## Start
 
@@ -49,7 +50,7 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | Question | Tool |
 |---|---|
 | what is on screen | `get_tree` (visual; `tree=logical`, `tree=automation`, `parts=true` for template and text-editor internals) |
-| where is X | `find_elements query=<word, phrase or selector>` first (`#Name`, `@AutomationId`, `Type#Name`, `Type[n]`, `"exact text"`; `*` after `#` and `@`), then `type= name= automationId= text= property= value=`; no match lists what was searched and the closest elements |
+| where is X | `find_elements query=<word, phrase or selector>` first (`#Name`, `@AutomationId`, `Type#Name`, `Type[n]`, `"exact text"`; `*` after `#` and `@`), then `type= name= automationId= text= property= value=`; no match lists what was searched and the closest elements. A row ends with `< parent`; a parent the answer already named is only `< eN` |
 | what is at this point | `element_at x= y=` or `mouse=true` |
 | what has focus | `get_focus` |
 | app summary, windows, UI threads | `app_info` |
@@ -61,10 +62,10 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | how does it look hovered, pressed, focused or disabled | `force_state element= state=hover` (or a VisualState name; no `state=` lists them), then `screenshot` / `audit_ui`, then `clear=true` |
 | which resource and where it is defined | `get_resources key=` |
 | why is it cut off / misplaced / invisible | `get_layout` |
-| is the UI done - clipped text, elements past the window, invented colours, unnamed buttons, low text contrast | `audit_ui` (every visible window, or `element=`) - run it before saying UI work is finished |
+| is the UI done - clipped text, elements past the window, invented colours, unnamed buttons, covered controls, low text contrast | `audit_ui` (every visible window, or `element=`) - run it before saying UI work is finished |
 | the view model behind an element, its values and each command's CanExecute | `get_datacontext element=` |
 | try a theme or resource change live (brush, colour, size, style) | `set_resource key= value=` - DynamicResource users repaint at once; a XAML `value` is parsed inside the app and can create any type, so pass only markup you wrote |
-| does it hold at another size, scale, language, theme or with longer texts | `emulate width= height= scale= culture= theme= replace= text=`, then `audit_ui`, then `emulate reset=true` - scale is a layout scale, not a DPI change; text already read from resx keeps its language until its view is created again |
+| does it hold at another size, scale, language, theme or with longer texts | `emulate width= height= scale= culture= theme= replace= text=`, then `audit_ui`, then `emulate reset=true` (`not restored:` names a window whose UI thread hangs; the rest is back, so free it and reset again) - scale is a layout scale, not a DPI change; text already read from resx keeps its language until its view is created again |
 | the runtime markup | `get_xaml` (`template=true` for the control template) |
 | what it looks like | `screenshot element=` (or `path=` to save the PNG for a ticket or a PR instead of returning it) |
 | what changed since an earlier picture | `screenshot element= path=before.png`, change the UI, then `screenshot element= compare=before.png` - `same`, or the changed %, each area with its element, and the picture outlined |
@@ -77,15 +78,15 @@ An ambiguous selector is refused with the candidates listed - pick one id, never
 | wait for the UI to change | `wait_for element= property= equals=` or `gone=true` - never sleep |
 | which routed events fired and who handled them | `trace_events action=start`, act, `trace_events action=read` |
 | binding/resource warnings, Trace output and exceptions | `trace_log` (`unique=true`; `filter=Exception` for unhandled and dispatcher exceptions, with their first frame) |
-| a state that comes and goes between two calls (spinner, error flash), and which code set it | `watch_property action=start element= name=`, act, `watch_property` |
+| a state that comes and goes between two calls (spinner, error flash), and which code set it | `watch_property action=start element= name=`, act, `watch_property` - `caller=skipped` marks changes in a burst whose method was not read; `action=stop` a watch whose start answer says it may not end |
 | is the app slow, janky or frozen | `ui_health` (`seconds=1..10`) while another call drives it; the last line is the verdict |
-| a list is empty: was it the HTTP call? | `trace_log source=http` (HttpClient requests: method, address without query values, status, time or the failure; .NET 8+) |
+| a list is empty: was it the HTTP call? | `trace_log source=http` (HttpClient requests: method, address without query values, status, time or the failure; .NET 8+). Read on with `since=` the highest `#` you have: a request that was still running comes back once it ends, marked `(started as #N)` |
 | close the app before rebuilding it | `detach close=true` (graceful), `kill=true` (forced) - a running app locks its exe |
 | free a build folder that several processes lock | `detach folder=<bin folder> kill=true` - ends every process whose exe is under it, helpers included |
 | call a view-model method or command | `list_methods path=DataContext`, `invoke_method path=DataContext method=Save` |
 | prove a value, with evidence | `assert element= property= equals=` - PASS or FAIL with expected, actual and a screenshot on FAIL |
 | what changed across several actions | `snapshot action=take`, act, `snapshot action=diff` |
-| turn what you just did into a repeatable test | `record action=start`, operate and assert, `record action=stop`, then `action=replay` (PASS n steps, or FAIL at the first failing one) or `action=export path= format=json` / `xunit`; the text of password boxes and of calls that name a password, secret or token is left out - still read an export before you commit it |
+| turn what you just did into a repeatable test | `record action=start`, operate and assert, `record action=stop`, then `action=replay` (PASS n steps, or FAIL at the first failing one) or `action=export path= format=json` / `xunit`; the text of password boxes and of calls that name a password, secret or token is left out - still read an export before you commit it. `replay` needs those texts as `texts=["3=..."]` (step number = text); press chords and letters with `mode=os` if the xunit export must contain them |
 | a MessageBox or file dialog is open (`interact` says so) | `dialogs`, then `dialogs action=click button=No` (`input=` types a file name first) |
 | undo a live edit | `set_property name= revert=true` - restores the exact original, binding included |
 | which XAML line made this element | `get_xaml element=` - its `source:` line names file, line and column when the app was started with `launch` |
@@ -125,12 +126,13 @@ answered.
    screenshot and cannot be misread. Use `screenshot` to judge visual design, not to read text.
 2. **Act, then verify the state.** `interact` and `send_input` answer the element's new state and what changed:
    `state:` old -> new, `opened:` / `closed:` / `hidden:` / `shown:` windows and popups with their eN ids, up to three changed texts and `changed: +N -M`;
-   `diff=true` lists every changed element. Follow up with `get_property` or `wait_for` only for what is not there. A disabled button names the command that disabled it.
+   `diff=true` lists every changed element. Follow up with `get_property` or `wait_for` only for what is not there.
+   `covered by eN ...` means the action worked, but a user's click at the target's centre lands on that element: check the overlap before you report success. A disabled button names the command that disabled it.
 3. **Audit before you call it done.** `audit_ui` catches what a screenshot hides: a translated label that
    no longer fits, a colour that is in no theme dictionary, a button a screen reader cannot name.
 4. **Fix the cause, then re-check live.** `set_property` proves a fix in seconds; then change the
    XAML or code, rebuild, `launch` again and confirm.
 5. **Errors carry a `remedy:` line** - follow it. `ElementNotFound` lists the closest elements - use one
-   of their ids or re-query with `find_elements query=`; `AppExited` carries the app's own last output; `AmbiguousElement` means pick one listed id; `UiThreadBusy` means the app's UI
+   of their ids or re-query with `find_elements query=`; `AppExited` carries the app's own last output; when an app you attached to has exited, the next call answers its exit code, how long after the attach, your last call before it and, for a launched app, its last output; `AmbiguousElement` means pick one listed id; `UiThreadBusy` means the app's UI
    thread is blocked (a modal dialog, long work).
 6. A last line `UPDATE wpf-agent-inspector X -> Y is available` is for the user: tell them, do not run the update.

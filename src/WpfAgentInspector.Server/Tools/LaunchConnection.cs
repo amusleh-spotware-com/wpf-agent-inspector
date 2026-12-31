@@ -18,6 +18,7 @@ internal static class LaunchConnection
 
         var session = await AttachWithinAsync(sessions, processId, timeout, cancellationToken).ConfigureAwait(false);
 
+        sessions.Watched.Captures(processId, launched.Output);
         await ReadyAsync(session, launched, timeout, cancellationToken).ConfigureAwait(false);
 
         var shown = await LaunchWait.UntilShownAsync(session, launched, request.WaitFor, timeout, cancellationToken).ConfigureAwait(false);

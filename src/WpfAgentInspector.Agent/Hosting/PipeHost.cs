@@ -87,30 +87,40 @@ internal sealed class PipeHost : IDisposable
     private async Task ServeAsync(NamedPipeServerStream pipe)
     {
         using var writeGate = new SemaphoreSlim(1, 1);
+        using var running = new RunningRequests(router, stopping.Token);
         var pending = new List<Task>();
 
         try
         {
-            await ReadLoopAsync(pipe, writeGate, pending).ConfigureAwait(false);
+            await ReadLoopAsync(pipe, writeGate, running, pending).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidDataException or OperationCanceledException)
         {
         }
         finally
         {
+            running.Disconnect();
             await Task.WhenAll(Snapshot(pending)).ConfigureAwait(false);
             pipe.Dispose();
         }
     }
 
-    private async Task ReadLoopAsync(NamedPipeServerStream pipe, SemaphoreSlim writeGate, List<Task> pending)
+    private async Task ReadLoopAsync(NamedPipeServerStream pipe, SemaphoreSlim writeGate, RunningRequests running, List<Task> pending)
     {
         var reader = new FrameReader(pipe);
 
         while (await reader.ReadAsync(stopping.Token).ConfigureAwait(false) is { } frame)
         {
             var request = AgentRequest.Decode(frame);
-            var reply = RespondAsync(pipe, writeGate, request);
+
+            if (request.Command is ProtocolInfo.CancelCommand)
+            {
+                running.Cancel(request.Id);
+
+                continue;
+            }
+
+            var reply = RespondAsync(pipe, writeGate, running.RunAsync(request));
 
             lock (pending)
             {
@@ -120,9 +130,9 @@ internal sealed class PipeHost : IDisposable
         }
     }
 
-    private async Task RespondAsync(NamedPipeServerStream pipe, SemaphoreSlim writeGate, AgentRequest request)
+    private static async Task RespondAsync(NamedPipeServerStream pipe, SemaphoreSlim writeGate, Task<AgentReply> answer)
     {
-        var reply = await router.DispatchAsync(request, stopping.Token).ConfigureAwait(false);
+        var reply = await answer.ConfigureAwait(false);
         var head = reply.EncodeHead(new WireWriter(ReplyCapacity + Encoding.UTF8.GetByteCount(reply.Text)));
 
         await writeGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);

@@ -40,14 +40,16 @@ internal static class InputCommands
         if (action is "close" && target is Window window)
             return CommandResult.Of(await WindowActions.CloseAsync(window, cancellationToken).ConfigureAwait(false) + await EffectAsync(before, cancellationToken).ConfigureAwait(false));
 
+        var cover = await MouseCover.NoteAsync(target, MouseCover.Matters(action), cancellationToken).ConfigureAwait(false);
+
         if (await Ui.WatchAsync(target, () => Patterns.Apply(target, action, arguments.Text("value")), ModalDialogs.AnyOpen, cancellationToken).ConfigureAwait(false) is not { } done)
-            return CommandResult.Of(action + " " + selector + ModalNote);
+            return CommandResult.Of(action + " " + selector + ModalNote + cover);
 
         await Ui.SettleAsync(DispatcherOf(target), cancellationToken).ConfigureAwait(false);
 
         var state = await Ui.OnAsync(target, () => Describe.Node(target) + Patterns.State(target), cancellationToken).ConfigureAwait(false);
 
-        return CommandResult.Of(done + "\nnow: " + state + await EffectAsync(before, cancellationToken).ConfigureAwait(false));
+        return CommandResult.Of(done + cover + "\nnow: " + state + await EffectAsync(before, cancellationToken).ConfigureAwait(false));
     }
 
     private static async Task<CommandResult> FocusAsync(CommandArguments arguments, CancellationToken cancellationToken)

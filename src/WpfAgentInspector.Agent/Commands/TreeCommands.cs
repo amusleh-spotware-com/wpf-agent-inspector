@@ -97,22 +97,12 @@ internal static class TreeCommands
         if (root is UIElement element && !new Rect(element.RenderSize).Contains(local))
             return null;
 
-        if (TopmostHit(root, local) is not { } hit)
+        if (MouseHits.Topmost(root, local) is not { } hit)
             return null;
 
-        var target = parts ? hit : FirstOwned(hit);
+        var target = parts ? hit : MouseHits.OwnerOf(hit);
 
         return Describe.Node(target) + "\nin: " + string.Join(" > ", Ancestors(target).Select(Describe.Short));
-    }
-
-    private static DependencyObject FirstOwned(DependencyObject hit)
-    {
-        var current = hit;
-
-        while (Describe.IsTemplatePart(current) && TreeChildren.Parent(current) is { } parent)
-            current = parent;
-
-        return current;
     }
 
     private static IEnumerable<DependencyObject> Ancestors(DependencyObject node)
@@ -166,24 +156,4 @@ internal static class TreeCommands
         if (FocusManager.GetFocusedElement(window) is { } logical)
             yield return "logical focus in " + Describe.Short(window) + ": " + Describe.Short(logical);
     }
-
-    private static DependencyObject? TopmostHit(Visual root, Point local)
-    {
-        DependencyObject? topmost = null;
-
-        VisualTreeHelper.HitTest(root, SkipInvisibleToTheMouse, result =>
-        {
-            topmost = result.VisualHit;
-
-            return HitTestResultBehavior.Stop;
-        }, new PointHitTestParameters(local));
-
-        return topmost;
-    }
-
-    private static HitTestFilterBehavior SkipInvisibleToTheMouse(DependencyObject candidate) => candidate switch
-    {
-        UIElement { IsHitTestVisible: false } or UIElement { IsVisible: false } => HitTestFilterBehavior.ContinueSkipSelfAndChildren,
-        _ => HitTestFilterBehavior.Continue,
-    };
 }

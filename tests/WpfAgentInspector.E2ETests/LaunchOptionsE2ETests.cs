@@ -79,6 +79,19 @@ public sealed partial class LaunchOptionsE2ETests(AppsFixture apps)
         Assert.DoesNotContain("hunter2", answer, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Launch_WithATimeoutOutsideItsRange_SaysTheOneItUsed()
+    {
+        var launched = await apps.CallAsync("launch", Args.Of(("path", Repository.Sample("Net11")), ("timeoutSeconds", 900)));
+        var refused = await apps.CallAsync("launch", Args.Of(("path", string.Empty), ("timeoutSeconds", 1)));
+
+        AppsFixture.KillQuietly(AppsFixture.Pid(launched));
+
+        Assert.EndsWith("\ntimeoutSeconds=900 capped at 300", launched, StringComparison.Ordinal);
+        Assert.StartsWith("ERROR LaunchFailed: path is empty", refused, StringComparison.Ordinal);
+        Assert.EndsWith("\ntimeoutSeconds=1 raised to 5", refused, StringComparison.Ordinal);
+    }
+
     [GeneratedRegex(@"; (\d+) WpfAgentInspector\.Sample\.Net11 keeps running")]
     private static partial Regex KeepsRunning { get; }
 }

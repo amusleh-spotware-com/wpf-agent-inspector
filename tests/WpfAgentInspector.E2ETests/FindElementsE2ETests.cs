@@ -22,6 +22,18 @@ public sealed class FindElementsE2ETests(AppsFixture apps)
     }
 
     [Fact]
+    public async Task FindElements_ThreeButtonsOfOneRow_NameTheirParentOnceInBothRuntimes()
+    {
+        const string Rows = @"^3 elements\ne\d+ Button #SaveButton [^\n<]*  < (e\d+) StackPanel #ButtonRow\n" +
+            @"e\d+ Button #OpenSecondButton [^\n<]*  < \1\ne\d+ Button #DisabledButton [^\n<]*  < \1$";
+        var modern = await apps.Net11Async("find_elements", Args.Of(("type", "ButtonBase"), ("root", "#ButtonRow")));
+        var framework = await apps.CallAsync("find_elements", Args.Of(("app", apps.Net48.ToString(CultureInfo.InvariantCulture)), ("type", "ButtonBase"), ("root", "#ButtonRow")));
+
+        Assert.Matches(Rows, modern);
+        Assert.Matches(Rows, framework);
+    }
+
+    [Fact]
     public async Task GetTree_OfTheNameRow_HidesTheTextBoxInternalsUnlessPartsIsTrue()
     {
         var plain = await apps.Net11Async("get_tree", Args.Of(("element", "#NameRow")));

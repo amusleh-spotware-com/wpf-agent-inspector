@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Windows;
 using WpfAgentInspector.Agent.Hosting;
 
@@ -7,8 +6,6 @@ namespace WpfAgentInspector.Agent.Inspection;
 internal static class Emulation
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
-    private static readonly ConditionalWeakTable<Window, WindowEmulation> States = new();
-    private static readonly List<WeakReference<Window>> Windows = [];
 
     public static async Task<string> RunAsync(Window window, EmulateRequest request, CancellationToken cancellationToken)
     {
@@ -16,14 +13,27 @@ internal static class Emulation
 
         try
         {
-            var reset = request.Reset && await ResetAsync(cancellationToken).ConfigureAwait(false);
+            if (request.Reset)
+                await EmulationReset.RunAsync(Parts(), "; the new settings were not applied", cancellationToken).ConfigureAwait(false);
 
             if (request.HasSettings)
                 await ApplyAsync(window, request, cancellationToken).ConfigureAwait(false);
 
-            return reset && !request.HasSettings
-                ? "reset, every emulated value is back to its original: " + await Ui.OnAsync(window, () => Describe.Node(window), cancellationToken).ConfigureAwait(false)
-                : await DescribeAsync(cancellationToken).ConfigureAwait(false);
+            return await DescribeAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    public static async Task<bool> ResetAsync(CancellationToken cancellationToken)
+    {
+        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            return await EmulationReset.RunAsync(Parts(), string.Empty, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -33,18 +43,13 @@ internal static class Emulation
 
     public static async Task ReleaseAsync()
     {
-        await Gate.WaitAsync().ConfigureAwait(false);
-
         try
         {
             await ResetAsync(CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is TimeoutException or OperationCanceledException or AgentException)
+        catch (AgentException exception)
         {
-        }
-        finally
-        {
-            Gate.Release();
+            System.Diagnostics.Trace.WriteLine("WpfAgentInspector could not restore every emulated value: " + exception.Message);
         }
     }
 
@@ -56,7 +61,7 @@ internal static class Emulation
         if (request.Culture is { } culture)
             await CultureEmulation.ApplyAsync(culture, cancellationToken).ConfigureAwait(false);
 
-        await Ui.OnAsync(window, () => ApplyWindow(StateOf(window), request), cancellationToken).ConfigureAwait(false);
+        await Ui.OnAsync(window, () => ApplyWindow(EmulatedWindows.StateOf(window), request), cancellationToken).ConfigureAwait(false);
     }
 
     private static Task<bool> ApplyThemeAsync(string theme, string? replace, CancellationToken cancellationToken) =>
@@ -78,29 +83,18 @@ internal static class Emulation
         return true;
     }
 
-    private static WindowEmulation StateOf(Window window)
+    private static List<EmulationPart> Parts()
     {
-        if (States.TryGetValue(window, out var known))
-            return known;
+        List<EmulationPart> parts =
+        [
+            .. CultureEmulation.Parts(),
+            .. EmulatedWindows.All().Where(static state => state.IsEmulated).Select(static state => new EmulationPart(state.Label, state.Dispatcher, state.Restore)),
+        ];
 
-        Windows.Add(new WeakReference<Window>(window));
+        if (ThemeEmulation.IsActive && Application.Current is { } application)
+            parts.Add(new EmulationPart("theme", application.Dispatcher, ThemeEmulation.Restore));
 
-        return States.GetValue(window, static created => new WindowEmulation(created));
-    }
-
-    private static async Task<bool> ResetAsync(CancellationToken cancellationToken)
-    {
-        var any = (await LinesAsync(cancellationToken).ConfigureAwait(false)).Count > 0;
-
-        await CultureEmulation.RestoreAsync(cancellationToken).ConfigureAwait(false);
-
-        foreach (var window in Alive())
-            await Ui.OnAsync(window, StateOf(window).Restore, cancellationToken).ConfigureAwait(false);
-
-        if (Application.Current is { } application)
-            await Ui.RunAsync(application.Dispatcher, ThemeEmulation.Restore, cancellationToken).ConfigureAwait(false);
-
-        return any;
+        return parts;
     }
 
     private static async Task<string> DescribeAsync(CancellationToken cancellationToken)
@@ -114,9 +108,9 @@ internal static class Emulation
     {
         var lines = new List<string>();
 
-        foreach (var window in Alive())
+        foreach (var state in EmulatedWindows.All())
         {
-            if (await Ui.OnAsync(window, StateOf(window).Line, cancellationToken).ConfigureAwait(false) is { } line)
+            if (await Ui.RunAsync(state.Dispatcher, state.Line, cancellationToken).ConfigureAwait(false) is { } line)
                 lines.Add(line);
         }
 
@@ -127,12 +121,5 @@ internal static class Emulation
             lines.AddRange(await Ui.RunAsync(application.Dispatcher, ThemeEmulation.Lines, cancellationToken).ConfigureAwait(false));
 
         return lines;
-    }
-
-    private static List<Window> Alive()
-    {
-        Windows.RemoveAll(static reference => !reference.TryGetTarget(out var window) || window.Dispatcher.HasShutdownStarted);
-
-        return [.. Windows.Select(static reference => reference.TryGetTarget(out var window) ? window : null).OfType<Window>()];
     }
 }

@@ -1,17 +1,27 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 using WpfAgentInspector.Agent.Hosting;
 
 namespace WpfAgentInspector.Agent.Inspection;
 
 internal sealed class WindowEmulation(Window window)
 {
+    private readonly PresentationSource? source = PresentationSource.FromVisual(window);
     private IReadOnlyList<LongerText> texts = [];
     private SavedSize? size;
     private SavedValue? transform;
     private double scale = 1;
     private double growth = 1;
     private bool limited;
+
+    public string Label { get; } = Describe.Short(window);
+
+    public Dispatcher Dispatcher => window.Dispatcher;
+
+    public bool IsEmulated => source is not { IsDisposed: true } && HasValues;
+
+    private bool HasValues => size is not null || scale > 1 || growth > 1;
 
     private bool IsClosed => PresentationSource.FromVisual(window) is null;
 
@@ -41,11 +51,12 @@ internal sealed class WindowEmulation(Window window)
 
     public bool Lengthen(double factor)
     {
-        foreach (var text in texts)
-            text.Restore();
-
+        texts = Restored(texts);
         growth = factor;
-        texts = factor > 1 ? PseudoText.Apply(window, factor) : [];
+
+        if (factor > 1)
+            texts = PseudoText.Apply(window, factor);
+
         window.UpdateLayout();
 
         return true;
@@ -56,10 +67,12 @@ internal sealed class WindowEmulation(Window window)
         if (IsClosed)
             return false;
 
-        Lengthen(1);
-        Scale(1);
+        texts = Restored(texts);
+        transform?.Restore();
         size?.Restore();
+        transform = null;
         size = null;
+        scale = growth = 1;
         window.UpdateLayout();
 
         return true;
@@ -95,6 +108,14 @@ internal sealed class WindowEmulation(Window window)
         saved.Override(new MatrixTransform(matrix));
 
         return saved;
+    }
+
+    private static IReadOnlyList<LongerText> Restored(IReadOnlyList<LongerText> longer)
+    {
+        foreach (var text in longer)
+            text.Restore();
+
+        return [];
     }
 
     private static bool IsOff(double? asked, double actual) => asked is { } value && Math.Abs(value - actual) > 1;

@@ -5,26 +5,65 @@ using WpfAgentInspector.Agent.Hosting;
 
 namespace WpfAgentInspector.Agent.Inspection;
 
-internal sealed record SavedCulture(Dispatcher Dispatcher, CultureInfo Culture, CultureInfo UiCulture)
+internal sealed class SavedCulture(Dispatcher dispatcher)
 {
-    public bool Restore()
+    private readonly CultureInfo culture = CultureInfo.CurrentCulture;
+    private readonly List<SavedValue> languages = [];
+    private bool restored;
+
+    public Dispatcher Dispatcher { get; } = dispatcher;
+
+    public CultureInfo UiCulture { get; } = CultureInfo.CurrentUICulture;
+
+    public bool IsHeld => !restored && !Dispatcher.HasShutdownStarted;
+
+    public bool Show(CultureInfo wanted, Window? window)
     {
-        CultureInfo.CurrentCulture = Culture;
-        CultureInfo.CurrentUICulture = UiCulture;
+        CultureInfo.CurrentCulture = wanted;
+        CultureInfo.CurrentUICulture = wanted;
+
+        if (window is not null)
+            LanguageOf(window).Override(XmlLanguage.GetLanguage(wanted.IetfLanguageTag));
 
         return true;
+    }
+
+    public bool Restore()
+    {
+        foreach (var language in languages)
+            language.Restore();
+
+        CultureInfo.CurrentCulture = culture;
+        CultureInfo.CurrentUICulture = UiCulture;
+        restored = true;
+
+        return true;
+    }
+
+    private SavedValue LanguageOf(Window window)
+    {
+        if (languages.Find(language => ReferenceEquals(language.Owner, window)) is { } known)
+            return known;
+
+        var saved = new SavedValue(window, FrameworkElement.LanguageProperty);
+
+        languages.Add(saved);
+
+        return saved;
     }
 }
 
 internal static class CultureEmulation
 {
     private static readonly List<SavedCulture> Threads = [];
-    private static readonly List<SavedValue> Languages = [];
     private static CultureInfo? shown;
 
-    public static string? Line => shown is { } culture && Threads.Count > 0
-        ? "culture " + culture.Name + " " + culture.EnglishName + " (was " + Threads[0].UiCulture.Name + "); text already read from resx keeps its old language until its view is created again"
+    public static string? Line => shown is { } culture && Threads.Find(static thread => thread.IsHeld) is { } first
+        ? "culture " + culture.Name + " " + culture.EnglishName + " (was " + first.UiCulture.Name + "); text already read from resx keeps its old language until its view is created again"
         : null;
+
+    public static IEnumerable<EmulationPart> Parts() =>
+        Threads.Where(static thread => thread.IsHeld).Select(static thread => new EmulationPart("culture on UI thread " + thread.Dispatcher.Thread.ManagedThreadId.ToString(CultureInfo.InvariantCulture), thread.Dispatcher, thread.Restore));
 
     public static async Task ApplyAsync(CultureInfo culture, CancellationToken cancellationToken)
     {
@@ -41,44 +80,17 @@ internal static class CultureEmulation
         }
     }
 
-    public static async Task RestoreAsync(CancellationToken cancellationToken)
+    private static bool Switch(UiRoot root, CultureInfo culture) => HeldOn(root.Dispatcher).Show(culture, root.Visual as Window);
+
+    private static SavedCulture HeldOn(Dispatcher dispatcher)
     {
-        foreach (var language in Languages)
-        {
-            if (language.Owner is { Dispatcher.HasShutdownStarted: false } window)
-                await Ui.OnAsync(window, language.Restore, cancellationToken).ConfigureAwait(false);
-        }
-
-        foreach (var thread in Threads.Where(static thread => !thread.Dispatcher.HasShutdownStarted))
-            await Ui.RunAsync(thread.Dispatcher, thread.Restore, cancellationToken).ConfigureAwait(false);
-
-        Languages.Clear();
-        Threads.Clear();
-        shown = null;
-    }
-
-    private static bool Switch(UiRoot root, CultureInfo culture)
-    {
-        if (!Threads.Exists(thread => ReferenceEquals(thread.Dispatcher, root.Dispatcher)))
-            Threads.Add(new SavedCulture(root.Dispatcher, CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture));
-
-        CultureInfo.CurrentCulture = culture;
-        CultureInfo.CurrentUICulture = culture;
-
-        if (root.Visual is Window window)
-            LanguageOf(window).Override(XmlLanguage.GetLanguage(culture.IetfLanguageTag));
-
-        return true;
-    }
-
-    private static SavedValue LanguageOf(Window window)
-    {
-        if (Languages.Find(language => ReferenceEquals(language.Owner, window)) is { } known)
+        if (Threads.Find(thread => thread.IsHeld && ReferenceEquals(thread.Dispatcher, dispatcher)) is { } known)
             return known;
 
-        var saved = new SavedValue(window, FrameworkElement.LanguageProperty);
+        var saved = new SavedCulture(dispatcher);
 
-        Languages.Add(saved);
+        Threads.RemoveAll(static thread => !thread.IsHeld);
+        Threads.Add(saved);
 
         return saved;
     }

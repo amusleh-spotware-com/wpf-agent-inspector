@@ -40,7 +40,10 @@ internal static partial class ShellIntent
         Runs(command, language).Any(static run => run.Program is "msbuild" || (run is { Program: "dotnet", Arguments: [var verb, ..] } && BuildVerbs.Contains(verb)));
 
     public static IEnumerable<CommandRun> Runs(string source, ScriptLanguage language, int depth = 0) =>
-        depth > DeepestScript ? [] : ShellScanner.Commands(source, language).SelectMany(command => Expand(command, language, depth));
+        depth > DeepestScript ? [] : Commands(source, language).SelectMany(command => Expand(command, language, depth));
+
+    private static IReadOnlyList<ShellCommand> Commands(string source, ScriptLanguage language) =>
+        language is ScriptLanguage.PowerShell ? ShellVariables.Filled(ShellScanner.Commands(source, language)) : ShellScanner.Commands(source, language);
 
     private static IEnumerable<CommandRun> Expand(ShellCommand command, ScriptLanguage language, int depth)
     {
@@ -79,7 +82,7 @@ internal static partial class ShellIntent
     private static IEnumerable<CommandRun> Script(ScriptLanguage language, List<string> arguments, string input, int depth)
     {
         var flag = arguments.FindIndex(argument => ScriptFlags[language].Contains(argument, StringComparer.OrdinalIgnoreCase));
-        var rest = flag < 0 ? arguments.SkipWhile(static argument => argument.StartsWith('-')) : arguments.Skip(flag + 1);
+        List<string> rest = [.. flag < 0 ? arguments.SkipWhile(static argument => argument.StartsWith('-')) : arguments.Skip(flag + 1)];
         var script = language is ScriptLanguage.PowerShell ? string.Join(' ', rest) : rest.FirstOrDefault(string.Empty);
         var fromInput = script is "" or "-";
         var code = fromInput ? input : script;
@@ -87,10 +90,13 @@ internal static partial class ShellIntent
         return (language, fromInput || flag >= 0) switch
         {
             (ScriptLanguage.Python, true) => [new CommandRun(string.Empty, PythonData().Replace(code, " "), [])],
-            (ScriptLanguage.Python, false) => [new CommandRun(Name(script), string.Empty, [])],
+            (ScriptLanguage.Python, false) => [ScriptFile(rest)],
+            _ when !fromInput && HandedScript.IsScriptFile(rest[0]) => [ScriptFile(rest), .. Runs(code, language, depth + 1)],
             _ => Runs(code, language, depth + 1),
         };
     }
+
+    private static CommandRun ScriptFile(List<string> words) => new(Name(words[0]), string.Empty, [.. words.Skip(1)]);
 
     private static string Bare(IEnumerable<ShellWord> words) => string.Join(' ', words.Select(static word => word.Bare));
 

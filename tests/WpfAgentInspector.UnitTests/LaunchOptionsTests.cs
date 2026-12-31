@@ -62,6 +62,23 @@ public sealed class LaunchOptionsTests
         Assert.Equal(string.Empty, LaunchEnvironment.Describe([]));
     }
 
+    [Theory]
+    [InlineData(900, 300, "launched\ntimeoutSeconds=900 capped at 300")]
+    [InlineData(1, 5, "launched\ntimeoutSeconds=1 raised to 5")]
+    [InlineData(300, 300, "launched")]
+    [InlineData(5, 5, "launched")]
+    public void LaunchTimeout_OutsideItsRange_IsLimitedAndNoted(int asked, int usedSeconds, string answer)
+    {
+        var timeout = new LaunchTimeout(asked);
+
+        Assert.Equal(TimeSpan.FromSeconds(usedSeconds), timeout.Value);
+        Assert.Equal(answer, timeout.Noted("launched"));
+    }
+
+    [Fact]
+    public async Task LaunchTimeout_NotesAnErrorOnce() =>
+        Assert.Equal("ERROR LaunchFailed: no\nremedy: yes\ntimeoutSeconds=900 capped at 300", await new LaunchTimeout(900).RunAsync(static () => throw new ServerException("LaunchFailed", "no", "yes")));
+
     [Fact]
     public void LaunchWait_ReadsTheCodeTheMessageAndTheLastStateOfAnAgentAnswer()
     {

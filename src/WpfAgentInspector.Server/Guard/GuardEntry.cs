@@ -11,8 +11,6 @@ internal enum GuardHook
 
 internal static class GuardEntry
 {
-    private static readonly TimeSpan NudgeInterval = TimeSpan.FromMinutes(10);
-
     public static GuardHook? Route(ReadOnlySpan<string> arguments) => arguments switch
     {
         ["guard"] or ["guard", "--strict"] => GuardHook.PreToolUse,
@@ -33,7 +31,7 @@ internal static class GuardEntry
 
             return 0;
         }
-        catch (Exception exception) when (exception is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is System.Text.Json.JsonException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
             return 0;
         }
@@ -41,24 +39,15 @@ internal static class GuardEntry
 
     public static async Task<GuardVerdict> DecideAsync(GuardHook hook, HookPayload payload, CancellationToken cancellationToken)
     {
-        var candidate = hook switch
-        {
-            GuardHook.PreToolUse => GuardPolicy.IsReplaced(payload),
-            GuardHook.PostToolUse => GuardPolicy.ChangesUi(payload) && Throttle.Due(payload.SessionId, NudgeInterval),
-            _ => true,
-        };
+        if (hook is GuardHook.PostToolUse)
+            return await SessionReminder.DecideAsync(payload, SessionMemory.Named(payload.SessionId), cancellationToken).ConfigureAwait(false);
 
-        if (!candidate)
+        if (hook is GuardHook.PreToolUse && !GuardPolicy.IsReplaced(payload))
             return GuardVerdict.Allowed;
 
         var wpf = await WpfWorkspace.ContainsWpfAsync(payload.WorkingDirectory, cancellationToken).ConfigureAwait(false);
 
-        return hook switch
-        {
-            GuardHook.PreToolUse => GuardPolicy.PreToolUse(payload, wpf),
-            GuardHook.PostToolUse => GuardPolicy.PostToolUse(payload, wpf),
-            _ => GuardPolicy.SessionStart(wpf),
-        };
+        return hook is GuardHook.PreToolUse ? GuardPolicy.PreToolUse(payload, wpf) : GuardPolicy.SessionStart(wpf);
     }
 
     public static string? Render(GuardHook hook, GuardVerdict verdict) => verdict.Action switch
@@ -82,23 +71,4 @@ internal static class GuardEntry
         }.ToJsonString(),
         _ => null,
     };
-}
-
-internal static class Throttle
-{
-    public static bool Due(string sessionId, TimeSpan interval)
-    {
-        var marker = Path.Combine(Path.GetTempPath(), "wpf-agent-inspector-hooks", (sessionId.Length > 0 ? Safe(sessionId) : "default") + ".nudge");
-
-        if (File.Exists(marker) && DateTime.UtcNow - File.GetLastWriteTimeUtc(marker) < interval)
-            return false;
-
-        Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
-        File.Create(marker).Dispose();
-        File.SetLastWriteTimeUtc(marker, DateTime.UtcNow);
-
-        return true;
-    }
-
-    private static string Safe(string text) => string.Concat(text.Where(static character => char.IsAsciiLetterOrDigit(character) || character is '-'));
 }

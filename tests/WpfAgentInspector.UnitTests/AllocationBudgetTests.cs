@@ -2,6 +2,7 @@ extern alias agent;
 
 using System.Globalization;
 using System.Text.Json;
+using agent::WpfAgentInspector.Agent.Diagnostics;
 using agent::WpfAgentInspector.Agent.Inspection;
 using WpfAgentInspector.Protocol;
 using WpfAgentInspector.Server;
@@ -56,7 +57,24 @@ public sealed class AllocationBudgetTests
     {
         var payload = new HookPayload("PreToolUse", "Bash", "git log --oneline -20 && ls src", string.Empty, ".", "s");
 
-        Assert.InRange(Allocated(() => GuardPolicy.IsReplaced(payload) || GuardPolicy.ChangesUi(payload) ? payload : null), 0, 512);
+        Assert.InRange(Allocated(() => GuardPolicy.IsReplaced(payload) || UiSteps.Classify(payload) is not UiStep.None ? payload : null), 0, 512);
+    }
+
+    [Fact]
+    public void SentCall_OfAnInteract_AllocatesAtMostOneKilobyte()
+    {
+        KeyValuePair<string, string>[] arguments = [new("element", "#SaveButton"), new("action", "click")];
+
+        Assert.InRange(Allocated(() => WpfAgentInspector.Server.Sessions.SentCall.Describe("interact", arguments)), 0, 1024);
+    }
+
+    [Fact]
+    public void WatchedChange_PastTheCallerBudget_AsksForItWithoutAllocating()
+    {
+        var budget = new CallerBudget();
+
+        Assert.Equal(250, Enumerable.Range(1, 250).Count(_ => budget.Allows(0)));
+        Assert.Equal(0, Allocated(() => budget.Allows(0) ? budget : null));
     }
 
     private static long Allocated(Func<object?> work)

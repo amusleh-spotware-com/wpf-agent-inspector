@@ -91,16 +91,19 @@ jobs:
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
           $tools = & $vswhere -latest -prerelease -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
           if (-not $tools) { throw 'this runner image has no Microsoft.VisualStudio.Component.VC.Tools.ARM64, so the win-arm64 bootstrap cannot be linked here' }
-          "ARM64 C++ build tools: $tools"
+          $x64Tools = & $vswhere -latest -prerelease -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $x64Tools) { throw 'this runner image has no Microsoft.VisualStudio.Component.VC.Tools.x86.x64, so the bootstraps for emulated x64 and x86 apps cannot be linked here' }
+          "ARM64 C++ build tools: $tools, x64 and x86: $x64Tools"
+          ".NET Framework release: $((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full').Release)"
           "interactive session: $([Environment]::UserInteractive), OS architecture: $([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"
 
       - name: Restore
-        run: dotnet restore WpfAgentInspector.slnx -p:WpfAgentInspectorBootRids=win-arm64
+        run: dotnet restore WpfAgentInspector.slnx -p:WpfAgentInspectorBootRids=win-x64+win-x86+win-arm64
 
       - name: Build
-        run: dotnet build tests/WpfAgentInspector.E2ETests/WpfAgentInspector.E2ETests.csproj --no-restore -c Release -p:WpfAgentInspectorBootRids=win-arm64
+        run: dotnet build tests/WpfAgentInspector.E2ETests/WpfAgentInspector.E2ETests.csproj --no-restore -c Release -p:WpfAgentInspectorBootRids=win-x64+win-x86+win-arm64
 
-      - name: Launch and attach to a native arm64 app
+      - name: Attach to a native arm64 app and to emulated x64 and x86 .NET Framework apps
         run: dotnet test tests/WpfAgentInspector.E2ETests/WpfAgentInspector.E2ETests.csproj --no-build -c Release --filter "FullyQualifiedName~NativeArchitectureE2ETests" --logger "console;verbosity=normal" --logger "trx;LogFileName=arm64.trx" --results-directory artifacts/test-results
 
       - name: Upload test results

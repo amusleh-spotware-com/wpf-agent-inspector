@@ -11,6 +11,8 @@ internal sealed class ServerException(string code, string message, string remedy
 
 internal static class ServerErrors
 {
+    public const string LostCode = "AgentLost";
+
     public static ServerException NoApp() =>
         new("NoApp", "no WPF app is running in this session", "start the app, or call launch path=<exe> to start it with WpfAgentInspector attached");
 
@@ -26,7 +28,7 @@ internal static class ServerErrors
         new("NotWpf", "pid " + target.Summary + " (" + target.RuntimeText + ") has not loaded WPF, so there is nothing to inspect", "attach to a WPF app - list_apps lists them - or launch the app with launch path=<exe>");
 
     public static ServerException AgentLost(int processId) =>
-        new("AgentLost", "the connection to pid " + processId.ToString(CultureInfo.InvariantCulture) + " closed - the app exited or its agent stopped", "call list_apps, then attach again");
+        new(LostCode, "the connection to pid " + processId.ToString(CultureInfo.InvariantCulture) + " closed - the app exited or its agent stopped", "call list_apps, then attach again");
 
     public static ServerException OverwritesBaseline(string path) =>
         new("InvalidArgument", "path= and compare= are the same file, so the baseline '" + path + "' would be overwritten", "pass another path=, or drop it to get the picture back");

@@ -3,9 +3,9 @@ using WpfAgentInspector.Agent.Inspection;
 
 namespace WpfAgentInspector.Agent.Diagnostics;
 
-internal sealed record WatchRecord(long Sequence, string Element, string Path, string Text);
+internal sealed record WatchRecord(long Sequence, string Element, string Path, string Text, bool CallerSkipped);
 
-internal sealed record WatchPage(IReadOnlyList<string> Changes, bool Dropped);
+internal sealed record WatchPage(IReadOnlyList<WatchRecord> Changes, bool Dropped);
 
 internal static class WatchLog
 {
@@ -35,7 +35,7 @@ internal static class WatchLog
             Clock.Restart();
     }
 
-    public static void Add(string element, string path, string change)
+    public static void Add(string element, string path, string change, bool callerSkipped)
     {
         lock (Gate)
         {
@@ -43,7 +43,7 @@ internal static class WatchLog
                 Records.Dequeue();
 
             sequence++;
-            Records.Enqueue(new WatchRecord(sequence, element, path, Texts.Invariant($"#{sequence} +{Clock.Elapsed.TotalSeconds:0.000}s {change}")));
+            Records.Enqueue(new WatchRecord(sequence, element, path, Texts.Invariant($"#{sequence} +{Clock.Elapsed.TotalSeconds:0.000}s {change}"), callerSkipped));
         }
     }
 
@@ -51,7 +51,7 @@ internal static class WatchLog
     {
         lock (Gate)
         {
-            var changes = Records.Where(record => record.Sequence > after && (element is null || record.Element == element) && (path is null || record.Path == path)).Select(static record => record.Text).ToList();
+            var changes = Records.Where(record => record.Sequence > after && (element is null || record.Element == element) && (path is null || record.Path == path)).ToList();
 
             return new WatchPage(changes, Records.Count > 0 && Records.Peek().Sequence > after + 1);
         }

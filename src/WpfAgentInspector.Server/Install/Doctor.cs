@@ -23,6 +23,8 @@ internal static class Doctor
         foreach (var client in ClientRegistrar.Known())
             lines.Add(await ClientRegistrar.DescribeAsync(client, cancellationToken).ConfigureAwait(false));
 
+        lines.AddRange(VmServers.Describe(await VmServers.RegisteredAsync(ClientRegistrar.Known(), cancellationToken).ConfigureAwait(false)));
+
         var assets = await ClientRegistrar.AssetsAsync(cancellationToken).ConfigureAwait(false);
 
         lines.Add("skill " + State(assets.SkillInstalled, assets.SkillCurrent) + "  " + ClientRegistrar.SkillPath());

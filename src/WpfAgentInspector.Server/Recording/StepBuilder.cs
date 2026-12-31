@@ -18,7 +18,7 @@ internal sealed record ElementTarget(bool Secret, string? Selector)
 
 internal static class StepBuilder
 {
-    private const string Unrecorded = "the password text was not recorded";
+    public const string Unrecorded = "the password text was not recorded";
 
     private static readonly FrozenSet<string> Tools = FrozenSet.Create(StringComparer.Ordinal, "interact", "send_input", "set_focus", "set_property", "invoke_method", "wait_for", "assert");
     private static readonly FrozenSet<string> Navigation = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "Enter", "Return", "Tab", "Shift+Tab", "Escape", "Esc");
@@ -55,7 +55,7 @@ internal static class StepBuilder
 
     private static bool IsByName(string selector) => selector is not ['"' or '\'', ..] && selector.Contains('#', StringComparison.Ordinal);
 
-    private static string? Unstable(RecordedStep step) =>
+    public static string? Unstable(RecordedStep step) =>
         (step.Argument("element"), step.Tool is "set_property" ? step.Argument("value") : step.Argument("dragTo")) switch
         {
             ({ } element, _) when IsHandle(element) => element + " has no selector that survives a restart",

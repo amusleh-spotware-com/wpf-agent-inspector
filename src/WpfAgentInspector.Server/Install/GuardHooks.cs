@@ -68,7 +68,7 @@ internal static class GuardHooks
     private static Dictionary<string, JsonObject?> Entries(bool strict) => new(StringComparer.Ordinal)
     {
         ["PreToolUse"] = strict ? Entry("Bash|PowerShell", StrictCommand) : null,
-        ["PostToolUse"] = Entry("Bash|PowerShell|Edit|Write|MultiEdit|mcp__.*__(edit_text|write_text|xaml_(set|add|remove)_.*|replace_symbol.*)", Command + " --post"),
+        ["PostToolUse"] = Entry("Bash|PowerShell|Edit|Write|MultiEdit|mcp__.*__(edit_text|write_text|xaml_(set|add|remove)_.*|replace_symbol.*|(re)?build(_(project|solution|start|app))*)|mcp__.*wpf-agent-inspector.*__(launch|attach)", Command + " --post"),
         ["SessionStart"] = Entry("startup|resume|clear|compact", Command + " --session"),
     };
 

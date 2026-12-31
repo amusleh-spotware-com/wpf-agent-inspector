@@ -29,19 +29,19 @@ internal static class HttpLog
         var error = exception is OperationCanceledException ? null : exception.GetType().Name + ": " + exception.Message.Replace('\r', ' ').Replace('\n', ' ');
 
         foreach (var running in Running.Values.Where(running => ReferenceEquals(running.Request, request)))
-            running.Exchange.Complete(null, error);
+            Complete(running.Exchange, null, error);
     }
 
     public static void Ended(Guid id, int? status)
     {
         if (Running.TryRemove(id, out var running))
-            running.Exchange.Complete(status, null);
+            Complete(running.Exchange, status, null);
     }
 
-    public static HttpExchange[] Snapshot()
+    public static HttpReading[] Snapshot()
     {
         lock (Gate)
-            return [.. Exchanges];
+            return [.. Exchanges.Select(static exchange => new HttpReading(exchange, exchange.Outcome))];
     }
 
     public static void Clear()
@@ -57,6 +57,15 @@ internal static class HttpLog
     {
         Running.Clear();
         Clear();
+    }
+
+    private static void Complete(HttpExchange exchange, int? status, string? error)
+    {
+        lock (Gate)
+        {
+            if (exchange.Outcome is null)
+                exchange.Complete(++sequence, status, error);
+        }
     }
 
     private static HttpExchange Append(string request)

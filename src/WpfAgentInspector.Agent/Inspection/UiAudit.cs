@@ -23,6 +23,8 @@ internal sealed class AuditReport(int limit)
 
     public ContrastReport Contrast { get; } = new();
 
+    public CoverReport Covers { get; } = new();
+
     public void Add(List<string> findings, string line)
     {
         if (findings.Count < limit)
@@ -41,7 +43,7 @@ internal sealed class AuditReport(int limit)
         Section(lines, "outside the window:", Outside);
         Section(lines, "off-theme colours (in no resource dictionary of the app - use a theme resource):", [.. colors.Take(limit).Select(ColorReport.Line)]);
         Section(lines, "unnamed controls (no text, AutomationProperties.Name or ToolTip):", Unnamed);
-        lines.AddRange(Contrast.Lines(limit));
+        lines.AddRange(Covers.Lines(limit).Concat(Contrast.Lines(limit)));
 
         return string.Join("\n", lines);
     }
@@ -86,6 +88,7 @@ internal static class UiAudit
 
         palette.AddExisting(element);
         Check(element, window, palette, report);
+        CoverAudit.Check(element, report.Covers);
         ElementSelector.PushChildren(pending, element);
     }
 

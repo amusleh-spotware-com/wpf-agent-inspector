@@ -6,8 +6,6 @@ namespace WpfAgentInspector.Agent.Commands;
 
 internal static class WatchCommands
 {
-    private const string IndexNote = "\nnote: [index] follows the item that is there now, not a later one in its place";
-
     public static void Register(CommandRouter router) => router.Add("watch_property", WatchAsync);
 
     private static async Task<CommandResult> WatchAsync(CommandArguments arguments, CancellationToken cancellationToken) =>
@@ -27,9 +25,9 @@ internal static class WatchCommands
         var path = arguments.Required("name");
         var target = await ElementSelector.ResolveOrMainAsync(arguments.Text("element"), cancellationToken).ConfigureAwait(false);
         var since = WatchLog.Last;
-        var started = await Ui.OnAsync(target, () => PropertyWatches.Start(target, path).Render(), cancellationToken).ConfigureAwait(false);
+        var started = await Ui.OnAsync(target, () => WatchStart.Begin(target, path), cancellationToken).ConfigureAwait(false);
 
-        return CommandResult.Of("watching " + started + " - act, then watch_property action=read" + (since > 0 ? " since=" + since.ToString(CultureInfo.InvariantCulture) : string.Empty) + (path.Any(static letter => letter is '[') ? IndexNote : string.Empty));
+        return CommandResult.Of("watching " + started.Watching + " - act, then watch_property action=read" + (since > 0 ? " since=" + since.ToString(CultureInfo.InvariantCulture) : string.Empty) + started.Notes);
     }
 
     private static CommandResult Stopped(int count) =>
@@ -40,11 +38,18 @@ internal static class WatchCommands
         var path = arguments.Text("name");
         var limit = arguments.Integer("max", 100, 1, WatchLog.Capacity);
         var page = WatchLog.Since(arguments.Integer("since", 0, 0, int.MaxValue), element, path);
+        var shown = page.Changes.Skip(page.Changes.Count - limit).ToList();
         var watches = PropertyWatches.Matching(element, path);
         var active = watches.Count is 0 ? "nothing is watched now - action=start" : "watching now: " + string.Join("; ", watches.Select(static watch => watch.Render()));
 
-        return CommandResult.Of(string.Join("\n", [Header(page, limit), .. page.Changes.Skip(page.Changes.Count - limit), active]));
+        return CommandResult.Of(string.Join("\n", [Header(page, limit), .. shown.Select(static record => record.Text), .. SkipNote(shown), active]));
     }
+
+    private static string[] SkipNote(List<WatchRecord> shown) => shown.Count(static record => record.CallerSkipped) switch
+    {
+        0 => [],
+        var skipped => [Texts.Invariant($"note: caller=skipped on {skipped} of these changes: in one second a watch reads the caller of its first {CallerBudget.PerSecond} changes, then of every {CallerBudget.Every}th")],
+    };
 
     private static string Header(WatchPage page, int limit)
     {

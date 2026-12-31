@@ -7,6 +7,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`interact`, `send_input` and `audit_ui` name an element that covers the target.** `interact` clicks and selections and `send_input` mouse gestures (`mode=wpf`) still act, and add `covered by eN Type #Name - a user's click would land there` when another element of the same window is in front of the target's centre; `audit_ui` lists enabled buttons, text boxes, combo boxes and sliders covered that way, one line per covering element. Popups and other windows above the target are not checked. Covered by `MouseCoverTests`, `MouseCoverCommandTests` and `MouseCoverE2ETests`.
+- **`record action=replay texts=["10=..."]`** gives a flow the texts the recording left out. A missing one is refused with every step that needs it before the first step runs (it stopped half way before), and the text is not written to the recording. Covered by `SuppliedTextsTests` and `ReplayTextsE2ETests`.
+- **The guard answers a screen capture or UI script once a session**, also one handed to a VM runner or `ssh`: it names the tools that replace it and the registered VM server, or the steps to get one. `doctor` says whether a VM server is registered. Covered by `GuestScriptTests`, `Guard_Post_AfterAScreenScript_NamesTheVmSteps_OnceASession` and `Doctor_SaysWhetherAVmServerIsRegistered`.
+
+### Changed
+
+- **`find_elements` names a parent once.** The first row under a parent ends `< eN Type #Name @AutomationId`; later rows, and rows whose parent is itself an earlier row, end `< eN`. A 20-row answer with 3 parents is 18% fewer tokens. Covered by `FindElementsParentTests` and `FindElementsE2ETests`.
+- **An app that exits after an attach is explained**: the next call answers its exit code, how long after the attach, this server's last call before it (or the call it did not answer) and, for a launched app, its last output, instead of `pid N is not running`. Covered by `AppExitTests`, `WatchedAppsTests` and `AppExitE2ETests`.
+- **The guard's reminder follows a UI edit, not a build**: it comes once, on the first build after a `.xaml` or `.xaml.cs` edit, at most every 10 minutes. MCP `build` tools and files named inside `edits=` or `files=` count. It names the view and the `launch path=` of an exe built after the edit, and is dropped when the agent has already called `launch` or `attach`. Covered by `SessionReminderTests`, `GuardAdviceTests` and `Guard_Post_RemindsOnTheFirstBuildAfterAUiEdit_AndOnlyThen`.
+- **The xUnit export of `record` presses keys** (Enter, Tab, End, arrows, F keys) on the recorded element instead of skipping the step; letters and chords are exported when recorded with `mode=os`, and the skip says so. Covered by `FlaUiKeysTests` and `RecordE2ETests`.
+- **`watch_property action=start`** says when the watch may not end by itself: the element is not loaded now, or the target (`app`, a view model) has no `Unloaded` event. Covered by `WatchNoteTests`.
+- **`watch_property` no longer reads the stack on every change of a burst**: past 250 changes a second it reads the caller of every 100th, marks the others `caller=skipped` and says how many. 100 000 changes in a loop hold the UI thread 58 ms instead of 778 ms. Covered by `CallerBudgetTests` and `WatchNoteTests`.
+
+### Fixed
+
+- **A `wait_for` or `ui_health` whose client cancels it stops in the app too**, also when the server goes away or stops waiting for the answer; before, a `wait_for` kept searching the tree every 100 ms until its own timeout, up to 5 minutes. Actions such as `interact` and `send_input` still finish. Covered by `AgentClientTests`, `RequestCancellationTests` and `CancelledCallE2ETests`.
+- **`emulate reset=true` no longer stops at a hung UI thread or a restore that throws**: every window, culture and the theme is restored on its own within one 10 s deadline, the answer names what was not restored and why, and a second reset finishes it. The same holds when the agent stops. Covered by `EmulateResetTests` and `EmulateResetE2ETests`.
+- **`trace_log source=http since=N` shows how a request ended that was still running at the last read**: an end takes its own number, so the request is listed once more, marked `(started as #N)`, and not on later reads. An ended request now shows the number of its end; pass the highest `#` you have read. A request cleared or pushed out of the 500-entry log before it ended is not listed. Covered by `HttpReadingTests`, `HttpLogCursorTests` and `HttpLogCursorE2ETests`.
+- **`launch timeoutSeconds=` outside 5-300 is no longer changed silently**; the answer ends with `capped at` or `raised to`. Covered by `LaunchOptionsTests` and `LaunchOptionsE2ETests`.
+- **`attach` to a 32-bit app on Windows on ARM** no longer hangs for 30 s and fails: `LoadLibraryW` is looked up in the app's own memory instead of in the file on disk. An attach that still times out says whether it was loading the bootstrap or starting the agent. CI now attaches to an emulated x64 and an x86 .NET Framework app on an arm64 machine. Covered by `MappedImageTests` and `NativeArchitectureE2ETests`.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added

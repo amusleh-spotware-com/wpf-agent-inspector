@@ -10,12 +10,21 @@ public sealed class NativeArchitectureE2ETests
     private static string NativeRid { get; } = RuntimeInformation.OSArchitecture is Architecture.Arm64 ? "win-arm64" : "win-x64";
 
     [Fact]
-    public async Task Attach_AnAppOfTheMachinesOwnArchitecture_InjectsTheMatchingBootstrapAndDrivesIt()
+    public async Task Attach_AnAppOfTheMachinesOwnArchitecture_InjectsTheMatchingBootstrapAndDrivesIt() =>
+        Assert.Matches(@"\(injected the agent into \.NET 11\.\S+ " + NativeRid + @"\)", await AttachAndDriveAsync("Net11"));
+
+    [Theory]
+    [InlineData("Net48", "win-x64")]
+    [InlineData("Net48X86", "win-x86")]
+    public async Task Attach_AFrameworkApp_InjectsTheBootstrapOfItsOwnProcessOnX64AndArm64(string runtime, string rid) =>
+        Assert.Contains("(injected the agent into .NET Framework " + rid + ")", await AttachAndDriveAsync(runtime), StringComparison.Ordinal);
+
+    private static async Task<string> AttachAndDriveAsync(string runtime)
     {
         var token = TestContext.Current.CancellationToken;
 
         await using var server = await ServerProcess.StartAsync(ServerProcess.IsolatedEnvironment(), token);
-        using var sample = Process.Start(new ProcessStartInfo(Repository.Sample("Net11")) { UseShellExecute = false }) ?? throw new InvalidOperationException("the sample did not start");
+        using var sample = Process.Start(new ProcessStartInfo(Repository.Sample(runtime)) { UseShellExecute = false }) ?? throw new InvalidOperationException("the sample did not start");
 
         try
         {
@@ -23,8 +32,10 @@ public sealed class NativeArchitectureE2ETests
 
             var attached = await server.CallAsync("attach", Args.Of(("app", Id(sample.Id))), token);
 
-            Assert.Matches(@"\(injected the agent into \.NET 11\.\S+ " + NativeRid + @"\)", attached);
+            Assert.StartsWith("attached ", attached, StringComparison.Ordinal);
             await AssertDrivesAsync(server, sample.Id, token);
+
+            return attached;
         }
         finally
         {

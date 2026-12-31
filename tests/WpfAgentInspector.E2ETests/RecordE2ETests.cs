@@ -20,7 +20,7 @@ public sealed partial class RecordE2ETests(AppsFixture apps)
         await InAFreshAppAsync(app => RecordAsync(app, json, test));
         await InAFreshAppAsync(app => ReplayAsync(app, json));
 
-        Assert.Contains("Assert.Skip(\"step 3 has no FlaUI equivalent: send_input element=@NameInput keys=Tab\");", await File.ReadAllTextAsync(test, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Contains("\n        Find(cf => cf.ByAutomationId(\"NameInput\")).Focus(); Keyboard.Type(VirtualKeyShort.TAB); Wait.UntilInputIsProcessed();\n", await File.ReadAllTextAsync(test, TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]

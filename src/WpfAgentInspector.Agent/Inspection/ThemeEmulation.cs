@@ -7,6 +7,8 @@ internal static class ThemeEmulation
 {
     private static readonly List<Swap> Swaps = [];
 
+    public static bool IsActive => Swaps.Count > 0;
+
     public static IReadOnlyList<string> Lines() =>
         [.. Swaps.Select(static swap => "theme " + SourceOf(swap.Replacement) + " in place of " + SourceOf(swap.Original))];
 

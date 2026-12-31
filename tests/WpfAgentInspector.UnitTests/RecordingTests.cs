@@ -102,9 +102,9 @@ public sealed class RecordingTests
         var sent = new List<string>();
         RecordedStep[] steps = [Call("interact", ("element", "#A")), Call("assert", ("element", "#B")), Call("interact", ("element", "#C"))];
 
-        var failed = await FlowReplay.RunAsync(steps, step => Answer(sent, step, step.Tool is "assert" ? "FAIL expected #B to exist" : "ok"));
-        var passed = await FlowReplay.RunAsync(steps, step => Answer([], step, "ok"));
-        var blocked = await FlowReplay.RunAsync([steps[0] with { Blocker = "no selector" }], step => Answer(sent, step, "ok"));
+        var failed = await FlowReplay.RunAsync(steps, SuppliedTexts.None, step => Answer(sent, step, step.Tool is "assert" ? "FAIL expected #B to exist" : "ok"));
+        var passed = await FlowReplay.RunAsync(steps, SuppliedTexts.None, step => Answer([], step, "ok"));
+        var blocked = await FlowReplay.RunAsync([steps[0] with { Blocker = "no selector" }], SuppliedTexts.None, step => Answer(sent, step, "ok"));
 
         Assert.Equal("FAIL step 2 of 3: assert element=#B - FAIL expected #B to exist", failed);
         Assert.Equal("PASS 3 steps", passed);
@@ -208,7 +208,7 @@ public sealed class RecordingTests
         Assert.Contains("FlaUI.Core.Application.Launch(\"C:\\\\My\\\\App.exe\")", test, StringComparison.Ordinal);
         Assert.Contains("        Click(Find(cf => cf.ByAutomationId(\"Save\")));\n", test, StringComparison.Ordinal);
         Assert.Contains("        Enter(Find(cf => cf.ByAutomationId(\"Name\")), \"a\\\"b\");\n", test, StringComparison.Ordinal);
-        Assert.Contains("        Assert.Skip(\"step 3 has no FlaUI equivalent: send_input keys=Ctrl+S\");\n", test, StringComparison.Ordinal);
+        Assert.Contains("        Assert.Skip(\"step 3 has no FlaUI equivalent (record it with mode=os: inside the app these keys only raise key events or run a key binding): send_input keys=Ctrl+S\");\n", test, StringComparison.Ordinal);
         Assert.Contains("Check(() => Look(cf => cf.ByAutomationId(\"Status\")) is { } found && Text(found) == \"Saved\", ", test, StringComparison.Ordinal);
         Assert.Contains("Check(() => Look(cf => cf.ByAutomationId(\"Busy\")) is null, \"wait_for element=#Busy gone=true timeoutMs=9000\", 9000);", test, StringComparison.Ordinal);
     }

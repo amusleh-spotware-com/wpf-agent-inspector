@@ -17,6 +17,8 @@ public sealed class SessionRegistry : IAsyncDisposable
 
     internal AgentFiles Files { get; }
 
+    internal WatchedApps Watched { get; } = new(TimeProvider.System);
+
     internal IReadOnlyCollection<AppSession> All => [.. sessions.Values.Where(static session => session.Client.IsConnected)];
 
     internal bool IsAttached(int processId) => sessions.TryGetValue(processId, out var session) && session.Client.IsConnected;
@@ -48,7 +50,12 @@ public sealed class SessionRegistry : IAsyncDisposable
         sessions.TryRemove(session.ProcessId, out _);
         await session.Client.DisposeAsync().ConfigureAwait(false);
 
-        if ((request.Kill || request.Close) && Process.TryGetProcessById(session.ProcessId, out var process))
+        if (request.EndingCall is { } ending)
+            Watched.Sent(session.ProcessId, ending);
+        else
+            Watched.Forget(session.ProcessId);
+
+        if (request.EndingCall is not null && Process.TryGetProcessById(session.ProcessId, out var process))
         {
             using (process)
                 return await AppEnding.EndAsync(process, session.Label, request, cancellationToken).ConfigureAwait(false);
@@ -71,6 +78,7 @@ public sealed class SessionRegistry : IAsyncDisposable
             await session.Client.DisposeAsync().ConfigureAwait(false);
 
         sessions.Clear();
+        Watched.Dispose();
         attachGate.Dispose();
     }
 
@@ -122,7 +130,7 @@ public sealed class SessionRegistry : IAsyncDisposable
 
     private async Task<AppSession> ConnectAsync(int processId, CancellationToken cancellationToken)
     {
-        var name = ProcessCatalog.NameOf(processId) ?? throw ServerErrors.AttachFailed("pid " + processId.ToString(CultureInfo.InvariantCulture) + " is not running", "call list_apps for the running WPF apps");
+        var name = ProcessCatalog.NameOf(processId) ?? throw await Watched.NotRunningAsync(processId, cancellationToken).ConfigureAwait(false);
         var mode = AgentPipe.Exists(processId) ? "agent already running" : await InjectAsync(processId, name, cancellationToken).ConfigureAwait(false);
         var client = await AgentClient.ConnectAsync(processId, ConnectDeadline, cancellationToken).ConfigureAwait(false);
         var hello = await HelloAsync(processId, client, cancellationToken).ConfigureAwait(false);
@@ -132,6 +140,7 @@ public sealed class SessionRegistry : IAsyncDisposable
             await stale.Client.DisposeAsync().ConfigureAwait(false);
 
         sessions[processId] = session;
+        Watched.Watch(processId, name);
 
         return session;
     }

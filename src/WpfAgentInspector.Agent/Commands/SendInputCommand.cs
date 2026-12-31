@@ -23,12 +23,14 @@ internal static class SendInputCommand
 
     private static async Task<string> WpfAsync(object target, InputRequest request, ActionEffect before, CancellationToken cancellationToken)
     {
+        var cover = await MouseCover.NoteAsync(target, request.Gesture is not null, cancellationToken).ConfigureAwait(false);
+
         if (await Ui.WatchAsync(target, () => SendWpf(target, request), ModalDialogs.AnyOpen, cancellationToken).ConfigureAwait(false) is not { } steps)
-            return "input" + InputCommands.ModalNote;
+            return "input" + InputCommands.ModalNote + cover;
 
         await Ui.SettleAsync(InputCommands.DispatcherOf(target), cancellationToken).ConfigureAwait(false);
 
-        return await AnswerAsync(target, string.Join("; ", steps) + " (wpf)", before, cancellationToken).ConfigureAwait(false);
+        return await AnswerAsync(target, string.Join("; ", steps) + " (wpf)" + cover, before, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<string> OsAsync(object target, InputRequest request, ActionEffect before, CancellationToken cancellationToken)

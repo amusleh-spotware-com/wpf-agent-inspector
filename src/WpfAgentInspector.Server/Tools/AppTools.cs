@@ -32,8 +32,12 @@ public static class AppTools
         [Description("Seconds to wait for the first window - and for waitFor - 5-300. Default 60.")] int timeoutSeconds = 60,
         [Description("Environment variables for the app, each NAME=value; NAME= removes one.")] string[]? env = null,
         [Description("Element to wait for before answering, e.g. #LoginButton or @MainWindow_AId.")] string? waitFor = null,
-        CancellationToken cancellationToken = default) =>
-        ToolBoundary.RunAsync(() => LaunchAsync(gateway.Sessions, new LaunchRequest(path, args ?? [], workingDirectory, TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 5, 300))) { Variables = LaunchEnvironment.Parse(env), WaitFor = waitFor }, cancellationToken));
+        CancellationToken cancellationToken = default)
+    {
+        var timeout = new LaunchTimeout(timeoutSeconds);
+
+        return timeout.RunAsync(() => LaunchAsync(gateway.Sessions, new LaunchRequest(path, args ?? [], workingDirectory, timeout.Value) { Variables = LaunchEnvironment.Parse(env), WaitFor = waitFor }, cancellationToken));
+    }
 
     [McpServerTool(Name = "detach"), Description("Disconnect from an app. stopAgent=true also stops its agent (other connected agents lose it too); close=true asks the app to close its main window (it may save state or prompt), kill=true ends the process - close or kill an app before rebuilding it, or the build cannot overwrite its exe. folder=<path> with kill=true ends every process whose exe is under that folder, helpers included; use instead of taskkill or Stop-Process.")]
     public static Task<string> Detach(

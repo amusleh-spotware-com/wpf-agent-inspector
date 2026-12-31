@@ -15,12 +15,21 @@ dotnet run -c Release --project benchmarks/WpfAgentInspector.Benchmarks -- --fil
 | `TreeDiffBenchmarks` | `diff=true`, `snapshot action=diff` and the default change summary on 300 and 3000 nodes |
 | `ValueTextBenchmarks` | value formatting behind every property answer |
 | `ServerBenchmarks` | the guard hook decision and the unknown-argument check run on every call |
+| `WatchBenchmarks` | `watch_property`: one recorded change, and reading the caller from the stack |
 
 ## The rule
 
 Change a covered path, or add a new per-call path: run its benchmark before and after (`--job Short` while you
 iterate, the default job for the numbers you report), put both in the commit message, and add or tighten its
 budget in `tests/WpfAgentInspector.UnitTests/AllocationBudgetTests.cs` - those budgets are what CI enforces.
+
+## Measured (2026-12-31, `--job Short`, in-process, .NET 11)
+
+| Benchmark | Before | After |
+|---|---|---|
+| `WatchedChange`, changes back to back | 4370 ns, 8.6 KB | 261 ns, 723 B |
+| `Caller`, 10 / 30 / 60 frames below it | 4.6 / 6.4 / 11.5 us, 9.6 / 14.4 / 21.5 KB | not changed; read for the first 250 changes of a second, then for every 100th |
+
 
 ## Measured (2026-12-17, `--job Short`, in-process, .NET 11)
 

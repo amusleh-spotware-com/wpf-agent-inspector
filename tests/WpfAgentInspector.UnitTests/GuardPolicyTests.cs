@@ -43,13 +43,13 @@ public sealed class GuardPolicyTests
         Assert.Equal(GuardAction.Allow, GuardPolicy.PreToolUse(Payload(tool, "pyautogui.screenshot()"), wpfContext: true).Action);
 
     [Theory]
-    [InlineData("Edit", "", "Views/MainWindow.xaml", "Context")]
-    [InlineData("Write", "", "Views/MainWindow.xaml.cs", "Context")]
-    [InlineData("Bash", "dotnet build App.sln", "", "Context")]
-    [InlineData("Edit", "", "Services/Orders.cs", "Allow")]
-    [InlineData("Bash", "git status", "", "Allow")]
-    public void PostToolUse_NudgesAfterUiChanges(string tool, string command, string file, string expected) =>
-        Assert.Equal(expected, GuardPolicy.PostToolUse(new HookPayload("PostToolUse", tool, command, file, ".", "s"), wpfContext: true).Action.ToString());
+    [InlineData("Edit", "", "Views/MainWindow.xaml", "Edit")]
+    [InlineData("Write", "", "Views/MainWindow.xaml.cs", "Edit")]
+    [InlineData("Bash", "dotnet build App.sln", "", "Build")]
+    [InlineData("Edit", "", "Services/Orders.cs", "None")]
+    [InlineData("Bash", "git status", "", "None")]
+    public void Classify_ABuiltInTool(string tool, string command, string file, string expected) =>
+        Assert.Equal(Enum.Parse<UiStep>(expected), UiSteps.Classify(new HookPayload("PostToolUse", tool, command, file, ".", "s")));
 
     [Fact]
     public void Render_Deny_IsAClaudeCodePreToolUseDecision()

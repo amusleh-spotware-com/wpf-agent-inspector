@@ -23,7 +23,7 @@ public static class DiagnosticTools
         AgentGateway gateway,
         [Description(Text.App)] string? app = null,
         [Description("Line contains this, case-insensitive.")] string? filter = null,
-        [Description("Only lines after this sequence number.")] int? since = null,
+        [Description("Only lines after this sequence number, the highest # you have read. With source=http also a request that was running then and has ended since, marked (started as #N).")] int? since = null,
         [Description("The newest N lines, default 200.")] int? max = null,
         [Description("Collapse identical lines.")] bool unique = false,
         [Description("Empty the log.")] bool clear = false,

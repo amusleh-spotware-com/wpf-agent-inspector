@@ -58,7 +58,7 @@ internal static class CommandLine
     {
         var client = new Option<string?>("--client") { Description = "claude-code, cursor, vscode or windsurf. Omit to register with every client found." };
         var skill = new Option<bool>("--skill") { Description = "Also install the agent skill that teaches which WpfAgentInspector tool answers which question." };
-        var guard = new Option<bool>("--guard") { Description = "Also install Claude Code hooks that advise: a reminder to check UI changes in the live app after a build or a XAML edit, and an announcement at session start. Nothing is denied, and the denying hook of an older version is removed." };
+        var guard = new Option<bool>("--guard") { Description = "Also install Claude Code hooks that advise: a reminder to check a XAML edit in the live app, sent on the first build after it, one a session after a screen capture or a UI script, and an announcement at session start. Nothing is denied, and the denying hook of an older version is removed." };
         var strict = new Option<bool>("--guard-strict") { Description = "As --guard, and also deny shell commands that capture the screen or drive a UI by script in WPF workspaces. Tools of other MCP servers are never denied." };
         var remote = RemoteCommands.RemoteOption();
         var token = RemoteCommands.TokenOption();

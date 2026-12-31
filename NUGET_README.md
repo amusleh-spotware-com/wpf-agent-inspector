@@ -35,10 +35,11 @@ Restart your agent. It works with Claude Code, Cursor, VS Code, Windsurf and any
 | Input | `interact` · `send_input` · `set_focus` · `wait_for` |
 | Checks | `assert` · `snapshot` · `record` |
 | Dialogs | `dialogs` |
-| Diagnostics | `watch_property` · `ui_health` · `trace_events` · `trace_log` (`source=http`: the app's HttpClient requests) |
+| Diagnostics | `watch_property` (in a burst over 250 changes a second most methods are not read, and it says so) · `ui_health` · `trace_events` · `trace_log` (`source=http`: the app's HttpClient requests; `since=N` also shows how running ones ended) |
 
 An argument a tool does not take is refused with the list it does take, never silently ignored. `get_xaml` names
-the XAML file, line and column of an element in an app started with `launch`.
+the XAML file, line and column of an element in an app started with `launch`. `find_elements` names each parent once, then
+only by its id.
 
 **Drive an app in a VM from your machine:** `wpf-agent-inspector bundle --out <folder>` writes the tool with its own
 .NET runtime; copy the folder into the VM and run `guest.cmd` there (it serves MCP over HTTP from the console

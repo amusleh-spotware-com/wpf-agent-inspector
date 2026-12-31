@@ -49,24 +49,51 @@ internal sealed class AgentClient : IAsyncDisposable
         if (reading.IsCompleted)
             throw new IOException("the agent pipe is closed");
 
-        var id = (uint)Interlocked.Increment(ref nextId);
+        var request = new AgentRequest((uint)Interlocked.Increment(ref nextId), command, arguments);
         var completion = new TaskCompletionSource<AgentReply>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        pending[id] = completion;
+        pending[request.Id] = completion;
 
         try
         {
-            await WriteAsync(new AgentRequest(id, command, arguments).Encode(new WireWriter(RequestCapacity)), cancellationToken).ConfigureAwait(false);
-
-            return await completion.Task.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            throw new TimeoutException(string.Create(CultureInfo.InvariantCulture, $"the agent did not answer '{command}' within {timeout.TotalSeconds:0} s"));
+            return await ExchangeAsync(request, completion.Task, timeout, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            pending.TryRemove(id, out _);
+            pending.TryRemove(request.Id, out _);
+        }
+    }
+
+    private async Task<AgentReply> ExchangeAsync(AgentRequest request, Task<AgentReply> answer, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await WriteAsync(request.Encode(new WireWriter(RequestCapacity)), cancellationToken).ConfigureAwait(false);
+
+            return await answer.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            _ = StopAsync(request.Id);
+
+            throw;
+        }
+        catch (TimeoutException exception)
+        {
+            _ = StopAsync(request.Id);
+
+            throw new TimeoutException(string.Create(CultureInfo.InvariantCulture, $"the agent did not answer '{request.Command}' within {timeout.TotalSeconds:0} s"), exception);
+        }
+    }
+
+    private async Task StopAsync(uint id)
+    {
+        try
+        {
+            await WriteAsync(new AgentRequest(id, ProtocolInfo.CancelCommand, []).Encode(new WireWriter(RequestCapacity)), closing.Token).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException or OperationCanceledException or InvalidOperationException)
+        {
         }
     }
 

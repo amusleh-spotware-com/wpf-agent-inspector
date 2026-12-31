@@ -6,6 +6,8 @@ internal static class ProtocolInfo
 
     public const string PipePrefix = "wpf-agent-inspector-";
 
+    public const string CancelCommand = "cancel_request";
+
     public const int StartFailed = 3;
 
     public static string PipeName(int processId) => PipePrefix + processId.ToString(CultureInfo.InvariantCulture);

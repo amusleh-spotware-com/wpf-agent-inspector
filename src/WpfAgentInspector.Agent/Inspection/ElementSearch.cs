@@ -5,6 +5,7 @@ namespace WpfAgentInspector.Agent.Inspection;
 internal sealed class ElementSearch(ElementFilter filter, FindQuery query, int limit)
 {
     private readonly List<string> lines = [];
+    private readonly HashSet<int> named = [];
     private int position;
 
     public FindQuery Query => query;
@@ -64,7 +65,7 @@ internal sealed class ElementSearch(ElementFilter filter, FindQuery query, int l
             return false;
 
         if (++Count <= limit)
-            lines.Add(Describe.Node(node) + ParentText(node));
+            lines.Add(Row(node));
 
         return true;
     }
@@ -80,8 +81,15 @@ internal sealed class ElementSearch(ElementFilter filter, FindQuery query, int l
         return match is PropertyMatch.Same;
     }
 
-    private static string ParentText(object node) =>
-        node is DependencyObject dependency && Owner(dependency) is { } parent ? "  < " + Describe.Short(parent) : string.Empty;
+    private string Row(object node)
+    {
+        named.Add(Handles.IdOf(node));
+
+        return Describe.Node(node) + (node is DependencyObject dependency && Owner(dependency) is { } parent ? "  < " + ParentText(parent) : string.Empty);
+    }
+
+    private string ParentText(object parent) =>
+        named.Add(Handles.IdOf(parent)) ? Describe.Short(parent) : Handles.Label(parent);
 
     private static DependencyObject? Owner(DependencyObject node)
     {

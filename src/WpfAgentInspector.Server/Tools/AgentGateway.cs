@@ -30,27 +30,40 @@ public sealed class AgentGateway
 
     private async Task<AgentReply> DeliverAsync(AppSession session, string command, ToolArguments arguments, CancellationToken cancellationToken)
     {
+        var call = SentCall.Describe(command, arguments.Pairs);
+
+        Sessions.Watched.Sent(session.ProcessId, call);
+
         try
         {
             return await session.Client.SendAsync(command, arguments.Pairs, CallDeadline.For(arguments), cancellationToken).ConfigureAwait(false);
+        }
+        catch (ServerException lost) when (lost.Code is ServerErrors.LostCode)
+        {
+            throw await VanishedApp.LostAsync(Sessions, session.ProcessId, call, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException) when (!ProcessCatalog.IsAlive(session.ProcessId))
         {
             Sessions.Forget(session);
 
-            throw ServerErrors.AgentLost(session.ProcessId);
+            throw await Sessions.Watched.LostAsync(session.ProcessId, call, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {
             Sessions.Forget(session);
 
-            if (!ProcessCatalog.IsAlive(session.ProcessId))
-                throw ServerErrors.AgentLost(session.ProcessId);
-
-            var retried = await Sessions.AttachAsync(session.ProcessId, cancellationToken).ConfigureAwait(false);
-
-            return await retried.Client.SendAsync(command, arguments.Pairs, CallDeadline.For(arguments), cancellationToken).ConfigureAwait(false);
+            return await ResendAsync(session.ProcessId, command, arguments, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private async Task<AgentReply> ResendAsync(int processId, string command, ToolArguments arguments, CancellationToken cancellationToken)
+    {
+        if (!ProcessCatalog.IsAlive(processId))
+            throw await Sessions.Watched.LostAsync(processId, null, cancellationToken).ConfigureAwait(false);
+
+        var retried = await Sessions.AttachAsync(processId, cancellationToken).ConfigureAwait(false);
+
+        return await retried.Client.SendAsync(command, arguments.Pairs, CallDeadline.For(arguments), cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<AgentReply> SendRecordedAsync(AppRecording recording, AppSession session, RecordedStep call, CancellationToken cancellationToken)

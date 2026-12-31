@@ -2,7 +2,7 @@ namespace WpfAgentInspector.Server.Recording;
 
 internal static class FlaUiStep
 {
-    private static readonly string[] Untranslated = ["keys", "wheel", "dragTo"];
+    private static readonly string[] Untranslated = ["wheel", "dragTo"];
 
     public static string? Statement(RecordedStep step) => step switch
     {
@@ -13,6 +13,8 @@ internal static class FlaUiStep
         { Tool: "wait_for" or "assert" } => FlaUiCheck.Statement(step),
         _ => null,
     };
+
+    public static bool IsOs(RecordedStep step) => string.Equals(step.Argument("mode"), "os", StringComparison.OrdinalIgnoreCase);
 
     private static string? Focus(RecordedStep step) => Found(step) is { } element ? element + ".Focus();" : null;
 
@@ -32,10 +34,10 @@ internal static class FlaUiStep
     private static string? Input(RecordedStep step)
     {
         var element = Found(step);
-        var clicked = Clicked(element, step);
         var isLost = element is null && step.Argument("element") is not null;
+        string?[] parts = [Clicked(element, step), Typed(element, step.Argument("text")), FlaUiKeys.Pressed(element, step)];
 
-        return isLost || clicked is null || Untranslated.Any(name => step.Argument(name) is not null) ? null : (clicked + " " + Typed(element, step.Argument("text"))).Trim();
+        return isLost || parts.Contains(null) || Untranslated.Any(name => step.Argument(name) is not null) ? null : string.Join(' ', parts.Where(static part => part is { Length: > 0 }));
     }
 
     private static string Typed(string? element, string? text) => (element, text) switch
@@ -45,21 +47,16 @@ internal static class FlaUiStep
         _ => "Enter(" + element + ", " + FlaUiSelector.Literal(text) + ");",
     };
 
-    private static string? Clicked(string? element, RecordedStep step)
+    private static string? Clicked(string? element, RecordedStep step) => (element, IsOs(step), step.Argument("click")?.ToUpperInvariant()) switch
     {
-        var isOs = string.Equals(step.Argument("mode"), "os", StringComparison.OrdinalIgnoreCase);
-
-        return (element, isOs, step.Argument("click")?.ToUpperInvariant()) switch
-        {
-            (_, _, null) => string.Empty,
-            (null, _, _) => null,
-            (_, false, "LEFT") => Click(element),
-            (_, _, "LEFT") => element + ".Click();",
-            (_, _, "RIGHT") => element + ".RightClick();",
-            (_, _, "DOUBLE") => element + ".DoubleClick();",
-            _ => null,
-        };
-    }
+        (_, _, null) => string.Empty,
+        (null, _, _) => null,
+        (_, false, "LEFT") => Click(element),
+        (_, _, "LEFT") => element + ".Click();",
+        (_, _, "RIGHT") => element + ".RightClick();",
+        (_, _, "DOUBLE") => element + ".DoubleClick();",
+        _ => null,
+    };
 
     private static string Click(string element) => "Click(" + element + ");";
 

@@ -21,8 +21,21 @@ internal sealed record HookPayload(string Event, string Tool, string Command, st
             Text(root, "session_id"))
         {
             DryRun = input.ValueKind is JsonValueKind.Object && input.TryGetProperty("dryRun", out var dryRun) && dryRun.ValueKind is JsonValueKind.True,
+            NestedUiFile = Paths(input, "edits").Concat(Paths(input, "files")).LastOrDefault(IsUi, string.Empty),
         };
     }
+
+    public string NestedUiFile { get; init; } = string.Empty;
+
+    public string UiFile => IsUi(FilePath) ? FilePath : NestedUiFile;
+
+    public static bool IsUi(string path) =>
+        path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".xaml.cs", StringComparison.OrdinalIgnoreCase);
+
+    private static IEnumerable<string> Paths(JsonElement input, string name) =>
+        input.ValueKind is JsonValueKind.Object && input.TryGetProperty(name, out var items) && items.ValueKind is JsonValueKind.Array
+            ? items.EnumerateArray().Select(static item => Text(item, "path"))
+            : [];
 
     private static string Text(JsonElement element, string name) =>
         element.ValueKind is JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.String

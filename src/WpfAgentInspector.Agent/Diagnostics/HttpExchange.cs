@@ -4,25 +4,26 @@ using WpfAgentInspector.Agent.Inspection;
 
 namespace WpfAgentInspector.Agent.Diagnostics;
 
-internal sealed record HttpOutcome(int? Status, string? Error, TimeSpan Elapsed);
+internal sealed record HttpOutcome(long Sequence, int? Status, string? Error, TimeSpan Elapsed);
 
 internal sealed class HttpExchange(long sequence, string request)
 {
     private readonly long started = Stopwatch.GetTimestamp();
     private readonly DateTime utc = DateTime.UtcNow;
-    private HttpOutcome? outcome;
 
-    public void Complete(int? status, string? error) =>
-        Interlocked.CompareExchange(ref outcome, new HttpOutcome(status, error, Stopwatch.GetElapsedTime(started)), null);
+    public HttpOutcome? Outcome { get; private set; }
 
-    public LogLine ToLine() => Volatile.Read(ref outcome) switch
+    public void Complete(long ended, int? status, string? error) => Outcome ??= new HttpOutcome(ended, status, error, Stopwatch.GetElapsedTime(started));
+
+    public LogLine ToLine(HttpOutcome? outcome) => outcome switch
     {
-        null => Line("running", Texts.Invariant($"running {Stopwatch.GetElapsedTime(started).TotalSeconds:0.0}s")),
-        { Status: { } status, Elapsed: var elapsed } => Line(Texts.Invariant($"{status}"), Texts.Invariant($"{status} {elapsed.TotalMilliseconds:0}ms")),
-        { Error: { } error, Elapsed: var elapsed } => Line("failed: " + error, Texts.Invariant($"failed after {elapsed.TotalMilliseconds:0}ms: {error}")),
-        { Elapsed: var elapsed } => Line("canceled", Texts.Invariant($"canceled after {elapsed.TotalMilliseconds:0}ms")),
+        null => Line(null, "running", Texts.Invariant($"running {Stopwatch.GetElapsedTime(started).TotalSeconds:0.0}s")),
+        { Status: { } status, Elapsed: var elapsed } => Line(outcome, Texts.Invariant($"{status}"), Texts.Invariant($"{status} {elapsed.TotalMilliseconds:0}ms")),
+        { Error: { } error, Elapsed: var elapsed } => Line(outcome, "failed: " + error, Texts.Invariant($"failed after {elapsed.TotalMilliseconds:0}ms: {error}")),
+        { Elapsed: var elapsed } => Line(outcome, "canceled", Texts.Invariant($"canceled after {elapsed.TotalMilliseconds:0}ms")),
     };
 
-    private LogLine Line(string result, string detail) => new(sequence, utc, request + " " + result, request + " " + detail);
+    private LogLine Line(HttpOutcome? outcome, string result, string detail) =>
+        new(outcome?.Sequence ?? sequence, utc, request + " " + result, request + " " + detail, outcome is null ? null : sequence);
 }
 #endif

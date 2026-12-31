@@ -52,7 +52,12 @@ internal sealed class AppRecording(int processId, string name, string? executabl
     public string Render() => Header() + string.Concat(Flow().Steps.Index().Select(static entry => Line(entry.Index + 1, entry.Item)));
 
     private static string Line(int number, RecordedStep step) =>
-        "\n" + number.ToString(CultureInfo.InvariantCulture) + " " + step.Render() + (step.Blocker is { } blocker ? " (cannot replay: " + blocker + ")" : string.Empty);
+        "\n" + number.ToString(CultureInfo.InvariantCulture) + " " + step.Render() + step.Blocker switch
+        {
+            null => string.Empty,
+            StepBuilder.Unrecorded => " (replay needs its text in texts=)",
+            var blocker => " (cannot replay: " + blocker + ")",
+        };
 }
 
 internal sealed class Recordings

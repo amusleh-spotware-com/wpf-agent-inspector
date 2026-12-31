@@ -2,7 +2,16 @@ using System.Diagnostics;
 
 namespace WpfAgentInspector.Server.Sessions;
 
-internal sealed record DetachRequest(bool StopAgent, bool Kill, bool Close);
+internal sealed record DetachRequest(bool StopAgent, bool Kill, bool Close)
+{
+    public string? EndingCall => (Close, Kill) switch
+    {
+        (true, true) => "detach close=true kill=true",
+        (true, false) => "detach close=true",
+        (false, true) => "detach kill=true",
+        _ => null,
+    };
+}
 
 internal enum CloseOutcome
 {

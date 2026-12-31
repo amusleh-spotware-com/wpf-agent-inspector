@@ -38,6 +38,8 @@ internal static class FolderEnding
 
         using (process)
         {
+            sessions.Watched.Sent(image.ProcessId, "detach folder= kill=true");
+
             var failure = await KillAsync(process, cancellationToken).ConfigureAwait(false);
 
             await sessions.ForgetAsync(image.ProcessId).ConfigureAwait(false);

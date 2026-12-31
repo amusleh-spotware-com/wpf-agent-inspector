@@ -10,6 +10,16 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+        ClickCount.Tag = new ReadCounter();
+    }
+
+    public void FailLater() =>
+        _ = new System.Windows.Threading.DispatcherTimer(System.TimeSpan.FromMilliseconds(500), System.Windows.Threading.DispatcherPriority.Normal, (_, _) => Fail(), Dispatcher);
+
+    private static void Fail()
+    {
+        System.Console.Error.WriteLine("simulated late failure");
+        System.Environment.Exit(7);
     }
 
     private void OnSaveClicked(object sender, RoutedEventArgs e) => viewModel.Clicks++;

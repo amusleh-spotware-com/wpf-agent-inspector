@@ -97,14 +97,48 @@ public sealed class CliE2ETests
     }
 
     [Theory]
-    [InlineData("mcp__terse-sharp__edit_text", true)]
-    [InlineData("mcp__terse-sharp__xaml_find", false)]
-    public async Task Guard_Post_AsksForEvidence_OnlyAfterAWrite(string tool, bool reminded)
+    [InlineData("mcp__terse-sharp__build", true)]
+    [InlineData("mcp__terse-sharp__run_tests", false)]
+    public async Task Guard_Post_RemindsOnTheFirstBuildAfterAUiEdit_AndOnlyThen(string tool, bool reminded)
     {
-        var payload = new JsonObject { ["hook_event_name"] = "PostToolUse", ["tool_name"] = tool, ["tool_input"] = new JsonObject { ["path"] = "MainWindow.xaml" }, ["cwd"] = Repository.Root, ["session_id"] = Guid.NewGuid().ToString() };
-        var (_, output) = await RunAsync(["guard", "--post"], payload.ToJsonString(), []);
+        var home = Repository.IsolatedDirectory("home-post");
 
-        Assert.Equal(reminded, output.Contains("audit_ui, and one assert per criterion", StringComparison.Ordinal));
+        Assert.Equal(string.Empty, await PostAsync(home, tool, []));
+        Assert.Equal(string.Empty, await PostAsync(home, "mcp__terse-sharp__edit_text", new JsonObject { ["edits"] = new JsonArray(new JsonObject { ["path"] = "samples/Missing.xaml" }) }));
+        Assert.Equal(reminded, (await PostAsync(home, tool, [])).Contains("audit_ui, and one assert per criterion", StringComparison.Ordinal));
+        Assert.Equal(string.Empty, await PostAsync(home, tool, []));
+    }
+
+    [Fact]
+    public async Task Guard_Post_AfterAScreenScript_NamesTheVmSteps_OnceASession()
+    {
+        var home = Repository.IsolatedDirectory("home-script");
+        var script = new JsonObject { ["command"] = "python -c \"import pyautogui; pyautogui.screenshot()\"" };
+
+        Assert.Contains("no VM server is registered; to get one: wpf-agent-inspector bundle --out", await PostAsync(home, "Bash", script), StringComparison.Ordinal);
+        Assert.Equal(string.Empty, await PostAsync(home, "Bash", script));
+    }
+
+    [Fact]
+    public async Task Doctor_SaysWhetherAVmServerIsRegistered()
+    {
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal) { ["CLAUDE_CONFIG_DIR"] = Repository.IsolatedDirectory("claude-vm"), ["WPF_AGENT_INSPECTOR_HOME"] = Repository.IsolatedDirectory("home-vm") };
+        var (_, before) = await RunAsync(["doctor"], string.Empty, environment);
+
+        await RunAsync(["install", "--client", "claude-code", "--remote", "http://10.0.0.5:5590/mcp", "--token", "secret", "--name", "wpf-agent-inspector-vm"], string.Empty, environment);
+
+        var (_, after) = await RunAsync(["doctor"], string.Empty, environment);
+
+        Assert.Contains("vm server absent (no remote entry named wpf-agent-inspector*) - to get one: ", before, StringComparison.Ordinal);
+        Assert.Contains("vm server wpf-agent-inspector-vm registered with claude-code  http://10.0.0.5:5590/mcp", after, StringComparison.Ordinal);
+    }
+
+    private static async Task<string> PostAsync(string home, string tool, JsonObject input)
+    {
+        var payload = new JsonObject { ["hook_event_name"] = "PostToolUse", ["tool_name"] = tool, ["tool_input"] = input.DeepClone(), ["cwd"] = Repository.Root, ["session_id"] = "e2e" };
+        var (_, output) = await RunAsync(["guard", "--post"], payload.ToJsonString(), new Dictionary<string, string>(StringComparer.Ordinal) { ["WPF_AGENT_INSPECTOR_HOME"] = home });
+
+        return output.Trim();
     }
 
     [Fact]
@@ -205,6 +239,7 @@ public sealed class CliE2ETests
         start.Environment["WPF_AGENT_INSPECTOR_UPDATE"] = "0";
         start.Environment["PATH"] = FakeClaude.PathWithoutClaude();
         start.Environment["CLAUDE_CONFIG_DIR"] = Repository.IsolatedDirectory("claude-default");
+        start.Environment["WPF_AGENT_INSPECTOR_HOME"] = Repository.IsolatedDirectory("home-default");
 
         foreach (var (name, value) in environment)
             start.Environment[name] = value;

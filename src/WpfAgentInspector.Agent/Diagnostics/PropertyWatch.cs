@@ -10,6 +10,7 @@ internal sealed class PropertyWatch
 
     private readonly WeakReference target;
     private readonly string label;
+    private readonly CallerBudget callers = new();
     private List<ChangeSource> owners = [];
     private ChangeSource? source;
     private string last = "null";
@@ -121,7 +122,7 @@ internal sealed class PropertyWatch
             var before = Interlocked.Exchange(ref last, now.Text);
 
             if (named || before != now.Text)
-                Log(before + " -> " + now.Text + " source=" + now.Source + " by " + AppFrames.Caller());
+                Log(before + " -> " + now.Text + " source=" + now.Source, callers.Read());
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -148,7 +149,7 @@ internal sealed class PropertyWatch
         if (ended || target.Target is not { } element)
             return;
 
-        var caller = AppFrames.Caller();
+        var caller = callers.Read();
 
         if (element is DispatcherObject { Dispatcher: { } dispatcher } && !dispatcher.CheckAccess())
             _ = dispatcher.InvokeAsync(() => Follow(element, owner, caller), DispatcherPriority.Send);
@@ -170,7 +171,7 @@ internal sealed class PropertyWatch
             Attach(element);
 
             if (before != last)
-                Log(before + " -> " + last + " source=new " + owner + " by " + caller);
+                Log(before + " -> " + last + " source=new " + owner, caller);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -188,5 +189,5 @@ internal sealed class PropertyWatch
         PropertyWatches.Drop(this);
     }
 
-    private void Log(string change) => WatchLog.Add(Element, Path, label + " " + change);
+    private void Log(string change, string caller = "") => WatchLog.Add(Element, Path, label + " " + change + caller, caller is CallerBudget.Skipped);
 }

@@ -30,7 +30,8 @@ internal static class Ui
         }
         catch (Exception exception) when (exception is TimeoutException or OperationCanceledException)
         {
-            operation.Abort();
+            if (operation.Status is DispatcherOperationStatus.Pending)
+                operation.Abort();
 
             throw;
         }

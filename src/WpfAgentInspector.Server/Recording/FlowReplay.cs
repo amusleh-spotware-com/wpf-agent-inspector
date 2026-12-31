@@ -4,12 +4,14 @@ namespace WpfAgentInspector.Server.Recording;
 
 internal static class FlowReplay
 {
-    public static async Task<string> RunAsync(IReadOnlyList<RecordedStep> steps, Func<RecordedStep, Task<AgentReply>> send)
+    public static async Task<string> RunAsync(IReadOnlyList<RecordedStep> steps, SuppliedTexts texts, Func<RecordedStep, Task<AgentReply>> send)
     {
         for (var index = 0; index < steps.Count; index++)
         {
-            if (await FailureAsync(steps[index], send).ConfigureAwait(false) is { } failure)
-                return string.Create(CultureInfo.InvariantCulture, $"FAIL step {index + 1} of {steps.Count}: {steps[index].Render()} - {failure}");
+            var step = texts.Fill(index + 1, steps[index]);
+
+            if (await FailureAsync(step, send).ConfigureAwait(false) is { } failure)
+                return string.Create(CultureInfo.InvariantCulture, $"FAIL step {index + 1} of {steps.Count}: {steps[index].Render()} - {(step.Blocker is null ? texts.Hide(index + 1, failure) : failure)}");
         }
 
         return string.Create(CultureInfo.InvariantCulture, $"PASS {steps.Count} steps");
