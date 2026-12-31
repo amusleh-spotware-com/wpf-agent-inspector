@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
 ### Added
 
 - **`interact`, `send_input` and `audit_ui` name an element that covers the target.** `interact` clicks and selections and `send_input` mouse gestures (`mode=wpf`) still act, and add `covered by eN Type #Name at its centre - a user's click there does not reach the target` when another element of the same window is in front of the target's centre; `audit_ui` lists enabled buttons, text boxes, combo boxes and sliders covered that way, one line per covering element. Popups and other windows above the target are not checked. Covered by `MouseCoverTests`, `MouseCoverCommandTests` and `MouseCoverE2ETests`.
@@ -213,7 +215,8 @@ All notable changes to this project are documented here. The format follows
   `UPDATE wpf-agent-inspector X -> Y is available - run: dotnet tool update -g WpfAgentInspector`. Covered by
   `Serve_WithANewerRelease_AppendsTheUpdateNoticeToAToolAnswer`.
 
-[Unreleased]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/amusleh-spotware-com/wpf-agent-inspector/compare/v0.3.0...v0.4.0
