@@ -56,6 +56,7 @@ public sealed class AppExitE2ETests(AppsFixture apps)
         await apps.CallAsync("dialogs", Args.Of(("app", app)));
         await process.WaitForExitAsync(TestContext.Current.CancellationToken);
 
+        Assert.Matches("^ERROR AttachFailed: pid " + app + " .* exited with exit code 7, ", await apps.CallAsync("dialogs", Args.Of(("app", app))));
         Assert.Contains("; this server's last call before it: dialogs, ", await apps.CallAsync("attach", Args.Of(("app", app))), StringComparison.Ordinal);
     }
 
