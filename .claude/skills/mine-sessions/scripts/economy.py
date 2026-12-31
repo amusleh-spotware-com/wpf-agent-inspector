@@ -10,6 +10,8 @@ import collections
 import json
 import re
 
+from window import WAITS
+
 READ_RATE = 0.1
 MIN_LINE = 12
 WINDOW = 6
@@ -41,9 +43,10 @@ ASSERTS = re.compile(r'\bAssert\.|\.Should\(|\bexpect\(|\bassert\b')
 SHELL_VERIFY = re.compile(r'\b(?:dotnet\s+(?:build|test)|pytest|npm\s+(?:test|run)|cargo\s+test|go\s+test)\b')
 SHELL_REVERT = re.compile(r'\bgit\s+(?:checkout\s+--|restore|reset\s+--hard|revert)\b')
 IDLE_SECONDS = 600
-SKIP_STEP = {'AskUserQuestion', 'TodoWrite', 'TaskCreate', 'TaskUpdate', 'ToolSearch', 'Skill'}
+SKIP_STEP = {'AskUserQuestion', 'TodoWrite', 'TaskCreate', 'TaskUpdate', 'ToolSearch', 'Skill'} | WAITS
 
 ERROR_CLASSES = (
+    ('no-such-tool', re.compile(r'No such tool available')),
     ('nonzero-exit', re.compile(r'^Exit code \d+')),
     ('guard-denied', GUARD),
     ('folder-rules-hold', re.compile(r'This write lands be')),
@@ -162,8 +165,8 @@ class Economy:
     def open(self, path):
         self.path = path
         self.is_agent = 'subagents' in path.replace('\\', '/').split('/')
-        self.sessions += 1
         self.turn = 0
+        self.inherited = {}
         self.seen_mids, self.typed = set(), {}
         self.standing, self.schemas, self.called = {}, {}, set()
         self.live, self.shown, self.wrote = [], set(), set()
@@ -192,6 +195,15 @@ class Economy:
         start = self.turn_of.get(mid, self.turn)
         end = next((cut for cut in self.cuts if cut >= start), self.turn)
         self.output_carried += tokens * (end - start)
+
+    def recall(self, tool, text):
+        """A result older than the window: not counted, but every turn inside the window still re-reads it."""
+        self.live.append((tool, len(text) // 4, self.turn))
+        self.shown.update(line for line, _ in keys_of(text))
+
+    def settle_inherited(self):
+        self.output_carried += sum(self.inherited.values()) * self.turn
+        self.inherited.clear()
 
     @guarded
     def request(self, record):
@@ -260,6 +272,7 @@ class Economy:
 
     def compacted(self):
         self.settle_live()
+        self.settle_inherited()
         self.cuts.append(self.turn)
         for key in [k for k in self.standing if isinstance(k, tuple) and k[0] in ('deferred', 'agents')]:
             self.settle_standing(self.standing.pop(key))
@@ -438,6 +451,8 @@ class Economy:
                     self.linked[gram] += 1
 
     def close(self):
+        self.sessions += 1
+        self.settle_inherited()
         self.prompt()
         self.never_restored += len(self.owed)
         self.settle_live()

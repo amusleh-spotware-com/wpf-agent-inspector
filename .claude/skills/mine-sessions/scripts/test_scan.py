@@ -1,4 +1,5 @@
 """Runs scan.py over a synthetic corpus whose answers are known. Prints `0 failed` or the failures."""
+import datetime
 import json
 import os
 import re
@@ -241,6 +242,61 @@ def check_servers(output):
     return failures
 
 
+def older(records):
+    """The same records a year ago, or without a time when they are too old to have one."""
+    return [{**record, 'timestamp': '2001-01-01T00:00:00Z'} if 'timestamp' in record else record for record in records]
+
+
+YIELDS = (('Resumed after 40 minutes: something arrived; it follows this line.', '<task-notification><summary>Background command "x" done</summary>'),
+          ('Resumed after 2 seconds: something arrived; it follows this line.', '<agent-message from="a">hi</agent-message>'),
+          ('Resumed after 9 minutes: nothing has reported yet; 2 background tasks still running.', None),
+          ('Resumed at once: an earlier call to this tool in this reply already waited.', None))
+
+
+def spanning():
+    """A session that began before the window: rules, a schema, a read and a search are older than it, then it waits."""
+    global clock
+    records = older(attachment(type='instructions', files=[{'path': 'CLAUDE.md', 'type': 'User', 'content': 'r' * 8000}])
+                    + attachment(type='prompt_snapshot', tools=[{'name': TERSE + 'read_text', 'schema': {'description': 'd' * 4000}}])
+                    + prompt('start') + assistant('w0', [call('w0-0', TERSE + 'read_text', path='src/A.cs')], read=500)
+                    + answer('w0-0', BODY) + [{'type': 'mode'}]
+                    + assistant('w1', [call('w1-0', TERSE + 'find_files', glob='*.cs')], read=500))
+    records += answer('w1-0', 'ERROR BadGlob: no')
+    records += prompt('stop, that is wrong') + assistant('w2', [call('w2-0', TERSE + 'read_text', path='src/B.cs')], read=3000)
+    records += answer('w2-0', BODY)
+    records += assistant('w-y', [call(f'w-y{n}', 'Yield') for n in range(len(YIELDS))], read=0)
+    clock += 3600
+    for n, (text, arrived) in enumerate(YIELDS):
+        records += answer(f'w-y{n}', text)
+        records += attachment(type='queued_command', prompt=arrived) if arrived else []
+    records += assistant('w-g', [call('w-g-0', 'GetTask', taskId='b1')], read=0)
+    records += answer('w-g-0', '<tool_use_error>Error: No such tool available: GetTask.</tool_use_error>', True)
+    return records
+
+
+def check_window(output):
+    expected = {
+        'older calls are counted apart': r'\noutside window=19 calls in 44 records [^\n]*\(76% of the calls read, 86% of the cache reads\)',
+        'only the calls of the window are calls': r' transcripts=1 records=16 [^\n]* calls=6 [^\n]*outsidecalls=19\n',
+        'a result inside the window finds its older call': r" BadGlob +1 +find_files=1\n",
+        'a prompt that follows older work is a follow-up': r'user turns after turn 1 *1 interventions=1 ',
+        'the rules file sent before the window is still carried': r'rules file User CLAUDE\.md sessions=1 2,000 tok each 600 BIE',
+        'a tool called before the window is not called unused': r'total 0 BIE over 0 tools',
+        'text delivered before the window is delivered again': r'\n  read_text once=\d+ tok carried=[^\n]* again=100%',
+        'waits have a line of their own': r'\n  waits 1\.0h: Yield 4x 1\.0h refused=0, GetTask 1x 0\.0h refused=1\n',
+        'a wait is named by what ended it': r'Yield ended by: Background command 1x 1\.0h, agent-message 1x 0\.0h, nothing had reported yet 1x 0\.0h, second wait in one message 1x 0\.0h\n',
+        'a tool the harness does not have is labelled': r"'no-such-tool': 1(?!\d)",
+        'a wait is not tool time': r'\ntool wall time *0\.0 h ',
+        'a repeated wait is no duplicate': r'\nREDUNDANT call share *0\.0% \(0 of 6;',
+    }
+    failures = [name for name, pattern in expected.items() if not re.search(pattern, output)]
+    ranked = output.partition('== tools ranked by TOTAL WALL TIME')[2].split('\n==')[0]
+    fused = output.partition('== chains')[2].partition('== one target')[0] + output.partition('== SEQUENCES')[2].partition('== QUALITY')[0]
+    if 'Yield' in ranked + fused or 'GetTask' in ranked + fused:
+        failures.append('a wait was ranked as tool time or offered for fusion')
+    return failures
+
+
 SINGLE_READ = 'SINGLE-READ next message multi-call'
 
 
@@ -275,6 +331,14 @@ with tempfile.TemporaryDirectory() as root:
     broken = check(first.stdout) if first.returncode == 0 else [first.stderr[-1500:]]
     if '== TREND against' in first.stdout or '== TREND against' not in second.stdout:
         broken.append('the second run compares itself with the first')
+    if 'NOT COMPARABLE' in second.stdout or 'the two windows share 7.0 days' not in second.stdout:
+        broken.append('a run by the same rules is comparable, and says how far the windows overlap')
+    store = os.path.join(root, 'mine-sessions-history.jsonl')
+    with open(store, 'w', encoding='utf-8') as handle:
+        handle.write(json.dumps({'at': datetime.datetime.now().isoformat(timespec='seconds'), 'weeks': 1.0, 'calls': 900}) + '\n')
+    changed = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    if 'NOT COMPARABLE' not in changed.stdout:
+        broken.append('the first trend after a change of the counting rules is marked')
     habits = os.path.join(root, 'habits')
     for n in range(5):
         os.makedirs(os.path.join(habits, f'sample{n}'))
@@ -289,7 +353,14 @@ with tempfile.TemporaryDirectory() as root:
         handle.writelines(json.dumps(record) + '\n' for record in counters())
     fourth = subprocess.run(command[:-1] + [counted, '--no-history'], capture_output=True, text=True, encoding='utf-8', timeout=60)
     broken += check_counters(fourth.stdout) if fourth.returncode == 0 else [fourth.stderr[-1500:]]
-    outputs = [first.stdout, second.stdout, third.stdout, fourth.stdout]
+    windowed = os.path.join(root, 'windowed')
+    os.makedirs(os.path.join(windowed, 'sample'))
+    for name, records in (('one', spanning()), ('old', older(servers()))):
+        with open(os.path.join(windowed, 'sample', f'{name}.jsonl'), 'w', encoding='utf-8') as handle:
+            handle.writelines(json.dumps(record) + '\n' for record in records)
+    fifth = subprocess.run(command[:-1] + [windowed, '--no-history'], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    broken += check_window(fifth.stdout) if fifth.returncode == 0 else [fifth.stderr[-1500:]]
+    outputs = [first.stdout, second.stdout, third.stdout, fourth.stdout, fifth.stdout]
     for name, kinds in (('both', {}), ('terse', {'use_wpf': False}), ('wpf', {'use_terse': False})):
         place = os.path.join(root, 'servers', name)
         os.makedirs(os.path.join(place, 'sample'))
@@ -307,5 +378,5 @@ with tempfile.TemporaryDirectory() as root:
         print('FAILED', name)
     print(f'{len(broken)} failed')
     if broken and '--show' in sys.argv:
-        print(first.stdout)
+        print(first.stdout + fifth.stdout)
 sys.exit(bool(broken))

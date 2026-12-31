@@ -145,12 +145,14 @@ restarted WPF apps without WpfAgentInspector, and where the user had to step in.
   count and the two most common error texts. A recurring error in *another* UI tool is a trap WpfAgentInspector must
   not have: check that the same request against WpfAgentInspector answers with a remedy, and if not, that is a row.
 - **B** hand-rolled shell work per family - screen capture, UI-automation scripts, synthetic input, window polling,
-  app launch, app kill - each with the tool that replaces it. A family with calls is a row against `GuardPolicy`
+  app launch, app kill - each with the tool that replaces it, split into `host` and `guest` (a VM needs `install --remote`,
+  not a host tool). A family with calls is a row against `GuardPolicy`
   (not denied?), the skill (not taught?) or the tool (missing a parameter the script needed).
 - **C** the user's own prompts about the UI, harness text excluded. Each one is an intervention: name the tool call
   that would have made it unnecessary (a `screenshot savePath=` for "attach the screenshots", an `audit_ui` for
   "that colour is not in our theme"), or the missing tool if none would have.
-- **D** the summary line `hand-rolled= wpf-agent-inspector= other-ui-tools= interventions=` - the trend to beat.
+- **D** the summary line `hand-rolled= wpf-agent-inspector= other-ui-tools= interventions= host= guest=` - the trend to beat -
+  and the guard's reminders: sent, sent with no UI edit seen before, followed by an inspector call within 25 calls.
 
 Then reproduce the top three findings against a real app: build it, `launch` it with the freshly built server
 (`dotnet src/WpfAgentInspector.Server/bin/Debug/net11.0/wpf-agent-inspector.dll call <tool> --json '{...}'`),

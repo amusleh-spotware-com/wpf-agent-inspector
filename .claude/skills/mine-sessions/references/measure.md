@@ -13,6 +13,8 @@
 | `tail` | unused text after the last used line | a high `tail` on a capped listing: the cap is too wide |
 | TYPED BY THE AGENT | characters per parameter; `echo` is text already shown or already typed | an anchor, a token or a reference in place of the text |
 | model gap by size | seconds of waiting per size of the call typed | typing is wall clock: 4.6 s under 200 characters, 132 s over 16 000 |
+| `outside window=` | calls in records older than the window, in transcripts still being written | nothing: they are in no other number |
+| `waits` | hours in `Yield`, `GetTask` and `ReadNotifications`, and what ended each `Yield` | what the agent waited for is the cost, never the wait: speed up that command, or give it something to do |
 | STEERING TEXT | how often a `next:`, `remedy:` or `outline:` line was followed within two calls | under about 10%: reword it, move it, or delete it |
 | SEQUENCES | `p` is the chance the last call follows; `linked` says it used the result before it | `fusion.md` |
 | QUALITY SIGNALS | rework, duplication, weakened tests, skipped verification, overridden gates | `evidence.md`, M5.5 |
@@ -65,10 +67,29 @@ row that names the counter. After a change to the shipped files `python -B test_
 25. **A header without a row fails `test_scan.py`.** Every section must print a row in at least one fixture, and
     `SINGLE-READ` in the fixture of each server alone.
 26. **`wpf_scan.py` counts what a command runs (`I67`).** Of 103 matches in one week 35 only named a capture class or a
-    UI library. The rules are tables above `running()`: searching and text-writing programs, `git`, comments, file
+    UI library. The rules are tables above `split()`: searching and text-writing programs, `git`, comments, file
     names, `--json` data and stored text do not count; a script handed to an interpreter does, without its string
     literals. A script written by one call and run by the next is missed, so `hand-rolled` is a floor. It steps down
     here: that is not an improvement.
+
+## Corrections 27 and 28 (2026-12-31)
+
+27. **A record is judged by its own time, not by its file's (`I84`).** A transcript still being written holds its whole
+    session: 15 196 of 56 000 calls (27%) and 40% of the cache reads of one week were older than the window. `window.py`
+    drops them from every counter of both scans and prints `outside window=`. A record without a time has the time of the
+    one before it. An older call still names the tool of a later result, without its duration, and an older result, rules
+    file or schema is still carried, because the turns inside the window re-read it. Most volumes step down here.
+28. **Waiting is not work, and a guest is not the host (`I85`).** `WAITS` in `window.py` names the tools that only wait. They
+    are left out of tool time, duplicates, chains, runs and sequences, and have the `waits` line; the waits of one message
+    overlap and count once. A call to a tool the harness does not have is `no-such-tool`. `wpf_scan.py` splits every family
+    into `host` and `guest`: guest when the command hands the text to a remoting program or parameter, or to a `.ps1` in a
+    command that also names a virtual machine (`REMOTE`, `MACHINE`). A command that does both is `host`. It also counts
+    the guard's reminders: `sent`, `with no UI edit seen before`, and `followed` within 25 calls. `REMINDER` holds the
+    opening words of `GuardPolicy.NudgeText` and must change with them; an edit made in the shell or replayed by a
+    `retryWith=` token is not seen, so `no UI edit seen` is an upper bound.
+
+A run stores the number of its counting rules (`COUNTING` in `scan.py`). `TREND` prints `NOT COMPARABLE` against a run with
+another number, and says how many days two windows share. Raise it with every correction that moves a counter.
 
 ## Why the first eleven counters are defined the way they are
 

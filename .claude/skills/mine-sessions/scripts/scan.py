@@ -2,12 +2,13 @@
 
 usage: python scan.py [weeks] [--root DIR] [--no-history]
 Sections A (payload), B (speed) and C (emitted code and interventions) are here; D (economy) and
-E (fusion and quality) are in economy.py and fed from the same pass. references/measure.md says why
+E (fusion and quality) are in economy.py and fed from the same pass; window.py drops what is older than the window. references/measure.md says why
 each counter is defined the way it is. Run test_scan.py after any change.
 """
 import argparse, collections, datetime, json, os, re, sys
 
 from economy import SERVERS, Economy, classify, step_name, say as print
+from window import WAITS, Waits, Window, stamp
 
 sys.stdout.reconfigure(encoding='utf-8')
 parser = argparse.ArgumentParser()
@@ -21,6 +22,8 @@ except ValueError:
     WEEKS = 1.0
 WEEKS = WEEKS if WEEKS > 0 else 1.0
 CUTOFF = datetime.datetime.now().timestamp() - WEEKS * 7 * 86400
+# Raised when a counter changes its meaning, so TREND can say that two runs are not comparable.
+COUNTING = 2
 
 BUILTIN = {'Read', 'Write', 'Edit', 'NotebookEdit', 'Grep', 'Glob', 'Bash',
            'WebFetch', 'WebSearch', 'Agent', 'Task', 'TodoWrite', 'Skill', 'ToolSearch'}
@@ -203,16 +206,6 @@ def leaf(target):
     return text.split('`')[0].lower()
 
 
-def stamp(record):
-    raw = record.get('timestamp')
-    if not isinstance(raw, str):
-        return None
-    try:
-        return datetime.datetime.fromisoformat(raw.replace('Z', '+00:00')).timestamp()
-    except ValueError:
-        return None
-
-
 def q(values, fraction):
     if not values:
         return 0.0
@@ -338,6 +331,7 @@ mcp_structured = mcp_structured_chars = 0
 records = with_message = cycles = 0
 replayed_records = replayed_uses = repeated_uses = anonymous_uses = 0
 counted_use = set()
+window, waits = Window(CUTOFF), Waits()
 emitted_lines = emitted_chars = edits_scanned = 0
 prompts = interventions = expanded_prompts = 0
 cache_read_total = cache_write_total = cache_churn = 0
@@ -378,6 +372,35 @@ def audit(text, project):
     prune()
 
 
+def recall(record, pending, full_names):
+    """A record older than the window: it names the call of a later result, without its duration, and leaves what the context
+    still carries. Nothing in it is counted."""
+    body, message = record.get('attachment'), record.get('message')
+    if record.get('type') == 'attachment' and isinstance(body, dict) and body.get('type') != 'hook_additional_context':
+        economy.attachment(body)
+    elif record.get('type') == 'system' and record.get('subtype') == 'compact_boundary':
+        economy.compacted()
+    if record.get('type') not in ('assistant', 'user') or not isinstance(message, dict):
+        return
+    stats = message.get('usage')
+    if isinstance(stats, dict) and message.get('id'):
+        economy.inherited[message['id']] = stats.get('output_tokens') or 0
+        window.cache[message['id']] = stats.get('cache_read_input_tokens') or 0
+    for block in message['content'] if isinstance(message.get('content'), list) else []:
+        if not isinstance(block, dict):
+            continue
+        if block.get('type') == 'tool_use':
+            name, arguments = block.get('name') or 'none', block.get('input')
+            window.uses.add(block.get('id'))
+            economy.called.add(name)
+            full_names[block.get('id')] = name
+            pending[block.get('id')] = (short(name), None, None, arguments if isinstance(arguments, dict) else {})
+        elif block.get('type') == 'tool_result':
+            tool = pending.pop(block.get('tool_use_id'), (None,))[0]
+            if tool:
+                economy.recall(tool, flatten(block.get('content')))
+
+
 for path, project, spilled in walk():
     if spilled is not None:
         for name in spilled:
@@ -388,8 +411,8 @@ for path, project, spilled in walk():
             except OSError:
                 pass
         continue
-    sessions.add(path)
-    economy.open(path)
+    economy.open(path); window.open(); waits.open()
+    inside = begun = False
     ledger, message_gap = {}, {}
     pending, seen_calls, order, events, marks = {}, collections.Counter(), [], [], []
     failed_calls, call_at, full_names = {}, {}, {}
@@ -406,9 +429,14 @@ for path, project, spilled in walk():
             continue
         if not isinstance(record, dict):
             continue
-        records += 1
         seq += 1
         kind = record.get('type', 'none')
+        if window.outside(record):
+            begun = begun or kind == 'assistant'
+            recall(record, pending, full_names)
+            continue
+        inside = True
+        records += 1
         types[kind] += 1
         if kind in ('api-request', 'api-request-blob'):
             replayed_records += 1
@@ -420,6 +448,7 @@ for path, project, spilled in walk():
             continue
         at = stamp(record)
         economy.stamp(at)
+        waits.follows(record)
         if record.get('interruptedMessageId'):
             interrupted += 1
         if record.get('toolDenialKind'):
@@ -496,7 +525,7 @@ for path, project, spilled in walk():
             if spoken.strip() and not is_result:
                 marks.append(at)
                 last_result_at = at
-                if not record.get('isMeta') and assistant_turns:
+                if not record.get('isMeta') and (assistant_turns or begun):
                     user_turns += 1
                     prompts += 1
                     steered = False
@@ -554,7 +583,8 @@ for path, project, spilled in walk():
                 encoded = json.dumps(arguments, sort_keys=True)
                 input_chars[tool] += len(encoded)
                 state = session_writes + session_acts if tool in LOOK | ACT else -1 if tool in WRITES else session_writes
-                seen_calls[(tool, encoded[:4000], state)] += 1
+                if tool not in WAITS:
+                    seen_calls[(tool, encoded[:4000], state)] += 1
                 if tool in ACT:
                     session_acts += 1
                 elif tool in WRITES:
@@ -688,6 +718,8 @@ for path, project, spilled in walk():
                             if reported > allowed:
                                 collateral[tool] += 1
                                 collateral_lines[tool] += reported - allowed
+                if tool in WAITS:
+                    waits.answered(tool, mid_of, text, (at - started) * 1000 if started and at and at >= started else 0.0)
                 if tool in VERIFY:
                     for rule in RULE.findall(text):
                         rules[rule] += 1
@@ -700,7 +732,7 @@ for path, project, spilled in walk():
                 ms = (at - started) * 1000
                 events.append((started, tool, tool in MUTATE, ms,
                                json.dumps(arguments, sort_keys=True) if tool in VERIFY else ''))
-                if tool in HUMAN:
+                if tool in HUMAN or tool in WAITS:
                     continue
                 durations[tool].append(ms)
                 tool_wall[(mid_of, tool)] = max(tool_wall.get((mid_of, tool), 0.0), ms)
@@ -715,6 +747,9 @@ for path, project, spilled in walk():
                     sleep_ms += ms
                 if tool == 'PowerShell' and PS_SLEEP.search(arguments.get('command', '') or ''):
                     ps_sleep_ms += ms
+    if not inside:
+        continue
+    sessions.add(path)
     for bill, (stats, model, position, record) in ledger.items():
         if bill in billed:
             continue
@@ -768,7 +803,7 @@ for path, project, spilled in walk():
         wanted = []
         strings(second[1][0][1], wanted)
         leading, trailing = first[1][0][0], second[1][0][0]
-        if in_order(leading, trailing):
+        if in_order(leading, trailing) or leading in WAITS or trailing in WAITS:
             continue
         if not wanted or not produced or any(value in produced for value in wanted):
             continue
@@ -788,7 +823,7 @@ for path, project, spilled in walk():
             single_read_multi[bucket] += nxt[2] == turn_of and len(nxt[1]) >= 2
     for i in range(len(order) - 1):
         pair = (order[i][0], order[i + 1][0])
-        if pair[0] != pair[1]:
+        if pair[0] != pair[1] and not WAITS.intersection(pair):
             chains[pair] += 1
             if order[i][1] and order[i][1] == order[i + 1][1]:
                 same_target[pair] += 1
@@ -798,7 +833,7 @@ for path, project, spilled in walk():
         while j + 1 < len(order) and order[j + 1][0] == order[i][0]:
             j += 1
         span = j - i + 1
-        if span >= 3:
+        if span >= 3 and order[i][0] not in WAITS:
             runs[order[i][0]] += span
             longest[order[i][0]] = max(longest[order[i][0]], span)
         i = j + 1
@@ -905,6 +940,10 @@ def show(label, value):
 print(f'== SECTION A  PAYLOAD  window {WEEKS} week(s)  transcripts={len(sessions)}  roots={len(roots)}')
 show('records', f'{records:,} ({with_message:,} carry a message, '
                 f'{(records - with_message) * 100 // max(records, 1)}% do not)')
+outside_calls, outside_cache = len(window.uses), sum(window.cache.values())
+print(f'outside window={outside_calls:,} calls in {window.records:,} records older than the window: '
+      f'not counted ({outside_calls * 100 / max(outside_calls + total_calls, 1):.0f}% of the calls read, '
+      f'{outside_cache * 100 / max(outside_cache + cache_read_total, 1):.0f}% of the cache reads)')
 show('replayed (skipped)', f'{replayed_records:,} api-request records carrying {replayed_uses:,} tool_use blocks, '
                            f'{repeated_uses:,} repeated tool_use ids dropped')
 show('record types', dict(types.most_common(8)))
@@ -1074,6 +1113,14 @@ if agent_ms:
     print(f'  Agent launch call (its run is in section E, subagent transcripts): {len(agent_ms)}x  {sum(agent_ms) / 3.6e6:.2f}h  '
           f'p90={q(agent_ms, .9) / 1000:.0f}s p99={q(agent_ms, .99) / 1000:.0f}s max={max(agent_ms) / 1000:.0f}s')
 
+wait_ms = sum(waits.ms.values())
+print('\n== waits: time the agent asked to wait (left out of tool time, duplicates, chains and runs)')
+if waits.calls:
+    print(f'  waits {wait_ms / 3.6e6:.1f}h: '
+          + ', '.join(f'{tool} {count:,}x {waits.ms[tool] / 3.6e6:.1f}h refused={errors[tool]:,}' for tool, count in waits.calls.most_common()))
+    print('  Yield ended by: ' + ', '.join(f'{cause} {count:,}x {waits.cause_ms[cause] / 3.6e6:.1f}h'
+                                            for cause, count in waits.causes.most_common()))
+
 print('\n== chains: each fused pair deletes ONE round trip = one model gap + one tool call')
 for (first, second), count in chains.most_common(24):
     if count < 8:
@@ -1185,7 +1232,7 @@ def conclude(line):
 conclude(f'\n== CORPUS weeks={WEEKS} transcripts={len(sessions)} records={records} skipped={replayed_uses + repeated_uses} calls={total_calls} '
       f'builtin={builtin * 100 // max(total_calls, 1)}% resulttok={total_chars // 4} '
       f'attachtok={sum(attach.values()) // 4} trimtok={sum(trim.values())} '
-      f'chains={sum(chains.values())} runcalls={sum(runs.values())}')
+      f'chains={sum(chains.values())} runcalls={sum(runs.values())} outsidecalls={outside_calls}')
 conclude(f'== SPEEDLINE cycles={cycles} callspercycle={sum(cycles_c) / max(len(cycles_c), 1):.1f} '
       f'cyclemin={sum(cycles_s) / max(len(cycles_s), 1) / 60:.1f} turnh={turn_ms / 3.6e6:.1f} '
       f'toolh={tool_ms / 3.6e6:.1f} gaph={gap_ms / 3.6e6:.1f} gapp50={gp50:.0f} '
@@ -1193,7 +1240,7 @@ conclude(f'== SPEEDLINE cycles={cycles} callspercycle={sum(cycles_c) / max(len(c
       f'multipct={multi * 100 / max(msgs, 1):.1f} unspent={sum(unspent.values())} '
       f'batchmissed={sum(batch_missed.values())} redundantpct={dup_calls * 100 / max(total_calls, 1):.1f} '
       f'verifyh={verify_total / 3.6e6:.1f} duph={(dup_ms + dup_calls * gp50) / 3.6e6:.1f} '
-      f'baresleeps={sleep_bare} psbaresleeps={ps_sleep_bare}')
+      f'baresleeps={sleep_bare} psbaresleeps={ps_sleep_bare} waith={wait_ms / 3.6e6:.1f}')
 conclude(f'== EMITTED editcalls={sum(edit_calls.values())} rejects={sum(edit_rejects.values())} '
       f'lines={emitted_lines} legacy={sum(legacy.values())} slow={sum(slow.values())} '
       f'prompts={prompts} interventions={interventions} expanded={expanded_prompts} traps={sum(traps.values())}')
@@ -1205,7 +1252,7 @@ conclude(f'== CORRECTNESS collateral={sum(collateral.values())} '
 conclude(economy_line)
 if not options.no_history and roots:
     store = os.path.join(os.path.dirname(os.path.abspath(roots[0])), 'mine-sessions-history.jsonl')
-    now = {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'weeks': WEEKS}
+    now = {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'weeks': WEEKS, 'counting': COUNTING}
     for line in summary:
         now.update({key: float(value) for key, value in re.findall(r'(\w+)=(-?\d+(?:\.\d+)?)', line)})
     earlier = []
@@ -1215,9 +1262,14 @@ if not options.no_history and roots:
     if earlier:
         before_run = earlier[-1]
         print(f'\n== TREND against {before_run["at"]} (same window length; only counters that moved 10% or more)')
+        apart = datetime.datetime.now() - datetime.datetime.fromisoformat(before_run['at'])
+        if before_run.get('counting') != COUNTING:
+            print('  NOT COMPARABLE: that run counted by other rules (measure.md, corrections 27 and 28), so no line below is a gain or a loss')
+        if apart.total_seconds() < WEEKS * 7 * 86400:
+            print(f'  the two windows share {WEEKS * 7 - apart.total_seconds() / 86400:.1f} days')
         for key, value in now.items():
             old = before_run.get(key)
-            if key not in ('at', 'weeks') and isinstance(old, (int, float)) and old and abs(value - old) >= abs(old) * .1:
+            if key not in ('at', 'weeks', 'counting') and isinstance(old, (int, float)) and old and abs(value - old) >= abs(old) * .1:
                 print(f'  {key} {old:g} -> {value:g} ({(value - old) * 100 / old:+.0f}%)')
     with open(store, 'a', encoding='utf-8') as handle:
         handle.write(json.dumps(now) + '\n')
